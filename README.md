@@ -33,13 +33,20 @@ Les autres boutons :
 
 ## 3. Réglages (roue dentée en haut à droite)
 
-- **Personnage** : Scheherazade ou Samir (barbu, voix d'homme), ou ton propre personnage importé.
-- **Tenue** : 6 tenues pour Scheherazade, 5 pour Samir.
-- **Hologramme** : 6 couleurs, effet hologramme on/off, quantité de couleurs visibles, déplacements sur le socle.
-- **Cours** : langue (anglais, espagnol, arabe littéraire, darija marocaine, tunisien, français), niveau A1 à C2, type de séance (conversation, mini-leçon, jeu de rôle, correction stricte), ton prénom.
-- **Voix** : 24 voix Google (femmes et hommes).
-- **Temps de réflexion** : si elle te répond avant que tu aies fini ta phrase, choisis « Long ».
-- **Mémoire** : elle se souvient des dernières leçons. « Effacer la mémoire » pour repartir de zéro.
+Les réglages sont rangés en 5 onglets. Le personnage reste visible en haut pendant que tu choisis.
+
+- **Personnages** : 31 personnages en hologramme 3D. Filtre par pays avec les boutons du haut.
+  - Contes : Scheherazade, Samir (barbu) et **Salim**, le prince au turban.
+  - Pour chaque pays, un homme, une femme, un garçon et une fille :
+    Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).
+  - Les enfants sont plus petits, parlent comme des enfants et ont leur propre voix.
+- **Tenues** : chaque personnage peut porter la tenue traditionnelle de n'importe quel pays (chéchia, fez et djellaba, caftan, béret et marinière, coiffe bretonne, casquette en tweed, chapeau de paille, chapeau tyrolien et dirndl, kimono et hakama, chapeau cordouan et robe de flamenco), la tenue de prince des contes (garçons), ou ses habits de tous les jours.
+  - **Tenue et décor assortis à la langue** : si tu l'actives, changer de langue met la tenue et le décor du pays (japonais → kimono + Japon, allemand → Allemagne…).
+- **Décor** : nuit étoilée ou un des 7 paysages (Tunisie, Maroc, France, Angleterre, Allemagne, Japon, Espagne), avec la luminosité réglable. En dessous : couleur de l'hologramme, effet hologramme, couleurs visibles, déplacements, cadrage.
+- **Cours** : langue (anglais, espagnol, allemand, japonais, arabe littéraire, darija marocaine, tunisien, français), niveau A1 à C2, type de séance, ton prénom, voix (24 voix Google), coupure de parole, temps de réflexion.
+- **Appli** : installer, changer la clé Google, effacer la mémoire des leçons.
+
+Au début de chaque appel, le personnage te fait un signe de la main.
 
 ## 4. Un avatar qui te ressemble
 
@@ -63,7 +70,8 @@ L'appli accepte n'importe quel personnage 3D au format **.vrm** ou **.glb** (Ré
 
 - La clé Google reste uniquement sur ton téléphone.
 - Avec l'offre gratuite de Google, tes conversations peuvent servir à améliorer les produits Google. Évite d'y dire des choses très personnelles.
-- Les personnages 3D intégrés : « VRM1 Constraint Twist Sample » © pixiv Inc. et « Seed-san » © VirtualCast, Inc., sous licence VRM Public License 1.0.
+- Les personnages 3D sont construits à partir de deux modèles : « VRM1 Constraint Twist Sample » © pixiv Inc. (filles et femmes) et « Seed-san » © VirtualCast, Inc. (garçons et hommes), sous licence VRM Public License 1.0. Les tenues, chapeaux et bijoux sont fabriqués par l'appli.
+- En japonais, les sous-titres s'affichent en écriture japonaise ; le personnage donne le sens en français des mots nouveaux.
 
 ## Pour les développeurs
 

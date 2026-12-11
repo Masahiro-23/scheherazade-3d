@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { buildHumanoidFromGLB, buildExpressionsFromGLB, restArmDrop } from './rig.js';
+import { measure, clearCostume } from './costume.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const damp = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
@@ -78,7 +79,16 @@ export class Avatar {
     this.scene = scene;
     scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     this.root.add(scene);
+    // children: smaller body, slightly bigger head
+    if (opts.scale && opts.scale !== 1) scene.scale.setScalar(opts.scale);
+    if (opts.headScale && opts.headScale !== 1) {
+      const hb = this.humanoid.getRawBoneNode('head');
+      if (hb) hb.scale.multiplyScalar(opts.headScale);
+    }
     this.root.updateMatrixWorld(true);
+    if (this.vrm && this.vrm.springBoneManager && (opts.scale || opts.headScale)) {
+      try { this.vrm.springBoneManager.setInitState(); } catch (_) {}
+    }
 
     // Measurements
     const head = this.humanoid.getRawBoneNode('head');
@@ -112,6 +122,11 @@ export class Avatar {
         m.userData.origShade = m.shadeColorFactor ? m.shadeColorFactor.clone() : null;
       }
     });
+
+    // body measurements in the rest pose, used to fit costumes
+    try { this.measure = measure(this); } catch (e) { console.warn('measure', e); }
+    this.costumeParts = [];
+    this.strideScale = 1;
 
     this.bones = {};
     for (const name of Object.keys(this.humanoid.humanBones)) {
@@ -161,23 +176,24 @@ export class Avatar {
         const c = new THREE.Color(parts[key]);
         m.color.copy(c);
         if (m.shadeColorFactor) m.shadeColorFactor.copy(c).multiplyScalar(0.62);
-      } else {
-        m.color.copy(m.userData.origColor);
-        if (m.userData.origShade && m.shadeColorFactor) m.shadeColorFactor.copy(m.userData.origShade);
       }
     }
   }
 
   setRim(color, strength) {
     const c = new THREE.Color(color);
-    for (const m of this.materials) {
+    this.rim = [c.clone(), strength];
+    const mats = this.materials.slice();
+    for (const p of this.costumeParts || []) p.traverse((o) => { if (o.isMesh && o.material && !mats.includes(o.material)) mats.push(o.material); });
+    for (const m of mats) {
       if (m.parametricRimColorFactor) {
         m.parametricRimColorFactor.copy(c).multiplyScalar(strength);
         m.parametricRimFresnelPowerFactor = 2.6;
         m.parametricRimLiftFactor = 0.0;
         m.rimLightingMixFactor = 1.0;
       } else if (m.emissive) {
-        m.emissive.copy(c).multiplyScalar(strength * 0.15);
+        if (!m.userData.baseEmissive) m.userData.baseEmissive = m.emissive.clone();
+        m.emissive.copy(c).multiplyScalar(strength * 0.15).add(m.userData.baseEmissive);
       }
     }
   }
@@ -411,7 +427,7 @@ export class Avatar {
     this.walkAmt = damp(this.walkAmt, moving, 6, dt);
     if (this.walkAmt > 0.01) {
       this.walkPhase += dt * (moving >= 1 ? 7.2 : 5.0);
-      const a = this.walkAmt;
+      const a = this.walkAmt * (this.strideScale || 1);
       const s = Math.sin(this.walkPhase);
       const c = Math.cos(this.walkPhase);
       add('leftUpperLeg', -0.42 * s * a, 0, 0);

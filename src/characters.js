@@ -1,39 +1,117 @@
-// Built-in characters, their outfits, and the voices Gemini can use.
+// Built-in characters (adults and children from several countries), and the voices Gemini can use.
 
-export const CHARACTERS = {
-  scheherazade: {
-    name: 'Scheherazade',
-    file: 'models/scheherazade.vrm',
-    voice: 'Aoede',
+export const COUNTRIES = {
+  contes: { label: 'Contes', flag: '✨' },
+  tn: { label: 'Tunisie', flag: '🇹🇳' },
+  ma: { label: 'Maroc', flag: '🇲🇦' },
+  fr: { label: 'France', flag: '🇫🇷' },
+  gb: { label: 'Angleterre', flag: '🇬🇧' },
+  de: { label: 'Allemagne', flag: '🇩🇪' },
+  jp: { label: 'Japon', flag: '🇯🇵' },
+  es: { label: 'Espagne', flag: '🇪🇸' },
+};
+
+// Which country goes with each language (for "outfit matching the language")
+export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', ja: 'jp', de: 'de', ar: null };
+
+const F_FILE = 'models/scheherazade.vrm';
+const M_FILE = 'models/samir.vrm';
+const F_CREDIT = 'Modèle 3D de base « VRM1 Constraint Twist Sample » © pixiv Inc. (VRM Public License 1.0)';
+const M_CREDIT = 'Modèle 3D de base « Seed-san » © VirtualCast, Inc. (VRM Public License 1.0)';
+const M_HIDE = ['robo_arm', 'arm_mat', 'arm_plastic', 'armgear_plastic', 'backpack', 'anim_logo', 'green_emit', 'robo_face', 'wear_metal', 'glass'];
+
+// base: 'f' (girl model) or 'm' (boy model); age: 'adult' | 'child'
+function person(id, name, country, base, age, o) {
+  const child = age === 'child';
+  return {
+    id, name, country, base, age,
+    file: base === 'f' ? F_FILE : M_FILE,
+    credit: base === 'f' ? F_CREDIT : M_CREDIT,
+    hide: base === 'f' ? [] : M_HIDE,
+    scale: child ? (base === 'f' ? 0.76 : 0.72) : 1,
+    headScale: child ? (base === 'f' ? 1.1 : 1.14) : 1,
+    costume: country,
+    outfits: [],
+    ...o,
+  };
+}
+
+const LIST = [
+  // ---- tales ----
+  person('scheherazade', 'Scheherazade', 'contes', 'f', 'adult', {
+    voice: 'Aoede', story: true, costume: 'nuit',
     persona: 'a young storyteller and language teacher with a calm, musical voice and a playful sense of humour.',
-    credit: 'Modèle 3D « VRM1 Constraint Twist Sample » © pixiv Inc. (VRM Public License 1.0)',
-    hide: [],
     outfits: [
       { id: 'nuit', label: 'Nuit d’Orient', parts: { Tops: '#2f4fb8', Bottoms: '#1b2050', Shoes: '#c9a040', Hair: '#3a2418', HairBack: '#3a2418' } },
       { id: 'or', label: 'Or du désert', parts: { Tops: '#e0b25a', Bottoms: '#6b3f1f', Shoes: '#4a2a14', Hair: '#24160f', HairBack: '#24160f' } },
       { id: 'emeraude', label: 'Émeraude', parts: { Tops: '#1f8f72', Bottoms: '#163238', Shoes: '#e8e2d0', Hair: '#2c1c14', HairBack: '#2c1c14' } },
       { id: 'rose', label: 'Rose poudré', parts: { Tops: '#e7a1b8', Bottoms: '#f1e7ea', Shoes: '#f5f5f5', Hair: '#6b4330', HairBack: '#6b4330' } },
       { id: 'noir', label: 'Noir élégant', parts: { Tops: '#26262c', Bottoms: '#121216', Shoes: '#121216', Hair: '#121014', HairBack: '#121014' } },
-      { id: 'orig', label: 'Décontractée', parts: {} },
     ],
-  },
-  samir: {
-    name: 'Samir',
-    file: 'models/samir.vrm',
-    voice: 'Orus',
+  }),
+  person('samir', 'Samir', 'contes', 'm', 'adult', {
+    voice: 'Orus', beard: true, costume: 'orig',
     persona: 'a friendly young man with a short beard, relaxed, funny and encouraging.',
-    credit: 'Modèle 3D « Seed-san » © VirtualCast, Inc. (VRM Public License 1.0)',
-    hide: ['robo_arm', 'arm_mat', 'arm_plastic', 'armgear_plastic', 'backpack', 'anim_logo', 'green_emit'],
-    beard: true,
     outfits: [
-      { id: 'orig', label: 'Tenue d’origine', parts: {} },
       { id: 'nuit', label: 'Bleu nuit', parts: { huku_bake: '#3a4f9a', wear: '#3a4f9a' } },
       { id: 'sable', label: 'Sable', parts: { huku_bake: '#cdb48a', wear: '#cdb48a' } },
       { id: 'noir', label: 'Noir', parts: { huku_bake: '#2a2a30', wear: '#2a2a30', hair: '#141214' } },
-      { id: 'vert', label: 'Vert olive', parts: { huku_bake: '#6b7a3a', wear: '#6b7a3a' } },
     ],
-  },
-};
+  }),
+  person('salim', 'Salim', 'contes', 'm', 'adult', {
+    voice: 'Algieba', costume: 'salim', skin: 'tan', hair: '#6b3fa0',
+    persona: 'a cheerful, adventurous prince of the tales who has sailed the seven seas; generous, confident and full of funny travel stories.',
+  }),
+  // ---- Tunisia ----
+  person('hedi', 'Hédi', 'tn', 'm', 'adult', { voice: 'Charon', skin: 'olive', hair: '#1c130e', persona: 'a warm, joking man from Sidi Bou Said near Tunis who loves the sea, mint tea and good conversation.' }),
+  person('amira', 'Amira', 'tn', 'f', 'adult', { voice: 'Sulafat', skin: 'olive', hair: '#2a1a12', persona: 'a bright, kind young woman from Tunis, proud of her country’s food, music and history.' }),
+  person('youssef', 'Youssef', 'tn', 'm', 'child', { voice: 'Puck', skin: 'olive', hair: '#1c130e', persona: 'a lively 9-year-old boy from Sousse who loves football and the beach.' }),
+  person('ons', 'Ons', 'tn', 'f', 'child', { voice: 'Leda', skin: 'olive', hair: '#3a2416', persona: 'a curious 8-year-old girl from Tunis who loves drawing and her grandmother’s stories.' }),
+  // ---- Morocco ----
+  person('karim', 'Karim', 'ma', 'm', 'adult', { voice: 'Orus', beard: true, skin: 'tan', hair: '#17110c', persona: 'a calm, generous man from Fès, a craftsman who loves the medina and welcoming guests.' }),
+  person('zineb', 'Zineb', 'ma', 'f', 'adult', { voice: 'Kore', skin: 'tan', hair: '#1f140e', persona: 'an elegant, cheerful young woman from Marrakech who loves cooking, gardens and travel.' }),
+  person('ilyas', 'Ilyas', 'ma', 'm', 'child', { voice: 'Fenrir', skin: 'tan', hair: '#1a120c', persona: 'an energetic 9-year-old boy from Casablanca who loves football and video games.' }),
+  person('salma', 'Salma', 'ma', 'f', 'child', { voice: 'Laomedeia', skin: 'tan', hair: '#2a1a10', persona: 'a sweet, chatty 8-year-old girl from Rabat who loves cats and singing.' }),
+  // ---- France ----
+  person('louis', 'Louis', 'fr', 'm', 'adult', { voice: 'Iapetus', skin: 'light', hair: '#5a3a22', persona: 'a friendly man from Brittany who loves the sea, crêpes and telling old legends.' }),
+  person('camille', 'Camille', 'fr', 'f', 'adult', { voice: 'Despina', skin: 'light', hair: '#7a4a2a', persona: 'a smiling young woman from Paris who loves books, cinema and cafés.' }),
+  person('hugo', 'Hugo', 'fr', 'm', 'child', { voice: 'Puck', skin: 'light', hair: '#8a5a32', persona: 'a playful 9-year-old boy from Lyon who loves bikes and dinosaurs.' }),
+  person('lea', 'Léa', 'fr', 'f', 'child', { voice: 'Leda', skin: 'light', hair: '#a8743e', persona: 'a cheerful 8-year-old girl from Nice who loves dancing and the beach.' }),
+  // ---- England ----
+  person('oliver', 'Oliver', 'gb', 'm', 'adult', { voice: 'Sadaltager', skin: 'fair', hair: '#9a7440', persona: 'a polite, witty man from the English countryside who loves tea, gardens and dry jokes.' }),
+  person('charlotte', 'Charlotte', 'gb', 'f', 'adult', { voice: 'Erinome', skin: 'fair', hair: '#d8b46a', persona: 'a lively young woman from London who loves music, markets and long walks.' }),
+  person('harry', 'Harry', 'gb', 'm', 'child', { voice: 'Fenrir', skin: 'fair', hair: '#b8582a', persona: 'a cheeky 9-year-old boy from Manchester who loves football and riddles.' }),
+  person('lily', 'Lily', 'gb', 'f', 'child', { voice: 'Zephyr', skin: 'fair', hair: '#e2c27a', persona: 'a dreamy 8-year-old girl from Oxford who loves ponies and fairy tales.' }),
+  // ---- Germany ----
+  person('lukas', 'Lukas', 'de', 'm', 'adult', { voice: 'Schedar', skin: 'fair', hair: '#b8944e', persona: 'a friendly man from Bavaria who loves mountains, hiking and making people laugh.' }),
+  person('greta', 'Greta', 'de', 'f', 'adult', { voice: 'Callirrhoe', skin: 'fair', hair: '#e3c37c', persona: 'a warm, organised young woman from Munich who loves baking and music.' }),
+  person('felix', 'Felix', 'de', 'm', 'child', { voice: 'Puck', skin: 'fair', hair: '#d8b060', persona: 'a curious 9-year-old boy from Berlin who loves building things and space.' }),
+  person('mia', 'Mia', 'de', 'f', 'child', { voice: 'Leda', skin: 'fair', hair: '#f0d08a', persona: 'a happy 8-year-old girl from Hamburg who loves animals and drawing.' }),
+  // ---- Japan ----
+  person('yukito', 'Yukito', 'jp', 'm', 'adult', { voice: 'Umbriel', skin: 'warm', hair: '#101014', persona: 'a calm, kind young man from Kyoto, polite and gently funny, who loves tea ceremonies, manga and his city’s temples.' }),
+  person('sakura', 'Sakura', 'jp', 'f', 'adult', { voice: 'Aoede', skin: 'warm', hair: '#121016', persona: 'a graceful, cheerful young woman from Tokyo who loves cherry blossoms, food and music.' }),
+  person('haruto', 'Haruto', 'jp', 'm', 'child', { voice: 'Fenrir', skin: 'warm', hair: '#141218', persona: 'an excited 9-year-old boy from Osaka who loves trains and anime.' }),
+  person('hina', 'Hina', 'jp', 'f', 'child', { voice: 'Laomedeia', skin: 'warm', hair: '#16131a', persona: 'a sweet 8-year-old girl from Nara who loves deer and origami.' }),
+  // ---- Spain ----
+  person('javier', 'Javier', 'es', 'm', 'adult', { voice: 'Algieba', skin: 'olive', hair: '#1a120d', persona: 'a charming, warm man from Seville who loves flamenco guitar and long family dinners.' }),
+  person('lucia', 'Lucía', 'es', 'f', 'adult', { voice: 'Vindemiatrix', skin: 'olive', hair: '#24160e', persona: 'a passionate, funny young woman from Granada who loves dancing and the Alhambra.' }),
+  person('pablo', 'Pablo', 'es', 'm', 'child', { voice: 'Puck', skin: 'olive', hair: '#20150e', persona: 'a lively 9-year-old boy from Madrid who loves football and comics.' }),
+  person('carmen', 'Carmen', 'es', 'f', 'child', { voice: 'Zephyr', skin: 'olive', hair: '#2a1a10', persona: 'a joyful 8-year-old girl from Valencia who loves oranges, the beach and flamenco.' }),
+];
+
+export const CHARACTERS = Object.fromEntries(LIST.map((c) => [c.id, c]));
+export const CHARACTER_ORDER = LIST.map((c) => c.id);
+
+export const DECORS = [
+  { id: 'nuit', label: 'Nuit étoilée', file: null },
+  { id: 'tn', label: 'Tunisie', file: 'decors/tn.jpg' },
+  { id: 'ma', label: 'Maroc', file: 'decors/ma.jpg' },
+  { id: 'fr', label: 'France', file: 'decors/fr.jpg' },
+  { id: 'gb', label: 'Angleterre', file: 'decors/gb.jpg' },
+  { id: 'de', label: 'Allemagne', file: 'decors/de.jpg' },
+  { id: 'jp', label: 'Japon', file: 'decors/jp.jpg' },
+  { id: 'es', label: 'Espagne', file: 'decors/es.jpg' },
+];
 
 export const TINTS = [
   { id: 'bleu', label: 'Bleu', hex: '#4cc9ff' },

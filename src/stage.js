@@ -6,6 +6,7 @@ const FS_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(pos
 
 const BG_FRAG = `
 varying vec2 vUv; uniform float time; uniform vec3 tint; uniform float aspect;
+uniform sampler2D decor; uniform float hasDecor; uniform float imgAspect; uniform float dim; uniform float par; uniform float focus;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 void main(){
   vec2 p = vUv - vec2(0.5, 0.42); p.x *= aspect;
@@ -19,6 +20,22 @@ void main(){
   vec2 o = vec2(h(g+3.1), h(g+7.7)) - 0.5;
   float dot1 = smoothstep(0.09, 0.0, length(f - o*0.6));
   col += vec3(0.6,0.75,1.0) * step(0.975, s) * dot1 * tw * 0.6 * smoothstep(0.0, 0.5, vUv.y);
+  if (hasDecor > 0.001) {
+    // landscape behind the hologram: cover the screen, slow drift, dimmed so the hologram shines
+    float zoom = 1.08 + 0.015 * sin(time * 0.07);
+    vec2 d = vUv - 0.5;
+    if (aspect < imgAspect) d.x *= aspect / imgAspect; else d.y *= imgAspect / aspect;
+    d /= zoom;
+    float halfH = (aspect < imgAspect ? 0.5 : 0.5 * imgAspect / aspect) / zoom;
+    float fy = clamp(focus, halfH, 1.0 - halfH);
+    vec2 tuv = clamp(vec2(0.5 + par, fy) + d, vec2(0.001), vec2(0.999));
+    vec3 img = texture2D(decor, tuv).rgb;
+    float ground = mix(0.5, 1.0, smoothstep(0.02, 0.38, vUv.y));
+    vec2 pc = vUv - vec2(0.5, 0.55); pc.x *= aspect;
+    float behind = 1.0 - 0.22 * exp(-dot(pc, pc) * 9.0);
+    vec3 dc = img * dim * ground * behind + tint * 0.025;
+    col = mix(col, dc, hasDecor);
+  }
   // vignette
   col *= 1.0 - 0.55 * smoothstep(0.35, 1.0, r);
   gl_FragColor = vec4(col, 1.0);
@@ -143,7 +160,12 @@ export class Stage {
 
     // background (full screen gradient)
     this.bgScene = new THREE.Scene();
-    this.bgMat = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BG_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, aspect: { value: 1 } }, depthWrite: false, depthTest: false });
+    this.bgMat = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BG_FRAG, uniforms: {
+      time: { value: 0 }, tint: { value: this.tint }, aspect: { value: 1 },
+      decor: { value: null }, hasDecor: { value: 0 }, imgAspect: { value: 0.5 }, dim: { value: 0.6 }, par: { value: 0 }, focus: { value: 0.55 },
+    }, depthWrite: false, depthTest: false });
+    this.decorWant = 0;
+    this.decorLoader = new THREE.TextureLoader();
     const tri = new THREE.BufferGeometry();
     tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -161,6 +183,7 @@ export class Stage {
     this.bgScene.add(this.pad);
     // base disc
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.8, 0.06, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0x0a1630, transparent: true, opacity: 0.85 }));
+    this.base = base;
     base.position.y = -0.03;
     this.bgScene.add(base);
     const beamMat = new THREE.ShaderMaterial({ vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, strength: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
@@ -219,6 +242,28 @@ export class Stage {
     this.setupTouch();
   }
 
+  // url = null for the starry night
+  setDecor(url, focus) {
+    this.decorUrl = url;
+    if (!url) { this.decorWant = 0; return; }
+    const u = this.bgMat.uniforms;
+    this.decorLoader.load(url, (tex) => {
+      if (this.decorUrl !== url) { tex.dispose(); return; }
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
+      const old = u.decor.value;
+      u.hasDecor.value = 0;
+      u.decor.value = tex;
+      u.imgAspect.value = tex.image.width / tex.image.height;
+      u.focus.value = focus || 0.55;
+      if (old) old.dispose();
+      this.decorWant = 1;
+    }, undefined, () => { this.decorWant = 0; });
+  }
+
+  setDecorDim(v) { this.bgMat.uniforms.dim.value = v; }
+
   setTint(hex) { this.tint.set(hex); if (this.avatar) this.avatar.setRim(this.tint, this.holo ? 0.9 : 0.25); }
 
   setHolo(on, keep) {
@@ -249,7 +294,7 @@ export class Stage {
     const fov = this.camera.fov * Math.PI / 180;
     const usable = this.usable || 0.66; // part of the screen above the controls
     let lo, hi;
-    if (this.framing === 'full') { lo = -0.12; hi = top + 0.12; }
+    if (this.framing === 'full') { lo = -0.12; hi = Math.max(top, 1.5) + 0.12; }
     else { lo = hip + (top - hip) * 0.3; hi = top + 0.13; }
     let span = (hi - lo) / usable;
     // make sure the shoulders fit horizontally on narrow screens
@@ -325,6 +370,11 @@ export class Stage {
     const t = this.time;
     this.adaptQuality(dt);
     for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat]) m.uniforms.time.value = t;
+    const bu = this.bgMat.uniforms;
+    bu.hasDecor.value += (this.decorWant - bu.hasDecor.value) * (1 - Math.exp(-dt * 3));
+    if (bu.hasDecor.value < 0.002 && !this.decorWant) bu.hasDecor.value = 0;
+    this.base.material.opacity = 0.85 * (1 - 0.85 * bu.hasDecor.value);
+    bu.par.value = Math.max(-0.03, Math.min(0.03, this.camT.x * 0.04 + Math.sin(t * 0.05) * 0.012));
 
     // occasional hologram glitch + flicker
     this.glitchT -= dt;

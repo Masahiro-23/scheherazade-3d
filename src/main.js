@@ -4,7 +4,8 @@ import { loadAvatar } from './avatar.js';
 import { AudioEngine, b64FromBuffer } from './audio.js';
 import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError } from './live.js';
 import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
-import { CHARACTERS, TINTS, VOICES } from './characters.js';
+import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
+import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
 
@@ -16,6 +17,7 @@ const DEFAULTS = {
   key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv',
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
+  decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sz3d') || '{}') }; } catch (_) {}
@@ -51,6 +53,13 @@ stage.setTint(tintHex());
 stage.setHolo(S.holo, S.keep / 100);
 stage.setFraming(S.framing);
 stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
+stage.setDecorDim(S.decorDim / 100);
+applyDecor();
+
+function applyDecor() {
+  const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
+  stage.setDecor(d.file);
+}
 
 function tintHex() { return (TINTS.find((t) => t.id === S.tint) || TINTS[0]).hex; }
 
@@ -72,7 +81,7 @@ async function loadCharacter() {
     if (ch === 'custom') {
       const rec = await idbGet('custom');
       if (!rec) throw new Error('Aucun personnage importé');
-      customChar = { name: rec.name, persona: 'a friendly language teacher.', voice: rec.voice || 'Orus', outfits: [{ id: 'orig', label: 'D’origine', parts: {} }], credit: 'Personnage importé', hide: [] };
+      customChar = { id: 'custom', name: rec.name, persona: 'a friendly language teacher.', voice: rec.voice || 'Orus', outfits: [], costume: 'orig', credit: 'Personnage importé', hide: [] };
       src = rec.data;
       def = customChar;
     } else {
@@ -80,12 +89,13 @@ async function loadCharacter() {
       src = def.file;
     }
     $('loadingText').textContent = `${def.name} se matérialise…`;
-    const av = await loadAvatar(src, { hide: def.hide, canWalk: S.walk, onProgress: (p) => { $('loadingBar').style.width = Math.round(p * 100) + '%'; } });
+    const av = await loadAvatar(src, { hide: def.hide, canWalk: S.walk, scale: def.scale, headScale: def.headScale, onProgress: (p) => { $('loadingBar').style.width = Math.round(p * 100) + '%'; } });
     if (token !== loadToken) { av.dispose(); return; }
     if (def.beard) addBeard(av);
     stage.setAvatar(av);
     applyOutfit();
     $('charName').textContent = def.name;
+    document.title = def.name;
     $('credits').textContent = def.credit + ' · Scheherazade 3D v' + VERSION;
     $('loading').classList.add('done');
     av.playGesture('wave', false);
@@ -97,11 +107,33 @@ async function loadCharacter() {
   }
 }
 
+// Every outfit a character can wear: its own colour variants, the traditional costumes, its everyday clothes.
+function outfitsFor(def) {
+  const list = [];
+  if (!def.base) return [{ id: 'orig', label: 'D’origine', icon: '👕' }];
+  const native = COUNTRIES[def.country] && COSTUMES[def.country] ? def.country : null;
+  if (def.id === 'salim') list.push({ id: 'salim', label: 'Prince des contes', icon: '👳' });
+  for (const o of def.outfits || []) list.push({ id: o.id, label: o.label, color: Object.values(o.parts)[0], parts: o.parts });
+  if (native) list.push({ id: native, label: 'Tenue de ' + COUNTRIES[native].label, icon: COUNTRIES[native].flag, costume: true });
+  for (const c of COSTUME_ORDER) if (c !== native && COSTUMES[c][def.base]) list.push({ id: c, label: COUNTRIES[c].label, icon: COUNTRIES[c].flag, costume: true });
+  if (def.base === 'm' && def.id !== 'salim') list.push({ id: 'salim', label: 'Prince des contes', icon: '👳' });
+  list.push({ id: 'orig', label: def.id === 'scheherazade' ? 'Décontractée' : 'Tenue de tous les jours', icon: '👕' });
+  return list;
+}
+function outfitId(def) {
+  const list = outfitsFor(def);
+  const want = S.outfits[def.id || S.character] || def.costume;
+  return (list.find((o) => o.id === want) || list[0]).id;
+}
 function applyOutfit() {
   const def = currentChar();
-  const id = S.outfits[S.character] || def.outfits[0].id;
-  const outfit = def.outfits.find((o) => o.id === id) || def.outfits[0];
-  if (stage.avatar) stage.avatar.applyOutfit(outfit);
+  const av = stage.avatar;
+  if (!av) return;
+  const id = outfitId(def);
+  const o = outfitsFor(def).find((x) => x.id === id);
+  if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: def.hair }, COSTUMES[id] ? id : 'none');
+  else clearCostume(av);
+  if (o && o.parts) av.applyOutfit(o);
 }
 
 // ---------------- conversation state ----------------
@@ -212,6 +244,7 @@ async function startCall() {
         if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
         if (!session.greeted) {
           session.greeted = true;
+          if (stage.avatar) stage.avatar.playGesture('wave', false);
           session.sendText(pendingText || '(The call has just started. Greet me now.)');
           if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); }
           pendingText = null;
@@ -223,7 +256,7 @@ async function startCall() {
         lastBotAudioAt = performance.now();
         audio.play(b64);
         speaking = true;
-        setStatus('Elle parle', 'talk');
+        setStatus(currentChar().base === 'm' ? 'Il parle' : 'Elle parle', 'talk');
       },
       interrupted: () => {
         audio.flush();
@@ -394,19 +427,74 @@ function fillSelect(sel, entries, value) {
   }
   sel.value = value;
 }
-async function renderSettings() {
-  const cc = $('charChips'); cc.textContent = '';
-  const hasCustom = !!(await idbGet('custom').catch(() => null));
-  const chars = Object.entries(CHARACTERS).map(([id, c]) => [id, c.name]);
-  if (hasCustom) chars.push(['custom', (customChar && customChar.name) || 'Mon personnage']);
-  for (const [id, name] of chars) cc.appendChild(chip(name, S.character === id, () => { if (S.character === id) return; S.character = id; save(); renderSettings(); loadCharacter(); restartIfInCall(); }));
-  const oc = $('outfitChips'); oc.textContent = '';
+function tile({ label, sub, img, icon, flag, pressed, onClick, color }) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'tile';
+  b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  const ph = () => { const d = document.createElement('span'); d.className = 'ph'; d.textContent = icon || label[0]; if (color) { d.style.color = color; d.style.textShadow = '0 0 14px ' + color; } return d; };
+  if (img) {
+    const im = document.createElement('img');
+    im.src = img; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.addEventListener('error', () => im.replaceWith(ph()));
+    b.appendChild(im);
+  } else b.appendChild(ph());
+  if (flag) { const f = document.createElement('span'); f.className = 'flag'; f.textContent = flag; b.appendChild(f); }
+  const t = document.createElement('b'); t.textContent = label; b.appendChild(t);
+  if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); }
+  b.addEventListener('click', onClick);
+  return b;
+}
+function pickCharacter(id) {
+  if (S.character === id) return;
+  S.character = id;
+  if (S.match && id !== 'custom') matchLanguage(false);
+  save(); renderSettings(); loadCharacter(); restartIfInCall();
+}
+// Outfit + scenery of the country that goes with the lesson language
+function matchLanguage(apply) {
+  const c = LANG_COUNTRY[S.lang];
+  if (!c) return;
   const def = currentChar();
-  const cur = S.outfits[S.character] || def.outfits[0].id;
-  for (const o of def.outfits) {
-    const col = Object.values(o.parts)[0] || '#cccccc';
-    oc.appendChild(chip(o.label, cur === o.id, () => { S.outfits[S.character] = o.id; save(); applyOutfit(); renderSettings(); }, col));
+  if (def.base && COSTUMES[c][def.base]) S.outfits[S.character] = c;
+  S.decor = c;
+  save();
+  if (apply) { applyOutfit(); applyDecor(); }
+}
+function showTab(name) {
+  S.tab = name; save();
+  for (const t of document.querySelectorAll('.tabs [role=tab]')) t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
+}
+for (const t of document.querySelectorAll('.tabs [role=tab]')) t.addEventListener('click', () => showTab(t.dataset.tab));
+
+async function renderSettings() {
+  // characters, filtered by country
+  const cc = $('countryChips'); cc.textContent = '';
+  cc.appendChild(chip('Tous', S.country === 'all', () => { S.country = 'all'; save(); renderSettings(); }));
+  for (const [id, c] of Object.entries(COUNTRIES)) cc.appendChild(chip(c.flag + ' ' + c.label, S.country === id, () => { S.country = id; save(); renderSettings(); }));
+  const grid = $('charGrid'); grid.textContent = '';
+  const hasCustom = !!(await idbGet('custom').catch(() => null));
+  for (const id of CHARACTER_ORDER) {
+    const c = CHARACTERS[id];
+    if (S.country !== 'all' && c.country !== S.country) continue;
+    const kind = c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme');
+    grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: 'thumbs/' + id + '.webp', flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
   }
+  if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
+  // outfits
+  const def = currentChar();
+  $('outfitFor').textContent = 'Tenues de ' + def.name + ' :';
+  const og = $('outfitGrid'); og.textContent = '';
+  const cur = outfitId(def);
+  for (const o of outfitsFor(def)) {
+    og.appendChild(tile({ label: o.label, icon: o.icon || '●', color: o.color, pressed: cur === o.id, onClick: () => { S.outfits[S.character] = o.id; save(); applyOutfit(); renderSettings(); } }));
+  }
+  $('matchToggle').checked = S.match;
+  // scenery
+  const dg = $('decorGrid'); dg.textContent = '';
+  for (const d of DECORS) dg.appendChild(tile({ label: d.label, img: d.file ? 'thumbs/decor-' + d.id + '.webp' : null, icon: '✦', pressed: S.decor === d.id, onClick: () => { S.decor = d.id; save(); applyDecor(); renderSettings(); } }));
+  $('decorDim').value = S.decorDim;
   const tc = $('tintChips'); tc.textContent = '';
   for (const t of TINTS) tc.appendChild(chip(t.label, S.tint === t.id, () => { S.tint = t.id; save(); stage.setTint(t.hex); renderSettings(); }, t.hex));
   $('holoToggle').checked = S.holo;
@@ -421,6 +509,7 @@ async function renderSettings() {
   fillSelect($('voiceSel'), VOICES.map(([n, g, d]) => [n, `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
   $('interruptToggle').checked = S.interrupt;
   $('silenceSel').value = String(S.silence);
+  showTab(S.tab || 'char');
 }
 let restartTimer;
 function restartIfInCall() {
@@ -436,8 +525,14 @@ $('keepRange').addEventListener('input', (e) => { S.keep = +e.target.value; save
 $('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
 for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel', 'mode']]) {
-  $(id).addEventListener('change', (e) => { S[key] = e.target.value; save(); restartIfInCall(); });
+  $(id).addEventListener('change', (e) => {
+    S[key] = e.target.value; save();
+    if (key === 'lang' && S.match) { matchLanguage(true); renderSettings(); }
+    restartIfInCall();
+  });
 }
+$('matchToggle').addEventListener('change', (e) => { S.match = e.target.checked; save(); if (S.match) { matchLanguage(true); renderSettings(); } });
+$('decorDim').addEventListener('input', (e) => { S.decorDim = +e.target.value; save(); stage.setDecorDim(S.decorDim / 100); });
 $('nameInput').addEventListener('change', (e) => { S.userName = e.target.value.trim() || 'Hakim'; save(); });
 $('voiceSel').addEventListener('change', (e) => { S.voices[S.character] = e.target.value; save(); restartIfInCall(); });
 $('interruptToggle').addEventListener('change', (e) => { S.interrupt = e.target.checked; save(); updateMicGate(); restartIfInCall(); });
@@ -522,4 +617,11 @@ loadCharacter();
 if (!S.key && !params.has('nokey')) setTimeout(openOnboard, 900);
 
 // test hooks (used by automated tests only)
-window.__sz = { stage, audio, get session() { return session; }, S, startCall, endCall, sendTyped, toast };
+window.__sz = {
+  stage, audio, get session() { return session; }, S, startCall, endCall, sendTyped, toast,
+  async show(id, outfit, decor) {
+    S.character = id; if (outfit) S.outfits[id] = outfit; if (decor) { S.decor = decor; applyDecor(); }
+    await loadCharacter();
+  },
+  get loaded() { return $('loading').classList.contains('done'); },
+};
