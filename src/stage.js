@@ -146,13 +146,16 @@ const PORTRAIT_FRAG = `
 varying vec2 vUv;
 uniform sampler2D tImg; uniform vec2 imgSize; uniform float aspect; uniform vec3 view; uniform float time;
 uniform vec4 eyeL; uniform vec4 eyeR; uniform vec3 skinL; uniform vec3 skinR; uniform vec3 lash;
-uniform vec4 mouth; uniform vec3 mskin; uniform float blink; uniform float open; uniform float wide; uniform float talk;
+uniform vec4 mouth; uniform vec3 mskin; uniform float om; uniform float blink; uniform float open; uniform float wide; uniform float talk;
 uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float breath; uniform float feetY;
 uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
 uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
 float h1(float x){ return fract(sin(x) * 43758.5453); }
 vec4 imgA(vec2 p){ return texture2D(tImg, vec2((p.x - texRect.x) / texRect.z, 1.0 - (p.y - texRect.y) / texRect.w)); }
 vec3 img(vec2 p){ return imgA(p).rgb; }
+vec2 uvOf(vec2 p){ return vec2((p.x - texRect.x) / texRect.z, 1.0 - (p.y - texRect.y) / texRect.w); }
+// read the picture at q with the sharpness of the pixel p (no blur where the picture is squeezed)
+vec3 imgAt(vec2 q, vec2 p){ vec2 u = uvOf(p); return textureGrad(tImg, uvOf(q), dFdx(u), dFdy(u)).rgb; }
 void eyeLid(inout vec3 col, vec2 p, vec4 e, vec3 skin){
   if (blink < 0.02) return;
   vec2 q = (p - e.xy) / vec2(e.z * 1.25, e.w * 1.45);
@@ -187,7 +190,25 @@ void main(){
   bl /= 8.0; ha /= 8.0;
   eyeLid(col, p, eyeL, skinL);
   eyeLid(col, p, eyeR, skinR);
-  if (talk > 0.01) {
+  if (talk > 0.01 && om > 0.5) {
+    // picture drawn with an open smile: inside the drawn mouth only, the opening is squeezed up
+    // towards the upper lip as the voice gets quieter, and the freed space becomes skin.
+    // (no branches around the texture reads: they would leave thin seams on the GPU)
+    vec2 er = vec2(mouth.z * 1.14, mouth.w * 1.3 + 2.0);
+    float y0 = mouth.y - er.y;
+    float s = mix(1.0, mix(0.32, 1.0, clamp(open * 1.2, 0.0, 1.0)), talk);   // a smiling child never fully shuts the mouth
+    float sx = mix(1.0, 0.9 + 0.1 * s + 0.06 * wide, talk);
+    vec2 q = vec2(mouth.x + (p.x - mouth.x) / sx, y0 + (p.y - y0) / s);
+    float inQ = 1.0 - smoothstep(0.86, 1.0, length((q - mouth.xy) / er));
+    // the freed space takes the colour of the skin just around the mouth, in the same direction
+    float dy = clamp((p.y - mouth.y) / er.y, -0.98, 0.98);
+    float hx = er.x * sqrt(1.0 - dy * dy) * 1.1 + 2.0;
+    float t = clamp((p.x - (mouth.x - hx)) / (2.0 * hx), 0.0, 1.0);
+    vec3 skin = mix(imgAt(vec2(mouth.x - hx, p.y), p), imgAt(vec2(mouth.x + hx, p.y), p), smoothstep(0.0, 1.0, t));
+    vec3 inner = mix(skin, imgAt(q, p), inQ);
+    float inP = 1.0 - smoothstep(0.75, 1.0, length((p - mouth.xy) / er));
+    col = mix(col, inner, inP);
+  } else if (talk > 0.01) {
     vec2 mq = (p - mouth.xy) / vec2(mouth.z * 1.22, mouth.w * 1.3 + 3.0);
     float inM = 1.0 - smoothstep(0.62, 1.0, length(mq));
     col = mix(col, mskin, inM * talk);
@@ -323,7 +344,7 @@ export class Stage {
       uniforms: {
         tImg: { value: null }, imgSize: { value: new THREE.Vector2(1, 1) }, aspect: { value: 1 }, view: { value: new THREE.Vector3() }, time: { value: 0 },
         eyeL: { value: new THREE.Vector4() }, eyeR: { value: new THREE.Vector4() }, skinL: { value: new THREE.Color() }, skinR: { value: new THREE.Color() }, lash: { value: new THREE.Color() },
-        mouth: { value: new THREE.Vector4() }, mskin: { value: new THREE.Color() }, blink: { value: 0 }, open: { value: 0 }, wide: { value: 0 }, talk: { value: 0 },
+        mouth: { value: new THREE.Vector4() }, mskin: { value: new THREE.Color() }, om: { value: 0 }, blink: { value: 0 }, open: { value: 0 }, wide: { value: 0 }, talk: { value: 0 },
         headOff: { value: new THREE.Vector2() }, headC: { value: new THREE.Vector2() }, headR: { value: 100 }, breath: { value: 0 }, feetY: { value: 2000 },
         sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
         glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -414,6 +435,7 @@ export class Stage {
     raw(u.mskin.value, d.mskin);
     raw(u.lash.value, d.lash);
     u.mouth.value.fromArray(d.mouth);
+    u.om.value = d.om ? 1 : 0;
     u.headC.value.fromArray(p.anim.headC); u.headR.value = p.anim.headR;
     this.updateFraming(true);
   }
@@ -464,7 +486,9 @@ export class Stage {
         const h = Math.min(H * 0.9, aspect > W / H ? W / aspect : H * 0.9);
         g = { x: W / 2, y: h / 2, h };
       } else {
-        const top = eyeY - 230, bottom = eyeY + 600;
+        // children are drawn with bigger heads: scale the bust with the distance between the eyes
+        const k = Math.min(2, Math.max(1, Math.abs(d.eyes[1][0] - d.eyes[0][0]) / 85));
+        const top = Math.min(eyeY - 230 * k, d.headTop != null ? d.headTop - 35 : 1e9), bottom = Math.min(eyeY + 600 + 160 * (k - 1), H * 0.8);
         const h = (bottom - top) / (this.usable || 0.7);
         g = { x: cx, y: top + h / 2, h };
       }

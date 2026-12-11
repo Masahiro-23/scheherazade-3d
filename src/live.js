@@ -63,6 +63,14 @@ export function frenchError(reason, code) {
   return reason ? 'Google : ' + reason : 'Connexion interrompue.';
 }
 
+// Silent tools: the model fills the learner's notebook and ticks the scene missions.
+const TOOLS = [
+  { name: 'note_correction', description: 'Record a mistake the learner just made, silently, for their notebook.', parameters: { type: 'OBJECT', properties: { said: { type: 'STRING', description: 'what the learner said' }, correct: { type: 'STRING', description: 'the correct way to say it' }, tip: { type: 'STRING', description: 'very short explanation in French' } }, required: ['said', 'correct'] } },
+  { name: 'note_word', description: 'Record a new useful word or expression for the learner, silently.', parameters: { type: 'OBJECT', properties: { word: { type: 'STRING', description: 'the word or expression (with romanisation if not Latin script)' }, meaning: { type: 'STRING', description: 'its French meaning' } }, required: ['word', 'meaning'] } },
+  { name: 'mission_done', description: 'The learner has just accomplished one mission of the role-play scene.', parameters: { type: 'OBJECT', properties: { number: { type: 'INTEGER', description: 'mission number, starting at 1' } }, required: ['number'] } },
+  { name: 'scene_complete', description: 'All missions are done and the scene is over.', parameters: { type: 'OBJECT', properties: { stars: { type: 'INTEGER', description: '1 to 5' }, advice: { type: 'STRING', description: 'one short encouraging sentence in French' } }, required: ['stars'] } },
+];
+
 export class LiveSession {
   constructor(opts) {
     this.key = opts.key;
@@ -77,7 +85,9 @@ export class LiveSession {
     this.ready = false;
     this.closedByUser = false;
     this.modelIdx = 0;
-    this.variant = 0; // 0 = full setup, 1 = minimal setup, 2 = modalities at top level
+    // 0 = full setup with async tools, 1 = full setup with plain tools, 2 = minimal setup, 3 = modalities at top level, no tools
+    this.variant = 0;
+    this.tools = opts.tools !== false;
     this.reconnects = 0;
   }
 
@@ -96,13 +106,16 @@ export class LiveSession {
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     };
-    if (this.variant === 2) {
+    if (this.tools && this.variant < 3) {
+      setup.tools = [{ functionDeclarations: TOOLS.map((t) => (this.variant === 0 ? { ...t, behavior: 'NON_BLOCKING' } : t)) }];
+    }
+    if (this.variant === 3) {
       setup.responseModalities = gen.responseModalities;
       setup.speechConfig = gen.speechConfig;
     } else {
       setup.generationConfig = gen;
     }
-    if (this.variant === 0) {
+    if (this.variant <= 1) {
       setup.realtimeInputConfig = {
         automaticActivityDetection: {
           startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
@@ -157,7 +170,7 @@ export class LiveSession {
         }
         // Setup refused: try a simpler setup, then the next model.
         const fatal = /api key|api_key|unauthenticated|permission|quota|exhausted|location|region/.test(r);
-        if (!fatal && (ev.code === 1007 || /invalid|unknown name|cannot find field|not supported/.test(r)) && this.variant < 2 && !/not found/.test(r)) {
+        if (!fatal && (ev.code === 1007 || /invalid|unknown name|cannot find field|not supported/.test(r)) && this.variant < 3 && !/not found/.test(r)) {
           this.variant++;
           this.emit('log', `setup variant ${this.variant} after: ${reason}`);
           return this.connect();
@@ -222,7 +235,13 @@ export class LiveSession {
       if (!this.inTurn && this.pendingSwap) this.swap();
     }
     if (msg.toolCall) {
-      const responses = (msg.toolCall.functionCalls || []).map((f) => ({ id: f.id, name: f.name, response: { result: 'ok' } }));
+      const calls = msg.toolCall.functionCalls || [];
+      for (const f of calls) { try { this.emit('tool', f.name, f.args || {}); } catch (_) {} }
+      const responses = calls.map((f) => {
+        const r = { id: f.id, name: f.name, response: { result: 'ok' } };
+        if (this.variant === 0) r.scheduling = 'SILENT';
+        return r;
+      });
       this.send({ toolResponse: { functionResponses: responses } });
     }
     if (msg.error) this.emit('log', 'error ' + JSON.stringify(msg.error));
@@ -269,4 +288,38 @@ export class LiveSession {
     this.ws = null;
     if (ws) try { ws.close(1000, 'bye'); } catch (_) {}
   }
+}
+
+// Short sample of a voice (Gemini text-to-speech), to choose a voice before calling.
+let ttsModels = null;
+export async function ttsSample(key, voice, text) {
+  if (!ttsModels) {
+    ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'];
+    try {
+      const res = await fetch(`${apiBase}/models?pageSize=1000&key=${encodeURIComponent(key)}`);
+      if (res.ok) {
+        const found = ((await res.json()).models || []).map((m) => m.name.replace(/^models\//, '')).filter((n) => /tts/i.test(n));
+        found.sort((a, b) => (/flash/.test(b) - /flash/.test(a)) || versionScore(b) - versionScore(a));
+        if (found.length) ttsModels = found;
+      }
+    } catch (_) {}
+  }
+  let last = '';
+  for (const model of ttsModels) {
+    const res = await fetch(`${apiBase}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const part = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+      const audio = part.find((p) => p.inlineData && p.inlineData.data);
+      if (audio) return audio.inlineData.data;
+      last = 'pas de son';
+    } else {
+      try { last = (await res.json()).error.message; } catch (_) { last = 'HTTP ' + res.status; }
+      if (/api key|quota|exhausted/i.test(last)) break;
+    }
+  }
+  throw new Error(last || 'indisponible');
 }

@@ -93,6 +93,27 @@ const PAINT = {
     band(0.28, 0.56, p.collar || '#f4f1ea', w * 0.09); band(0.72, 0.44, p.collar || '#f4f1ea', w * 0.09);
     band(0.28, 0.56, p.c || '#c0392b', w * 0.02);
   },
+  kabyle: (g, x, y, w, h, p) => { // Kabyle dress: light cloth with bright zig-zag bands (red, yellow, green)
+    g.fillStyle = p.b || '#f6f0e2'; g.fillRect(x, y, w, h);
+    const cols = p.cols || ['#c8202a', '#f2b51c', '#1f8a4c', '#1b1b1b'];
+    const band = (yy, bh) => {
+      g.fillStyle = cols[0]; g.fillRect(x, yy, w, bh);
+      const n = 14, s = w / n;
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = cols[1 + (i % 2)];
+        g.beginPath(); g.moveTo(x + i * s, yy + bh * 0.85); g.lineTo(x + (i + 0.5) * s, yy + bh * 0.15); g.lineTo(x + (i + 1) * s, yy + bh * 0.85); g.fill();
+        g.fillStyle = cols[3]; g.fillRect(x + (i + 0.45) * s, yy + bh * 0.45, s * 0.1, bh * 0.1);
+      }
+    };
+    band(y + h * 0.1, h * 0.09); band(y + h * 0.45, h * 0.07); band(y + h * 0.86, h * 0.1);
+  },
+  tang: (g, x, y, w, h, p) => { // Chinese silk jacket: brocade, gold frog buttons down the middle
+    g.fillStyle = p.a; g.fillRect(x, y, w, h);
+    g.strokeStyle = p.c || '#d9b24a'; g.globalAlpha = 0.35; g.lineWidth = 2;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const cx = x + (i + 0.5 + (j % 2) * 0.5) * w / 6, cy = y + (j + 0.5) * h / 8; g.beginPath(); g.arc(cx, cy, w / 30, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, w / 60, 0, 7); g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = p.c || '#d9b24a';
+    for (let i = 0; i < 6; i++) { const yy = y + h * (0.12 + i * 0.13); g.fillRect(x + w * 0.4, yy, w * 0.2, h * 0.018); g.beginPath(); g.arc(x + w * 0.5, yy + h * 0.009, w * 0.018, 0, 7); g.fill(); }
+  },
   apron: (g, x, y, w, h, p) => { g.fillStyle = p.a; g.fillRect(x, y, w, h); g.fillStyle = p.b; g.fillRect(x + w * 0.2, y, w * 0.6, h * 0.92); },
 };
 
@@ -324,6 +345,14 @@ const HATS = {
     g.add(chain, gem, drop);
     return g;
   },
+  headband: (M, o) => { // woven Kabyle headband / scarf band around the head
+    const R = R_(M);
+    const t = fabricTex({ pattern: 'kabyle', b: o.base || '#c8202a', cols: ['#c8202a', '#f2b51c', '#1f8a4c', '#1b1b1b'] }, 256, 64);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.04, R * 0.32, 40, 1, true), mat(0xffffff, { map: t, side: THREE.DoubleSide }));
+    m.position.y = -R * 0.1; m.rotation.x = -0.12;
+    const g = new THREE.Group(); g.add(m);
+    return g;
+  },
   kanzashi: (M, o) => { // hair flowers + pins
     const R = R_(M);
     const g = new THREE.Group();
@@ -470,12 +499,20 @@ const C = {
     f: { label: 'Espagnole', top: { pattern: 'dots', a: '#141414', b: '#c4141f', n: 9 }, skirt: { fabric: { pattern: 'dots', a: '#141414', b: '#c4141f', n: 9 }, len: 'ankle', flare: 1.25, ruffles: 3, rep: 2 }, hats: [['rose', {}], ['earrings', {}]], stride: 0.35 },
     m: { label: 'Espagnole', top: { pattern: 'jacket', a: '#141414', b: '#f6f6f2' }, bottom: { pattern: 'plain', a: '#141414' }, sash: { color: 0xc4141f, h: 0.09 }, hats: [['cordobes', {}]] },
   },
+  dz: {
+    f: { label: 'Algérienne (kabyle)', top: { pattern: 'kabyle', b: '#f6f0e2' }, skirt: { fabric: { pattern: 'kabyle', b: '#f6f0e2' }, len: 'ankle', flare: 1.5, rep: 3 }, sash: { fabric: { pattern: 'stripes', a: '#c8202a', b: '#f2b51c', n: 10 }, color: 0xffffff, h: 0.08 }, hats: [['headband', {}], ['earrings', {}]], stride: 0.45 },
+    m: { label: 'Algérienne (burnous)', top: { pattern: 'gold', a: '#f4efe4', c: '#b0182a' }, bottom: { pattern: 'plain', a: '#f4efe4' }, skirt: { fabric: { pattern: 'gold', a: '#f4efe4', c: '#b0182a' }, len: 'ankle', flare: 1.4, raise: 0.05, rep: 1 }, sash: { color: 0xb0182a, h: 0.06 }, hats: [['headband', {}]], stride: 0.5 },
+  },
+  cn: {
+    f: { label: 'Chinoise (qipao)', top: { pattern: 'tang', a: '#b3121c', c: '#e2bd55' }, skirt: { fabric: { pattern: 'tang', a: '#b3121c', c: '#e2bd55' }, len: 'ankle', flare: 1.1, rep: 3 }, hats: [['kanzashi', { color: 0xd0101f }], ['earrings', {}]], stride: 0.3 },
+    m: { label: 'Chinoise (tangzhuang)', top: { pattern: 'tang', a: '#1d2c6b', c: '#d9b24a' }, bottom: { pattern: 'plain', a: '#16161c' }, sash: { color: 0xa3121c, h: 0.05 }, hats: [] },
+  },
   salim: {
     m: { label: 'Prince des contes', top: { pattern: 'gold', a: '#f3efe6', c: '#7b4bb0' }, bottom: { pattern: 'plain', a: '#f3efe6' }, sash: { color: 0x6a3a9e, h: 0.08 }, hats: [['turban', {}], ['earrings', {}]], collar: true, bracers: true },
   },
 };
 export const COSTUMES = C;
-export const COSTUME_ORDER = ['tn', 'ma', 'fr', 'gb', 'de', 'jp', 'es'];
+export const COSTUME_ORDER = ['tn', 'ma', 'dz', 'fr', 'gb', 'de', 'jp', 'cn', 'es'];
 
 // texture regions of each base model (0..1, image top-left origin)
 const BASE = {
@@ -492,7 +529,7 @@ const BASE = {
     under: { mat: 'body_bake', rect: [0.54, 0.53, 0.77, 0.73] },
   },
 };
-const PANEL_PATTERNS = ['vest', 'jacket', 'bodice', 'suspenders', 'kimono', 'gold'];
+const PANEL_PATTERNS = ['vest', 'jacket', 'bodice', 'suspenders', 'kimono', 'gold', 'kabyle', 'tang'];
 
 export const SKINS = { light: null, fair: '#fff0e6', olive: '#f0d2b4', tan: '#e2b48e', brown: '#c99572', warm: '#f2cfb0' };
 
@@ -616,7 +653,7 @@ export function applyCostume(av, person, costumeId) {
     const list = regions[r.mat] || (regions[r.mat] = []);
     for (const rect of r.panels) list.push({ rect, spec: fabric });
     if (r.sleeves) {
-      const sl = fabric.sleeve || (PANEL_PATTERNS.includes(fabric.pattern) && fabric.pattern !== 'gold' && fabric.pattern !== 'kimono' ? { pattern: 'plain', a: fabric.b || '#f4f1ea' } : fabric.pattern === 'kimono' ? { ...fabric, pattern: fabric.under || 'plain' } : fabric);
+      const sl = fabric.sleeve || (PANEL_PATTERNS.includes(fabric.pattern) && fabric.pattern !== 'gold' && fabric.pattern !== 'tang' && fabric.pattern !== 'kimono' ? { pattern: 'plain', a: fabric.b || '#f4f1ea' } : fabric.pattern === 'kimono' ? { ...fabric, pattern: fabric.under || 'plain' } : fabric);
       for (const rect of r.sleeves) list.push({ rect, spec: sl });
     }
   };

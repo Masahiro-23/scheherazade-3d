@@ -1,7 +1,7 @@
 // Illustrated holograms (Hakim's own images): where the eyes and mouth are, in image pixels
 // [x, y, half-width, half-height], the skin around them (for blinking / talking) and the lash colour.
 export const PORTRAITS = {
-  "yukito":{"eyes":[[828,345,17,11],[918,345,17,11]],"mouth":[877,412,24,8],"skin":["#c0e3f4","#c0e3f4"],"mskin":"#c5e5f5","lash":"#456882"},
+  "yukito":{"eyes":[[835,369,18,11],[915,371,18,11]],"mouth":[876,438,24,8],"skin":["#f6d3af","#f6d4ae"],"mskin":"#f8d6b2","lash":"#19160f"},
   "louis":{"eyes":[[833,332,17,11],[921,332,17,11]],"mouth":[876,396,20,8],"skin":["#bbdbea","#c4e2f0"],"mskin":"#c2e2ef","lash":"#4f738c"},
   "karim":{"eyes":[[867,335,16,9],[932,338,16,9]],"mouth":[895,401,17,7],"skin":["#db9f6a","#dba979"],"mskin":"#d59866","lash":"#503627"},
   "hedi":{"eyes":[[823,352,17,12],[908,352,17,12]],"mouth":[870,421,30,14],"skin":["#ddbb9b","#ddb796"],"mskin":"#deba9b","lash":"#886459"},
@@ -11,9 +11,19 @@ export const PORTRAITS = {
   "oliver":{"eyes":[[827,368,18,12],[902,358,18,12]],"mouth":[871,433,25,9],"skin":["#f7d3b8","#f7d5b9"],"mskin":"#f9d8bd","lash":"#6a5b51"},
   "charlotte":{"eyes":[[836,368,20,16],[918,366,20,16]],"mouth":[873,437,21,12],"skin":["#fbe1d2","#f9e3d0"],"mskin":"#fbe0cf","lash":"#413027"},
   "lukas":{"eyes":[[868,374,18,11],[938,376,18,11]],"mouth":[895,446,26,13],"skin":["#f5d4ba","#f6ddc7"],"mskin":"#f5d8c0","lash":"#2d3132"},
-  "greta":{"eyes":[[831,382,19,15],[913,382,19,15]],"mouth":[871,447,23,12],"skin":["#f8d6c6","#f9d0c0"],"mskin":"#fbe1d3","lash":"#412923"}};
+  "greta":{"eyes":[[831,382,19,15],[913,382,19,15]],"mouth":[871,447,23,12],"skin":["#f8d6c6","#f9d0c0"],"mskin":"#fbe1d3","lash":"#412923"},
+  "ons":{"eyes":[[804,497,32,29],[943,497,32,29]],"mouth":[872,588,44,19],"skin":["#ecac8f","#ebae8f"],"mskin":"#eabd9b","lash":"#2e1b14","om":1},
+  "ilyas":{"eyes":[[787,543,33,32],[933,533,33,32]],"mouth":[865,644,56,27],"skin":["#e09c75","#e0a179"],"mskin":"#deaa81","lash":"#271810","om":1},
+  "salma":{"eyes":[[807,489,32,27],[943,489,32,27]],"mouth":[876,580,48,21],"skin":["#df9e7a","#dea07c"],"mskin":"#dfac84","lash":"#20140d","om":1},
+  "idir":{"eyes":[[802,534,39,33],[955,529,39,33]],"mouth":[880,642,56,23],"skin":["#e2a67f","#e2a37c"],"mskin":"#e1b28d","lash":"#1f140f","om":1},
+  "thiziri":{"eyes":[[807,472,33,28],[941,472,33,28]],"mouth":[876,571,47,20],"skin":["#e09c79","#e09f7b"],"mskin":"#e0ab84","lash":"#27150b","om":1},
+  "xiaolong":{"eyes":[[795,554,36,33],[953,549,36,33]],"mouth":[878,657,61,26],"skin":["#f2c09c","#f2c4a2"],"mskin":"#f1d2b8","lash":"#231b19","om":1},
+  "lanlan":{"eyes":[[817,494,28,27],[948,504,28,27]],"mouth":[872,590,37,21],"skin":["#f8ceb1","#f8c7ad"],"mskin":"#fadbc0","lash":"#281712","om":1},
+  "youssef":{"eyes":[[812,557,34,33],[968,553,34,33]],"mouth":[894,667,53,24],"skin":["#eaa981","#eab38b"],"mskin":"#ebba94","lash":"#25130d","om":1},
+  "sakura":{"eyes":[[815,386,20,13],[899,384,24,13]],"mouth":[862,451,19,8],"skin":["#faddce","#f9dec9"],"mskin":"#fbecdb","lash":"#292629"}};
 // Cut-out version (transparent background) for the other scenery: crop [x, y, w, h], top of head and feet rows.
-export const CUTOUTS = {"yukito":{"crop":[523,156,714,1766],"top":168,"feet":1910},
+export const CUTOUTS = {
+  "yukito":{"crop":[519,173,713,1795],"top":185,"feet":1956},
   "louis":{"crop":[487,168,777,1709],"top":180,"feet":1865},
   "karim":{"crop":[503,166,768,1749],"top":178,"feet":1903},
   "hedi":{"crop":[570,174,626,1797],"top":186,"feet":1959},
@@ -23,7 +33,16 @@ export const CUTOUTS = {"yukito":{"crop":[523,156,714,1766],"top":168,"feet":191
   "oliver":{"crop":[509,184,673,1809],"top":196,"feet":1981},
   "charlotte":{"crop":[543,177,702,1803],"top":189,"feet":1968},
   "lukas":{"crop":[573,190,680,1762],"top":202,"feet":1940},
-  "greta":{"crop":[576,212,605,1764],"top":224,"feet":1964}};
+  "greta":{"crop":[576,212,605,1764],"top":224,"feet":1964},
+  "ons":{"crop":[433,224,886,1652],"top":236,"feet":1864},
+  "ilyas":{"crop":[293,169,1155,1723],"top":181,"feet":1880},
+  "salma":{"crop":[367,223,1019,1710],"top":235,"feet":1921},
+  "idir":{"crop":[391,183,975,1775],"top":195,"feet":1946},
+  "thiziri":{"crop":[383,192,985,1725],"top":204,"feet":1905},
+  "xiaolong":{"crop":[377,187,1022,1678],"top":199,"feet":1853},
+  "lanlan":{"crop":[327,229,1098,1654],"top":241,"feet":1871},
+  "youssef":{"crop":[466,197,904,1672],"top":209,"feet":1857},
+  "sakura":{"crop":[622,169,532,1819],"top":181,"feet":1976}};
 export const PORTRAIT_SIZE = [1752, 2336];
 
 // Life for a still picture: blinking, lip-sync, breathing, small head moves.

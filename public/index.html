@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612110851">
+<link rel="stylesheet" href="style.css?v=202612111305">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -23,6 +23,7 @@
     <span class="pill" id="status"><i></i><span id="statusText">Prête</span></span>
   </div>
   <div class="topBtns">
+    <button class="scenesBtn" id="scenesBtn" aria-label="Scènes immersives"><span>🎭</span> Scènes</button>
     <button class="icon ghost" id="installBtn" hidden aria-label="Installer l’appli">
       <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
     </button>
@@ -33,6 +34,21 @@
 </header>
 
 <div class="loading" id="loading"><div class="ring"></div><p id="loadingText">Scheherazade se matérialise…</p><div class="bar"><i id="loadingBar"></i></div></div>
+
+<aside class="missions" id="missions" hidden>
+  <div class="mHead"><b id="sceneTitle"></b><button class="mClose" id="sceneQuit" aria-label="Quitter la scène">✕</button></div>
+  <ol id="missionList"></ol>
+  <p class="mWords" id="sceneWords"></p>
+</aside>
+
+<div class="cards" id="cards" aria-live="polite"></div>
+
+<div class="quick" id="quick">
+  <button type="button" data-q="hint">💡 Indice</button>
+  <button type="button" data-q="slow">🐢 Lentement</button>
+  <button type="button" data-q="repeat">🔁 Répète</button>
+  <button type="button" data-q="fr">🇫🇷 Explique</button>
+</div>
 
 <section class="subs" id="subs" aria-live="polite">
   <p class="bot" id="botLine"></p>
@@ -76,6 +92,23 @@
   </div>
 </section>
 
+<!-- Immersive scenes -->
+<section class="sheet" id="scenes" hidden>
+  <div class="card tabs-card">
+    <div class="sheetHead"><h2>Scènes immersives</h2><button class="icon ghost" id="closeScenes" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="small muted">Le personnage joue un rôle dans une vraie situation. Accomplis les missions en parlant : elles se cochent toutes seules.</p>
+    <div class="panes" id="sceneList"></div>
+  </div>
+</section>
+
+<!-- End of call report -->
+<section class="sheet" id="report" hidden>
+  <div class="card tabs-card">
+    <div class="sheetHead"><h2 id="reportTitle">Bilan de l’appel</h2><button class="icon ghost" id="closeReport" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="panes" id="reportBody"></div>
+  </div>
+</section>
+
 <!-- Settings -->
 <section class="sheet" id="settings" hidden>
   <div class="card tabs-card">
@@ -85,6 +118,7 @@
       <button role="tab" data-tab="outfit">Tenues</button>
       <button role="tab" data-tab="scene">Hologramme</button>
       <button role="tab" data-tab="lesson">Cours</button>
+      <button role="tab" data-tab="progress">Progrès</button>
       <button role="tab" data-tab="app">Appli</button>
     </div>
     <div class="panes">
@@ -125,11 +159,31 @@
         <div class="row"><span>Ton prénom</span><input id="nameInput" type="text" maxlength="30"></div>
         <h3>Voix et conversation</h3>
         <div class="row"><span>Voix</span><select id="voiceSel"></select></div>
+        <button class="btn" id="voiceTry" type="button">▶ Écouter cette voix</button>
+        <div class="row"><span>Synchro bouche et voix<br><small class="muted" id="syncVal">Automatique</small></span><input type="range" id="syncRange" min="-150" max="250" step="10"></div>
+        <p class="small muted">Si la bouche bouge avant le son, pousse vers la droite. Avec un casque Bluetooth, pousse vers la droite.</p>
+        <div class="row"><span>Bouton d’aide pendant l’appel (indice, plus lentement…)</span><label class="switch"><input type="checkbox" id="quickToggle"><i></i></label></div>
         <div class="row"><span>Je peux couper la parole</span><label class="switch"><input type="checkbox" id="interruptToggle"><i></i></label></div>
         <p class="small muted">Si le personnage se coupe tout seul en parlant (écho du haut-parleur), désactive cette option ou mets des écouteurs.</p>
         <div class="row"><span>Temps de réflexion avant la réponse</span><select id="silenceSel"><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
       </div>
+      <div class="pane" data-pane="progress" hidden>
+        <div class="stats" id="stats"></div>
+        <h3>Mon carnet de vocabulaire</h3>
+        <div id="wordList" class="nb"></div>
+        <h3>Mes corrections</h3>
+        <div id="fixList" class="nb"></div>
+        <button class="btn" id="reviewBtn" type="button">🔁 Réviser mon carnet avec le personnage</button>
+        <button class="btn" id="clearNotebook" type="button">Vider le carnet</button>
+      </div>
       <div class="pane" data-pane="app" hidden>
+        <h3>Offres</h3>
+        <div class="offers" id="offers">
+          <div class="offer"><b>Gratuit</b><span class="price">0 €</span><ul><li>Conversations avec ta clé Google</li><li>Tous les personnages</li><li>Scènes de base</li></ul></div>
+          <div class="offer hot"><b>Premium</b><span class="price">9,99 € / mois</span><ul><li>Toutes les langues et scènes</li><li>Coach de prononciation</li><li>Bilans détaillés</li></ul><small>Offert pendant la période de lancement</small></div>
+          <div class="offer"><b>Professionnel</b><span class="price">dès 49,99 € / mois</span><ul><li>Espace pédagogique</li><li>Suivi des élèves</li><li>Hologrammes aux couleurs de l’établissement</li></ul><small>Sur demande</small></div>
+        </div>
+        <h3>Appli</h3>
         <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
         <button class="btn" id="changeKey" type="button">Changer ma clé Google</button>
         <button class="btn" id="clearMemory" type="button">Effacer la mémoire des leçons</button>
@@ -157,6 +211,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612110851" type="module"></script>
+<script src="app.js?v=202612111305" type="module"></script>
 </body>
 </html>

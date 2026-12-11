@@ -1,0 +1,151 @@
+// Immersive scenes: the hologram plays a role in a real-life situation, and the learner
+// has small missions to accomplish. The model ticks the missions itself (function calls).
+
+export const SCENE_GROUPS = [
+  { id: 'japon', label: 'Voyage au Japon', icon: '🇯🇵' },
+  { id: 'pro', label: 'Monde professionnel', icon: '💼' },
+  { id: 'maghreb', label: 'Immersion au Maghreb', icon: '🌙' },
+  { id: 'voyage', label: 'Voyages en Europe et en Chine', icon: '✈️' },
+];
+
+// m: missions [label shown to the learner (French), what the model checks (English)]
+export const SCENES = [
+  {
+    id: 'jp-resto', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'jp', outfit: 'jp',
+    role: 'the friendly waitress of a small traditional restaurant in Kyoto. The learner is a tourist who just came in.',
+    intro: 'Tu entres dans un petit restaurant de Kyoto. Sakura est la serveuse.',
+    m: [['Saluer et dire combien vous êtes', 'greets and says how many people (e.g. hitori desu)'],
+      ['Commander un plat et une boisson', 'orders a dish and a drink'],
+      ['Demander l’addition', 'asks for the bill (okaikei onegaishimasu)'],
+      ['Remercier poliment en partant', 'thanks politely (gochisōsama deshita / arigatō gozaimasu)']],
+    words: ['いらっしゃいませ irasshaimase : bienvenue', 'ひとりです hitori desu : je suis seul', 'お会計お願いします okaikei onegaishimasu : l’addition s’il vous plaît'],
+  },
+  {
+    id: 'jp-chemin', group: 'japon', title: 'Demander son chemin à Tokyo', lang: 'ja', char: 'yukito', decor: 'jp', outfit: 'jp',
+    role: 'a kind passer-by in a busy Tokyo street. The learner is a lost tourist who wants to go to the station.',
+    intro: 'Tu es perdu à Tokyo. Yukito passe dans la rue.',
+    m: [['Interpeller poliment (sumimasen)', 'gets attention politely with sumimasen'],
+      ['Demander où est la gare', 'asks where the station is (eki wa doko desu ka)'],
+      ['Comprendre et répéter la direction', 'understands and repeats the direction (migi / hidari / massugu)'],
+      ['Remercier', 'thanks the passer-by']],
+    words: ['すみません sumimasen : excusez-moi', '駅はどこですか eki wa doko desu ka : où est la gare ?', '右 migi : droite · 左 hidari : gauche · まっすぐ massugu : tout droit'],
+  },
+  {
+    id: 'jp-hotel', group: 'japon', title: 'Réserver un hôtel à Osaka', lang: 'ja', char: 'yukito', decor: 'jp', outfit: 'jp',
+    role: 'the receptionist of a hotel in Osaka. The learner arrives without a booking.',
+    intro: 'Tu arrives à la réception d’un hôtel d’Osaka sans réservation.',
+    m: [['Demander une chambre', 'asks for a room'],
+      ['Dire pour combien de nuits', 'says the number of nights'],
+      ['Demander le prix ou le petit-déjeuner', 'asks the price or about breakfast'],
+      ['Donner son nom et conclure', 'gives their name and confirms']],
+    words: ['部屋 heya : chambre', '一泊 ippaku : une nuit · 二泊 nihaku : deux nuits', '朝ごはん asagohan : petit-déjeuner'],
+  },
+  {
+    id: 'pro-entretien', group: 'pro', title: 'Entretien d’embauche en anglais', lang: 'en', char: 'oliver', decor: 'gb', premium: true,
+    role: 'a professional but friendly recruiter at an international company in London, interviewing the learner for a job they want. Ask one interview question at a time, react to the answers like a real recruiter, and push gently for details.',
+    intro: 'Oliver est recruteur à Londres. Il te fait passer un entretien pour le poste de ton choix.',
+    m: [['Te présenter en quelques phrases', 'introduces themselves'],
+      ['Parler de ton expérience', 'describes past experience or studies with an example'],
+      ['Donner une qualité et un point à améliorer', 'names a strength and a weakness'],
+      ['Poser une question au recruteur', 'asks the recruiter a relevant question']],
+    words: ['I have experience in… : j’ai de l’expérience en…', 'One of my strengths is… : une de mes qualités est…', 'Could you tell me more about… ? : pourriez-vous m’en dire plus sur… ?'],
+  },
+  {
+    id: 'pro-reunion', group: 'pro', title: 'Présenter un projet en réunion', lang: 'en', char: 'charlotte', decor: 'gb', premium: true,
+    role: 'a team manager in a London company. The learner presents a project idea to you in a short meeting; ask practical questions (budget, deadline, team).',
+    intro: 'Charlotte dirige l’équipe. Tu lui présentes ton projet en réunion.',
+    m: [['Présenter l’idée du projet', 'presents the project idea'],
+      ['Expliquer à quoi il sert', 'explains the benefit or goal'],
+      ['Répondre à une question sur le délai ou le budget', 'answers a question about deadline or budget'],
+      ['Conclure et proposer la suite', 'wraps up with a next step']],
+    words: ['The goal is to… : le but est de…', 'deadline : date limite', 'next step : prochaine étape'],
+  },
+  {
+    id: 'mg-souk', group: 'maghreb', title: 'Négocier au souk de Marrakech', lang: 'ma', char: 'karim', decor: 'ma', outfit: 'ma',
+    role: 'a cheerful merchant in the souk of Marrakech who sells babouches, spices and lanterns. Start with a high price and enjoy friendly bargaining.',
+    intro: 'Tu flânes dans le souk de Marrakech. Karim t’appelle depuis sa boutique.',
+    m: [['Saluer (salam, labas ?)', 'greets in Darija'],
+      ['Demander le prix (bchhal ?)', 'asks the price'],
+      ['Négocier (ghali bzaf !)', 'bargains, says it is too expensive'],
+      ['Conclure l’achat et remercier', 'agrees on a price and thanks (shukran)']],
+    words: ['بشحال bchhal : combien ?', 'غالي بزاف ghali bzaf : trop cher', 'واخا wakha : d’accord'],
+  },
+  {
+    id: 'mg-cafe', group: 'maghreb', title: 'Au café à Tunis', lang: 'tn', char: 'hedi', decor: 'tn', outfit: 'tn',
+    role: 'the friendly waiter of a café in Sidi Bou Said who loves chatting with customers.',
+    intro: 'Tu t’assois dans un café de Sidi Bou Saïd. Hédi vient prendre ta commande.',
+    m: [['Saluer (aslema, chnouwa a7welek ?)', 'greets in Tunisian'],
+      ['Commander un thé ou un café', 'orders a tea or coffee'],
+      ['Discuter un peu (météo, foot, famille)', 'makes small talk'],
+      ['Demander combien ça coûte et payer', 'asks how much and pays (9addech ?)']],
+    words: ['عسلامة aslema : bonjour', 'قدّاش 9addech : combien ?', 'يعيشك y3aychek : merci'],
+  },
+  {
+    id: 'mg-alger', group: 'maghreb', title: 'Au marché d’Alger', lang: 'dz', char: 'rachid', decor: 'nuit', outfit: 'dz',
+    role: 'a joking fruit and vegetable seller at a market in Algiers.',
+    intro: 'Tu fais tes courses au marché d’Alger. Rachid vend des fruits et légumes.',
+    m: [['Saluer (salam, wach rak ?)', 'greets in Algerian Darija'],
+      ['Demander des fruits ou légumes', 'asks for some fruit or vegetables'],
+      ['Dire la quantité (kilo, nos kilo)', 'says a quantity'],
+      ['Demander le prix et remercier', 'asks the price (bchhal ?) and thanks (saha / y3aychek)']],
+    words: ['واش راك wach rak : comment ça va ?', 'نص كيلو nos kilo : un demi-kilo', 'صحّة saha : merci, bravo'],
+  },
+  {
+    id: 'vo-aeroport', group: 'voyage', title: 'À l’aéroport de Londres', lang: 'en', char: 'charlotte', decor: 'gb',
+    role: 'a check-in agent at London Heathrow airport.',
+    intro: 'Tu fais ton enregistrement à l’aéroport d’Heathrow.',
+    m: [['Donner ta destination et ton passeport', 'says the destination / gives passport'],
+      ['Dire combien de bagages', 'says how many bags'],
+      ['Choisir une place (window / aisle)', 'chooses a seat'],
+      ['Demander la porte d’embarquement', 'asks for the boarding gate or time']],
+    words: ['boarding pass : carte d’embarquement', 'window seat / aisle seat : côté hublot / couloir', 'gate : porte'],
+  },
+  {
+    id: 'vo-tapas', group: 'voyage', title: 'Tapas à Séville', lang: 'es', char: 'javier', decor: 'es', outfit: 'es',
+    role: 'the lively owner of a tapas bar in Seville.',
+    intro: 'Tu entres dans un bar à tapas de Séville. Javier te reçoit.',
+    m: [['Saluer et demander une table', 'greets and asks for a table'],
+      ['Commander deux tapas', 'orders two tapas'],
+      ['Demander une recommandation', 'asks for a recommendation'],
+      ['Demander l’addition', 'asks for the bill (la cuenta, por favor)']],
+    words: ['una mesa para uno : une table pour un', '¿Qué me recomienda? : que me conseillez-vous ?', 'la cuenta, por favor : l’addition s’il vous plaît'],
+  },
+  {
+    id: 'vo-munich', group: 'voyage', title: 'Au Biergarten de Munich', lang: 'de', char: 'lukas', decor: 'de', outfit: 'de',
+    role: 'a friendly waiter in a Munich beer garden.',
+    intro: 'Tu t’installes dans un Biergarten à Munich. Lukas arrive.',
+    m: [['Saluer (Grüß Gott)', 'greets'],
+      ['Commander à boire et à manger', 'orders a drink and something to eat'],
+      ['Demander ce qu’est un plat', 'asks what a dish is'],
+      ['Payer (Zahlen, bitte)', 'asks to pay']],
+    words: ['Grüß Gott : bonjour (Bavière)', 'Ich hätte gern… : je voudrais…', 'Zahlen, bitte : l’addition s’il vous plaît'],
+  },
+  {
+    id: 'vo-pekin', group: 'voyage', title: 'Raviolis à Pékin', lang: 'zh', char: 'mei', decor: 'nuit', outfit: 'cn', premium: true,
+    role: 'the smiling owner of a dumpling restaurant in Beijing.',
+    intro: 'Tu entres dans un restaurant de raviolis à Pékin. Mei t’accueille.',
+    m: [['Saluer (nǐ hǎo)', 'greets with ni hao'],
+      ['Commander des raviolis (jiǎozi)', 'orders dumplings'],
+      ['Dire combien (yí fèn / liǎng fèn)', 'says a quantity'],
+      ['Demander l’addition (mǎi dān)', 'asks for the bill and thanks (xièxie)']],
+    words: ['你好 nǐ hǎo : bonjour', '饺子 jiǎozi : raviolis', '买单 mǎi dān : l’addition · 谢谢 xièxie : merci'],
+  },
+];
+
+export const SCENE_BY_ID = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+
+export function scenePrompt(scene, s) {
+  const lines = [
+    '',
+    'IMMERSIVE ROLE-PLAY. Forget the teacher role for this call: you are ' + scene.role,
+    'Stay in this role the whole time, like a real person in this place: natural reactions, small talk, a little humour.',
+    'The learner has these missions to accomplish, in any order:',
+    ...scene.m.map((m, i) => `  Mission ${i + 1}: ${m[1]}`),
+    'Never list the missions aloud. Create the situations that let the learner accomplish them (ask, offer, react).',
+    'Each time the learner clearly accomplishes a mission, call the function mission_done with its number, without mentioning it.',
+    'If the learner is stuck for a while, give a tiny hint inside the scene (or a short French whisper if they are really lost).',
+    'When all missions are done, close the scene warmly in character in one or two sentences, then call scene_complete with a score from 1 to 5 stars and one short encouraging sentence in French about what to improve.',
+    `Start the call by opening the scene in character with one short sentence in ${s.langName}, as if the learner just arrived.`,
+  ];
+  return lines.join('\n');
+}

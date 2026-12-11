@@ -31,32 +31,43 @@ Les autres boutons :
 - **Glisser le doigt** sur elle : la faire tourner en 3D.
 - **Toucher deux fois** l'écran : passer du buste au corps entier.
 
-## 3. Réglages (roue dentée en haut à droite)
+## 3. Scènes immersives (bouton 🎭 Scènes en haut)
+
+Le personnage joue un rôle dans une vraie situation, et tu as 4 missions à accomplir en parlant. Elles se cochent toutes seules, avec un bilan étoilé à la fin.
+
+- **Voyage au Japon** : restaurant à Kyoto, demander son chemin à Tokyo, réserver un hôtel à Osaka.
+- **Monde professionnel** : entretien d’embauche en anglais avec un recruteur, présenter un projet en réunion.
+- **Immersion au Maghreb** : négocier au souk de Marrakech, café à Tunis, marché d’Alger.
+- **Voyages** : aéroport de Londres, tapas à Séville, Biergarten de Munich, raviolis à Pékin.
+
+Pendant l’appel : **corrections en direct** (ce que tu as dit → la bonne phrase), **mots nouveaux** ajoutés à ton carnet, et des boutons d’aide (💡 Indice, 🐢 Lentement, 🔁 Répète, 🇫🇷 Explique). L’onglet **Progrès** montre ta série de jours, tes minutes, ton carnet, et propose de réviser avec le personnage.
+
+## 4. Réglages (roue dentée en haut à droite)
 
 Les réglages sont rangés en 5 onglets. Le personnage reste visible en haut pendant que tu choisis.
 
-- **Personnages** : 31 personnages en hologramme 3D. Filtre par pays avec les boutons du haut.
+- **Personnages** : 39 personnages en hologramme 3D. Filtre par pays avec les boutons du haut.
   - Contes : Scheherazade, Samir (barbu) et **Salim**, le prince au turban.
   - Pour chaque pays, un homme, une femme, un garçon et une fille :
-    Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).
+    Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), Algérie (Rachid, Lynda, Idir, Thiziri), Chine (Wei, Mei, Xiaolong, Lanlan), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).
   - Les enfants sont plus petits, parlent comme des enfants et ont leur propre voix.
-  - **Tes images d'hologramme** : Yukito, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas et Greta sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Afficher en 3D » remet leur version 3D si tu veux.
+  - **Tes images d'hologramme** : Yukito, Sakura, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas, Greta et les enfants Youssef, Ons, Ilyas, Salma, Idir, Thiziri, Xiaolong et Lanlan sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Afficher en 3D » remet leur version 3D si tu veux.
 - **Tenues** : chaque personnage peut porter la tenue traditionnelle de n'importe quel pays (chéchia, fez et djellaba, caftan, béret et marinière, coiffe bretonne, casquette en tweed, chapeau de paille, chapeau tyrolien et dirndl, kimono et hakama, chapeau cordouan et robe de flamenco), la tenue de prince des contes (garçons), ou ses habits de tous les jours.
   - **Tenue et décor assortis à la langue** : si tu l'actives, changer de langue met la tenue et le décor du pays (japonais → kimono + Japon, allemand → Allemagne…).
 - **Hologramme** : curseurs **Intensité des couleurs**, **Contraste**, **Luminosité** et **Lueur et scintillement** (bouton pour revenir aux réglages d'origine), couleur de la lueur, effet hologramme, déplacements, cadrage. Puis le **Décor** : « Salle d'origine » (la salle de ton image, telle quelle) ou un des 7 paysages holographiques (Tunisie, Maroc, France, Angleterre, Allemagne, Japon, Espagne), où ton personnage apparaît détouré sur le projecteur.
-- **Cours** : langue (anglais, espagnol, allemand, japonais, arabe littéraire, darija marocaine, tunisien, français), niveau A1 à C2, type de séance, ton prénom, voix (24 voix Google), coupure de parole, temps de réflexion.
+- **Cours** : langue (anglais, espagnol, allemand, japonais, chinois mandarin, arabe littéraire, darija marocaine, darija algérienne, tunisien, français), type de séance (dont **coach de prononciation**), bouton **▶ Écouter cette voix**, réglage **Synchro bouche et voix** (utile avec un casque Bluetooth), niveau A1 à C2, type de séance, ton prénom, voix (30 voix Google), coupure de parole, temps de réflexion.
 - **Appli** : installer, changer la clé Google, effacer la mémoire des leçons.
 
 Au début de chaque appel, le personnage te fait un signe de la main.
 
-## 4. Un avatar qui te ressemble
+## 5. Un avatar qui te ressemble
 
 L'appli accepte n'importe quel personnage 3D au format **.vrm** ou **.glb** (Réglages → Importer mon personnage).
 
 - **MetaPerson Creator** (metaperson.avatarsdk.com) : crée un avatar réaliste à partir d'un selfie. Le premier avatar et son export sont gratuits. Exporte en **GLB**.
 - **VRoid Studio** (gratuit, sur ordinateur) : crée un personnage style manga, avec barbe, coiffure et vêtements au choix. Exporte en **VRM**.
 
-## 5. Si quelque chose ne marche pas
+## 6. Si quelque chose ne marche pas
 
 | Problème | Solution |
 |---|---|

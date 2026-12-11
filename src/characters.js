@@ -9,10 +9,12 @@ export const COUNTRIES = {
   de: { label: 'Allemagne', flag: '🇩🇪' },
   jp: { label: 'Japon', flag: '🇯🇵' },
   es: { label: 'Espagne', flag: '🇪🇸' },
+  dz: { label: 'Algérie', flag: '🇩🇿' },
+  cn: { label: 'Chine', flag: '🇨🇳' },
 };
 
 // Which country goes with each language (for "outfit matching the language")
-export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', ja: 'jp', de: 'de', ar: null };
+export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', dz: 'dz', ja: 'jp', de: 'de', zh: 'cn', ar: null };
 
 const F_FILE = 'models/scheherazade.vrm';
 const M_FILE = 'models/samir.vrm';
@@ -65,13 +67,13 @@ const LIST = [
   // ---- Tunisia ----
   person('hedi', 'Hédi', 'tn', 'm', 'adult', { img: 'portraits/hedi.webp', voice: 'Charon', skin: 'olive', hair: '#1c130e', persona: 'a warm, joking man from Sidi Bou Said near Tunis who loves the sea, mint tea and good conversation.' }),
   person('amira', 'Amira', 'tn', 'f', 'adult', { img: 'portraits/amira.webp', voice: 'Sulafat', skin: 'olive', hair: '#2a1a12', persona: 'a bright, kind young woman from Tunis, proud of her country’s food, music and history.' }),
-  person('youssef', 'Youssef', 'tn', 'm', 'child', { voice: 'Puck', skin: 'olive', hair: '#1c130e', persona: 'a lively 9-year-old boy from Sousse who loves football and the beach.' }),
-  person('ons', 'Ons', 'tn', 'f', 'child', { voice: 'Leda', skin: 'olive', hair: '#3a2416', persona: 'a curious 8-year-old girl from Tunis who loves drawing and her grandmother’s stories.' }),
+  person('youssef', 'Youssef', 'tn', 'm', 'child', { img: 'portraits/youssef.webp', voice: 'Puck', skin: 'olive', hair: '#1c130e', persona: 'a lively 9-year-old boy from Sousse who loves football and the beach.' }),
+  person('ons', 'Ons', 'tn', 'f', 'child', { img: 'portraits/ons.webp', voice: 'Leda', skin: 'olive', hair: '#3a2416', persona: 'a curious 8-year-old girl from Tunis who loves drawing and her grandmother’s stories.' }),
   // ---- Morocco ----
   person('karim', 'Karim', 'ma', 'm', 'adult', { img: 'portraits/karim.webp', voice: 'Orus', beard: true, skin: 'tan', hair: '#17110c', persona: 'a calm, generous man from Fès, a craftsman who loves the medina and welcoming guests.' }),
   person('zineb', 'Zineb', 'ma', 'f', 'adult', { voice: 'Kore', skin: 'tan', hair: '#1f140e', persona: 'an elegant, cheerful young woman from Marrakech who loves cooking, gardens and travel.' }),
-  person('ilyas', 'Ilyas', 'ma', 'm', 'child', { voice: 'Fenrir', skin: 'tan', hair: '#1a120c', persona: 'an energetic 9-year-old boy from Casablanca who loves football and video games.' }),
-  person('salma', 'Salma', 'ma', 'f', 'child', { voice: 'Laomedeia', skin: 'tan', hair: '#2a1a10', persona: 'a sweet, chatty 8-year-old girl from Rabat who loves cats and singing.' }),
+  person('ilyas', 'Ilyas', 'ma', 'm', 'child', { img: 'portraits/ilyas.webp', voice: 'Fenrir', skin: 'tan', hair: '#1a120c', persona: 'an energetic 9-year-old boy from Casablanca who loves football and video games.' }),
+  person('salma', 'Salma', 'ma', 'f', 'child', { img: 'portraits/salma.webp', voice: 'Laomedeia', skin: 'tan', hair: '#2a1a10', persona: 'a sweet, chatty 8-year-old girl from Rabat who loves cats and singing.' }),
   // ---- France ----
   person('louis', 'Louis', 'fr', 'm', 'adult', { img: 'portraits/louis.webp', voice: 'Iapetus', skin: 'light', hair: '#5a3a22', persona: 'a friendly man from Brittany who loves the sea, crêpes and telling old legends.' }),
   person('camille', 'Camille', 'fr', 'f', 'adult', { img: 'portraits/camille.webp', voice: 'Despina', skin: 'light', hair: '#7a4a2a', persona: 'a smiling young woman from Paris who loves books, cinema and cafés.' }),
@@ -89,7 +91,7 @@ const LIST = [
   person('mia', 'Mia', 'de', 'f', 'child', { voice: 'Leda', skin: 'fair', hair: '#f0d08a', persona: 'a happy 8-year-old girl from Hamburg who loves animals and drawing.' }),
   // ---- Japan ----
   person('yukito', 'Yukito', 'jp', 'm', 'adult', { img: 'portraits/yukito.webp', voice: 'Umbriel', skin: 'warm', hair: '#101014', persona: 'a calm, kind young man from Kyoto, polite and gently funny, who loves tea ceremonies, manga and his city’s temples.' }),
-  person('sakura', 'Sakura', 'jp', 'f', 'adult', { voice: 'Aoede', skin: 'warm', hair: '#121016', persona: 'a graceful, cheerful young woman from Tokyo who loves cherry blossoms, food and music.' }),
+  person('sakura', 'Sakura', 'jp', 'f', 'adult', { img: 'portraits/sakura.webp', voice: 'Aoede', skin: 'warm', hair: '#121016', persona: 'a graceful, cheerful young woman from Tokyo who loves cherry blossoms, food and music.' }),
   person('haruto', 'Haruto', 'jp', 'm', 'child', { voice: 'Fenrir', skin: 'warm', hair: '#141218', persona: 'an excited 9-year-old boy from Osaka who loves trains and anime.' }),
   person('hina', 'Hina', 'jp', 'f', 'child', { voice: 'Laomedeia', skin: 'warm', hair: '#16131a', persona: 'a sweet 8-year-old girl from Nara who loves deer and origami.' }),
   // ---- Spain ----
@@ -97,6 +99,16 @@ const LIST = [
   person('lucia', 'Lucía', 'es', 'f', 'adult', { voice: 'Vindemiatrix', skin: 'olive', hair: '#24160e', persona: 'a passionate, funny young woman from Granada who loves dancing and the Alhambra.' }),
   person('pablo', 'Pablo', 'es', 'm', 'child', { voice: 'Puck', skin: 'olive', hair: '#20150e', persona: 'a lively 9-year-old boy from Madrid who loves football and comics.' }),
   person('carmen', 'Carmen', 'es', 'f', 'child', { voice: 'Zephyr', skin: 'olive', hair: '#2a1a10', persona: 'a joyful 8-year-old girl from Valencia who loves oranges, the beach and flamenco.' }),
+  // ---- Algeria ----
+  person('rachid', 'Rachid', 'dz', 'm', 'adult', { voice: 'Enceladus', beard: true, skin: 'tan', hair: '#16100b', persona: 'a warm, funny man from Algiers who loves chaâbi music, football and the Casbah, and who has family in Kabylie.' }),
+  person('lynda', 'Lynda', 'dz', 'f', 'adult', { voice: 'Autonoe', skin: 'olive', hair: '#2a1a10', persona: 'a bright, welcoming young woman from Tizi Ouzou in Kabylie who loves her mountains, olive oil and Kabyle songs.' }),
+  person('idir', 'Idir', 'dz', 'm', 'child', { img: 'portraits/idir.webp', voice: 'Puck', skin: 'tan', hair: '#1a120c', persona: 'a joyful 9-year-old Kabyle boy from a mountain village near Tizi Ouzou who loves football, goats and his grandfather’s tales.' }),
+  person('thiziri', 'Thiziri', 'dz', 'f', 'child', { img: 'portraits/thiziri.webp', voice: 'Leda', skin: 'tan', hair: '#24160e', persona: 'a sunny 8-year-old Kabyle girl (her name means “moonlight”) who loves colourful dresses, jewellery and singing.' }),
+  // ---- China ----
+  person('wei', 'Wei', 'cn', 'm', 'adult', { voice: 'Rasalgethi', skin: 'warm', hair: '#0f0f12', persona: 'a calm, kind man from Beijing who loves tea, calligraphy and walking on the Great Wall.' }),
+  person('mei', 'Mei', 'cn', 'f', 'adult', { voice: 'Pulcherrima', skin: 'warm', hair: '#111015', persona: 'a lively young woman from Shanghai who loves food, lanterns and teaching people her language.' }),
+  person('xiaolong', 'Xiaolong', 'cn', 'm', 'child', { img: 'portraits/xiaolong.webp', voice: 'Fenrir', skin: 'warm', hair: '#121216', persona: 'an excited 9-year-old boy from Chengdu (his name means “little dragon”) who loves pandas, kung fu and dumplings.' }),
+  person('lanlan', 'Lanlan', 'cn', 'f', 'child', { img: 'portraits/lanlan.webp', voice: 'Laomedeia', skin: 'warm', hair: '#1a1416', persona: 'a sweet 8-year-old girl from Hangzhou who loves her fan, kites and the Lantern Festival.' }),
 ];
 
 export const CHARACTERS = Object.fromEntries(LIST.map((c) => [c.id, c]));
@@ -112,6 +124,7 @@ export const DECORS = [
   { id: 'jp', label: 'Japon', file: 'decors/jp.jpg' },
   { id: 'es', label: 'Espagne', file: 'decors/es.jpg' },
 ];
+// countries without a landscape yet use the starry night
 
 export const TINTS = [
   { id: 'bleu', label: 'Bleu', hex: '#4cc9ff' },
@@ -129,4 +142,6 @@ export const VOICES = [
   ['Orus', 'm', 'posée'], ['Charon', 'm', 'pédagogue'], ['Puck', 'm', 'enjouée'], ['Algieba', 'm', 'veloutée'],
   ['Achird', 'm', 'amicale'], ['Iapetus', 'm', 'claire'], ['Umbriel', 'm', 'détendue'], ['Sadaltager', 'm', 'savante'],
   ['Fenrir', 'm', 'énergique'], ['Algenib', 'm', 'grave'], ['Schedar', 'm', 'égale'], ['Zubenelgenubi', 'm', 'décontractée'],
+  ['Autonoe', 'f', 'vive'], ['Pulcherrima', 'f', 'franche'], ['Enceladus', 'm', 'chuchotée'], ['Rasalgethi', 'm', 'posée et claire'],
+  ['Alnilam', 'm', 'ferme'], ['Sadachbia', 'm', 'vive'],
 ];

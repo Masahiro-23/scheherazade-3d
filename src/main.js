@@ -2,7 +2,8 @@
 import { Stage } from './stage.js';
 import { loadAvatar } from './avatar.js';
 import { AudioEngine, b64FromBuffer } from './audio.js';
-import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError } from './live.js';
+import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample } from './live.js';
+import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt } from './scenarios.js';
 import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
 import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
@@ -24,6 +25,7 @@ const DEFAULTS = {
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
+  syncMs: 0, quick: true, scene: null,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -33,6 +35,13 @@ const save = () => { try { localStorage.setItem('sz3d', JSON.stringify(S)); } ca
 let history = [];
 try { history = JSON.parse(localStorage.getItem('sz3d-history') || '[]'); } catch (_) {}
 const saveHistory = () => { try { localStorage.setItem('sz3d-history', JSON.stringify(history.slice(-40))); } catch (_) {} };
+
+// learner's notebook (words + corrections) and progress (days, minutes, best scores)
+const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch (_) { return d; } };
+let notebook = load('sz3d-notebook', { words: [], fixes: [] });
+let progress = load('sz3d-progress', { days: {}, calls: 0, seconds: 0, best: {} });
+const saveNotebook = () => { try { localStorage.setItem('sz3d-notebook', JSON.stringify({ words: notebook.words.slice(-300), fixes: notebook.fixes.slice(-200) })); } catch (_) {} };
+const saveProgress = () => { try { localStorage.setItem('sz3d-progress', JSON.stringify(progress)); } catch (_) {} };
 
 const params = new URLSearchParams(location.search);
 if (params.get('mockws')) setEndpointForTests(params.get('mockws'), params.get('mockapi'));
@@ -69,6 +78,7 @@ function applyLook() {
 }
 const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
 
+const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
   const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
   stage.setDecor(asset(d.file));
@@ -105,13 +115,13 @@ async function loadCharacter() {
     if (usesPicture(def)) {
       // Hakim's own hologram picture, brought to life
       // own room = the whole picture; other scenery = the character cut out, standing on the projector
-      const cut = S.decor !== 'nuit' && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
+      const cut = decorId() !== 'nuit' && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
       const tex = await new THREE.TextureLoader().loadAsync(asset(cut ? def.img.replace('.webp', '-cut.webp') : def.img), (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
       if (token !== loadToken) { tex.dispose(); return; }
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.anisotropy = 4;
-      const data = PORTRAITS[def.id];
+      const data = { ...PORTRAITS[def.id], headTop: CUTOUTS[def.id] ? CUTOUTS[def.id].top : null };
       const anim = new PortraitAnim(data);
       stage.setPortrait({ tex, data, anim, cut, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
       $('charName').textContent = def.name;
@@ -233,6 +243,8 @@ async function getModels() {
   return S.models;
 }
 
+let call = null;
+let review = false;
 async function startCall() {
   if (inCall) return;
   if (!S.key) { openOnboard(); return; }
@@ -262,9 +274,13 @@ async function startCall() {
   if (!inCall) return;
   const def = currentChar();
   const voice = S.voices[S.character] || def.voice;
+  const scene = S.scene && SCENE_BY_ID[S.scene];
+  const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[S.lang] || LANGS.en).name }) : null;
+  const greet = review ? '(The review session starts now. Greet me in one short sentence and ask the first question.)' : scene ? '(I have just arrived in the scene. Open the scene now, in character.)' : '(The call has just started. Greet me now.)';
+  call = { start: Date.now(), fixes: [], words: [], missions: new Set(), stars: 0, advice: '', turns: 0, scene: scene ? scene.id : null, review: !!review };
   session = new LiveSession({
     key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence,
-    system: buildSystemPrompt(S, def, memoryText()),
+    system: buildSystemPrompt(S, def, extraPrompt ? '' : memoryText(), extraPrompt),
     on: {
       status: (st) => {
         if (st === 'connecting') setStatus('Connexion…', 'wait');
@@ -278,7 +294,7 @@ async function startCall() {
           session.greeted = true;
           if (stage.portrait) stage.portrait.anim.greet();
           else if (stage.avatar) stage.avatar.playGesture('wave', false);
-          session.sendText(pendingText || '(The call has just started. Greet me now.)');
+          session.sendText(pendingText || greet);
           if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); }
           pendingText = null;
         }
@@ -314,12 +330,15 @@ async function startCall() {
         if (meLine.trim()) pushHistory('u', meLine.trim());
         if (botLine.trim()) pushHistory('b', botLine.trim());
         botDone = true;
+        if (meLine.trim()) call.turns++;
+        if (call.closing) setTimeout(() => { if (inCall && call.closing && !audio.playing) endCall(); }, 2500);
         setTimeout(() => { if (inCall && !audio.playing) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live'); }, 300);
       },
       fatal: (msg) => {
         toast(msg, true);
         endCall();
       },
+      tool: (name, args) => onTool(name, args),
       log: (m) => console.info('[live]', m),
     },
   });
@@ -336,7 +355,10 @@ function pushHistory(r, t) {
 }
 
 function endCall() {
+  const wasIn = inCall;
   inCall = false; window.__szInCall = false;
+  if (wasIn && call) finishCall();
+  review = false;
   document.body.classList.remove('incall');
   if (session) { session.close(); session = null; }
   audio.flush();
@@ -489,8 +511,8 @@ function matchLanguage(apply) {
   const c = LANG_COUNTRY[S.lang];
   if (!c) return;
   const def = currentChar();
-  if (def.base && COSTUMES[c][def.base]) S.outfits[S.character] = c;
-  S.decor = c;
+  if (def.base && COSTUMES[c] && COSTUMES[c][def.base]) S.outfits[S.character] = c;
+  if (DECORS.some((d) => d.id === c)) S.decor = c;
   save();
   if (apply) { applyOutfit(); applyDecor(); if (usesPicture(def)) loadCharacter(); }
 }
@@ -552,6 +574,9 @@ async function renderSettings() {
   fillSelect($('voiceSel'), VOICES.map(([n, g, d]) => [n, `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
   $('interruptToggle').checked = S.interrupt;
   $('silenceSel').value = String(S.silence);
+  $('syncRange').value = S.syncMs; showSync();
+  $('quickToggle').checked = S.quick;
+  renderProgress();
   showTab(S.tab || 'char');
 }
 let restartTimer;
@@ -584,6 +609,9 @@ $('nameInput').addEventListener('change', (e) => { S.userName = e.target.value.t
 $('voiceSel').addEventListener('change', (e) => { S.voices[S.character] = e.target.value; save(); restartIfInCall(); });
 $('interruptToggle').addEventListener('change', (e) => { S.interrupt = e.target.checked; save(); updateMicGate(); restartIfInCall(); });
 $('silenceSel').addEventListener('change', (e) => { S.silence = +e.target.value; save(); restartIfInCall(); });
+$('syncRange').addEventListener('input', (e) => { S.syncMs = +e.target.value; save(); applySync(); showSync(); });
+$('quickToggle').addEventListener('change', (e) => { S.quick = e.target.checked; save(); document.body.classList.toggle('quickOn', S.quick); });
+$('voiceTry').addEventListener('click', tryVoice);
 $('changeKey').addEventListener('click', () => { $('settings').hidden = true; $('keyInput').value = ''; openOnboard(); });
 $('clearMemory').addEventListener('click', () => { history = []; saveHistory(); toast('Mémoire effacée.'); });
 $('importChar').addEventListener('change', async (e) => {
@@ -607,6 +635,241 @@ $('importChar').addEventListener('change', async (e) => {
   }
   e.target.value = '';
 });
+
+// ---------------- immersive scenes, live notebook, report, progress ----------------
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+
+function applySync() { audio.lookahead = 0.02 - (S.syncMs || 0) / 1000; }
+function showSync() {
+  const v = S.syncMs || 0;
+  $('syncVal').textContent = v === 0 ? 'Automatique' : v > 0 ? `Bouche retardée de ${v} ms` : `Bouche avancée de ${-v} ms`;
+}
+applySync();
+document.body.classList.toggle('quickOn', S.quick);
+
+function card(html, cls, ms = 7000) {
+  const el = document.createElement('div');
+  el.className = 'fix ' + (cls || '');
+  el.innerHTML = html;
+  const box = $('cards');
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, ms);
+}
+function chime() {
+  if (!audio.ready) return;
+  audio.beep(880, 110, 0.06); setTimeout(() => audio.beep(1320, 160, 0.06), 110);
+}
+
+function onTool(name, a) {
+  if (!call) return;
+  if (name === 'note_correction' && a.correct) {
+    const f = { said: String(a.said || '').slice(0, 160), correct: String(a.correct).slice(0, 160), tip: String(a.tip || '').slice(0, 200), lang: S.lang, at: Date.now() };
+    call.fixes.push(f); notebook.fixes.push(f); saveNotebook();
+    card(`<span class="was">${esc(f.said)}</span><br><span class="ok">${esc(f.correct)}</span>${f.tip ? `<br><span class="tip">${esc(f.tip)}</span>` : ''}`, '', 9000);
+  } else if (name === 'note_word' && a.word) {
+    const w = { word: String(a.word).slice(0, 120), meaning: String(a.meaning || '').slice(0, 160), lang: S.lang, at: Date.now() };
+    if (!notebook.words.some((x) => x.word === w.word && x.lang === w.lang)) { notebook.words.push(w); saveNotebook(); }
+    call.words.push(w);
+    card(`📒 <b>${esc(w.word)}</b> : ${esc(w.meaning)}`, 'word', 6000);
+  } else if (name === 'mission_done') {
+    const sc = call.scene && SCENE_BY_ID[call.scene];
+    const n = Math.round(+a.number);
+    if (!sc || !(n >= 1 && n <= sc.m.length) || call.missions.has(n)) return;
+    call.missions.add(n);
+    renderMissions();
+    chime();
+    card(`✅ Mission accomplie : ${esc(sc.m[n - 1][0])}`, 'mission', 4500);
+    if (stage.portrait) stage.portrait.anim.greet(); else if (stage.avatar) stage.avatar.playGesture('wave', false);
+  } else if (name === 'scene_complete') {
+    call.stars = Math.max(1, Math.min(5, Math.round(+a.stars || 3)));
+    call.advice = String(a.advice || '').slice(0, 240);
+    call.closing = true;
+  }
+}
+
+function renderMissions() {
+  const sc = S.scene && SCENE_BY_ID[S.scene];
+  $('missions').hidden = !sc;
+  if (!sc) return;
+  $('sceneTitle').textContent = sc.title;
+  const ol = $('missionList'); ol.textContent = '';
+  const done = (i) => !!(call && call.scene === sc.id && call.missions.has(i + 1));
+  let next = sc.m.findIndex((_, i) => !done(i));
+  sc.m.forEach(([label], i) => {
+    const li = document.createElement('li');
+    li.textContent = label;
+    if (done(i)) li.classList.add('done');
+    if (i === next) li.classList.add('next');
+    ol.appendChild(li);
+  });
+  const n = sc.m.filter((_, i) => done(i)).length;
+  const pr = document.createElement('span'); pr.className = 'prog'; pr.textContent = `${n}/${sc.m.length}`;
+  $('sceneTitle').appendChild(pr);
+  $('sceneWords').textContent = 'Mots utiles :\n' + sc.words.join('\n');
+}
+
+function startScene(id) {
+  const sc = SCENE_BY_ID[id];
+  if (!sc) return;
+  if (inCall) endCall();
+  S.scene = id;
+  S.lang = sc.lang;
+  S.character = sc.char;
+  if (sc.outfit) S.outfits[sc.char] = sc.outfit;
+  if (sc.decor && DECORS.some((d) => d.id === sc.decor)) S.decor = sc.decor;
+  save();
+  $('scenes').hidden = true;
+  call = null;
+  renderMissions();
+  applyDecor();
+  loadCharacter();
+  startCall();
+}
+function quitScene() {
+  S.scene = null; save();
+  renderMissions();
+  if (inCall) endCall();
+}
+$('sceneQuit').addEventListener('click', quitScene);
+$('sceneTitle').addEventListener('click', () => $('missions').classList.toggle('open'));
+
+const LANG_FLAG = { en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
+function renderScenes() {
+  const box = $('sceneList'); box.textContent = '';
+  for (const g of SCENE_GROUPS) {
+    const sec = document.createElement('div'); sec.className = 'sgroup';
+    sec.innerHTML = `<h3>${g.icon} ${esc(g.label)}</h3>`;
+    for (const sc of SCENES.filter((x) => x.group === g.id)) {
+      const ch = CHARACTERS[sc.char];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'scard';
+      const best = progress.best[sc.id];
+      b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + sc.char + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
+      b.addEventListener('click', () => startScene(sc.id));
+      sec.appendChild(b);
+    }
+    box.appendChild(sec);
+  }
+}
+$('scenesBtn').addEventListener('click', () => { renderScenes(); $('scenes').hidden = false; });
+$('closeScenes').addEventListener('click', () => { $('scenes').hidden = true; });
+$('scenes').addEventListener('click', (e) => { if (e.target === $('scenes')) $('scenes').hidden = true; });
+
+// quick help during the call
+const QUICK = {
+  hint: '(I am stuck. Give me a small hint to help me answer, staying in the situation.)',
+  slow: '(Please speak more slowly with simpler words from now on, and say your last sentence again slowly.)',
+  repeat: '(Please repeat your last sentence, slowly.)',
+  fr: '(I did not understand. Explain your last sentence very briefly in French, then continue as before.)',
+};
+for (const b of document.querySelectorAll('#quick button')) {
+  b.addEventListener('click', () => {
+    if (!session || !session.ready) return;
+    audio.flush(); dropAudio = false;
+    session.sendText(QUICK[b.dataset.q]);
+  });
+}
+
+function finishCall() {
+  const c = call;
+  const secs = Math.round((Date.now() - c.start) / 1000);
+  if (secs < 15 && !c.fixes.length && !c.missions.size) return;
+  progress.calls++;
+  progress.seconds += secs;
+  progress.days[today()] = (progress.days[today()] || 0) + secs;
+  const sc = c.scene && SCENE_BY_ID[c.scene];
+  if (sc) {
+    const stars = c.stars || Math.max(1, Math.round((c.missions.size / sc.m.length) * 4));
+    c.stars = stars;
+    progress.best[sc.id] = Math.max(progress.best[sc.id] || 0, stars);
+  }
+  saveProgress();
+  showReport(c, secs);
+}
+
+function showReport(c, secs) {
+  const sc = c.scene && SCENE_BY_ID[c.scene];
+  const mm = Math.floor(secs / 60), ss = secs % 60;
+  let h = '<div class="rep">';
+  if (sc) {
+    h += `<p class="stars">${'★'.repeat(c.stars)}${'☆'.repeat(5 - c.stars)}</p>`;
+    h += `<p class="advice">${esc(c.advice || (c.missions.size === sc.m.length ? 'Bravo, toutes les missions sont accomplies !' : 'Continue, tu y es presque !'))}</p>`;
+  }
+  h += '</div><div class="stats">';
+  h += `<div class="stat"><b>${mm}:${String(ss).padStart(2, '0')}</b><span>durée de l’appel</span></div>`;
+  h += `<div class="stat"><b>${c.turns}</b><span>fois où tu as parlé</span></div>`;
+  if (sc) h += `<div class="stat"><b>${c.missions.size}/${sc.m.length}</b><span>missions accomplies</span></div>`;
+  h += `<div class="stat"><b>${c.words.length}</b><span>mots nouveaux</span></div>`;
+  h += '</div>';
+  if (sc) h += '<h3>Missions</h3><div class="nb">' + sc.m.map(([l], i) => `<div class="item">${c.missions.has(i + 1) ? '✅' : '⬜'} ${esc(l)}</div>`).join('') + '</div>';
+  h += '<h3>Corrections</h3><div class="nb">' + (c.fixes.length ? c.fixes.map((f) => `<div class="item"><span class="was">${esc(f.said)}</span> → <b>${esc(f.correct)}</b>${f.tip ? `<small>${esc(f.tip)}</small>` : ''}</div>`).join('') : '<p class="empty">Aucune erreur notée. Bravo !</p>') + '</div>';
+  if (c.words.length) h += '<h3>Nouveaux mots</h3><div class="nb">' + c.words.map((w) => `<div class="item"><b>${esc(w.word)}</b><small>${esc(w.meaning)}</small></div>`).join('') + '</div>';
+  h += `<button class="btn primary" id="repAgain" type="button">${sc ? '🔁 Rejouer la scène' : '📞 Rappeler'}</button>`;
+  if (c.fixes.length || c.words.length) h += '<button class="btn" id="repReview" type="button">🧠 Réviser ces points maintenant</button>';
+  $('reportTitle').textContent = sc ? sc.title : 'Bilan de l’appel';
+  $('reportBody').innerHTML = h;
+  $('report').hidden = false;
+  $('repAgain').addEventListener('click', () => { $('report').hidden = true; if (sc) startScene(sc.id); else startCall(); });
+  const rv = $('repReview');
+  if (rv) rv.addEventListener('click', () => { $('report').hidden = true; startReview(c.fixes, c.words); });
+}
+$('closeReport').addEventListener('click', () => { $('report').hidden = true; });
+
+let reviewItems = null;
+function reviewPrompt() {
+  const it = reviewItems || { fixes: notebook.fixes.slice(-12), words: notebook.words.slice(-15) };
+  const lines = ['', 'REVIEW SESSION: the learner wants to review their notebook. Quiz them gently, one item at a time (ask them to translate, use the word in a sentence, or say the corrected sentence), praise good answers and correct the others.'];
+  for (const f of it.fixes) lines.push(`- correction: "${f.said}" should be "${f.correct}"`);
+  for (const w of it.words) lines.push(`- word: ${w.word} (${w.meaning})`);
+  return lines.join('\n');
+}
+function startReview(fixes, words) {
+  if (inCall) endCall();
+  reviewItems = fixes || words ? { fixes: fixes || [], words: words || [] } : null;
+  review = true;
+  S.scene = null; save(); renderMissions();
+  $('settings').hidden = true;
+  startCall();
+}
+$('reviewBtn').addEventListener('click', () => {
+  if (!notebook.words.length && !notebook.fixes.length) { toast('Ton carnet est vide pour l’instant : il se remplit pendant les appels.'); return; }
+  startReview();
+});
+$('clearNotebook').addEventListener('click', () => { notebook = { words: [], fixes: [] }; saveNotebook(); renderProgress(); toast('Carnet vidé.'); });
+
+function streak() {
+  let n = 0; const d = new Date();
+  for (;;) { const k = d.toISOString().slice(0, 10); if (progress.days[k]) { n++; d.setDate(d.getDate() - 1); } else if (n === 0 && k === today()) { d.setDate(d.getDate() - 1); } else break; if (n > 999) break; }
+  return n;
+}
+function renderProgress() {
+  const mins = Math.round(progress.seconds / 60);
+  $('stats').innerHTML = `<div class="stat"><b>${streak()} 🔥</b><span>jours d’affilée</span></div><div class="stat"><b>${mins}</b><span>minutes de conversation</span></div><div class="stat"><b>${progress.calls}</b><span>appels</span></div><div class="stat"><b>${notebook.words.length}</b><span>mots dans ton carnet</span></div>`;
+  const wl = $('wordList'), fl = $('fixList');
+  wl.innerHTML = notebook.words.length ? notebook.words.slice(-40).reverse().map((w) => `<div class="item">${LANG_FLAG[w.lang] || ''} <b>${esc(w.word)}</b><small>${esc(w.meaning)}</small></div>`).join('') : '<p class="empty">Les mots nouveaux s’ajoutent ici tout seuls pendant tes appels.</p>';
+  fl.innerHTML = notebook.fixes.length ? notebook.fixes.slice(-30).reverse().map((f) => `<div class="item"><span class="was">${esc(f.said)}</span> → <b>${esc(f.correct)}</b>${f.tip ? `<small>${esc(f.tip)}</small>` : ''}</div>`).join('') : '<p class="empty">Tes erreurs corrigées s’affichent ici, pour les réviser.</p>';
+}
+
+async function tryVoice() {
+  if (!S.key) { openOnboard(); return; }
+  const def = currentChar();
+  const voice = $('voiceSel').value;
+  const btn = $('voiceTry');
+  btn.disabled = true; btn.textContent = '… préparation de la voix';
+  try {
+    await audio.init();
+    const hello = (LANGS[S.lang] || LANGS.en).hello;
+    const b64 = await ttsSample(S.key, voice, `Say warmly and naturally: ${hello} ! Je m'appelle ${def.name}. On pratique ensemble ?`);
+    audio.play(b64);
+  } catch (e) {
+    toast('Aperçu de la voix indisponible (' + (e.message || e) + '). Elle sera utilisée pendant l’appel.', true);
+  }
+  btn.disabled = false; btn.textContent = '▶ Écouter cette voix';
+}
+
+renderMissions();
 
 // ---------------- install (PWA) ----------------
 let installEvt = null;
