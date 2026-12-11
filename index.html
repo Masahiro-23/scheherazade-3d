@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612111614">
+<link rel="stylesheet" href="style.css?v=202612112208">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -119,6 +119,8 @@
   <div class="card tabs-card">
     <div class="sheetHead"><h2>Scènes immersives</h2><button class="icon ghost" id="closeScenes" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <p class="small muted">Le personnage joue un rôle dans une vraie situation. Accomplis les missions en parlant : elles se cochent toutes seules.</p>
+    <div class="lvlRow"><span>Ton niveau :</span><div class="chips" id="sceneLevel"></div></div>
+    <p class="small muted" id="sceneLevelNote"></p>
     <div class="panes" id="sceneList"></div>
   </div>
 </section>
@@ -179,6 +181,10 @@
         <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
         <div class="grid decors" id="decorGrid"></div>
         <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
+        <h3>🔊 Fond sonore</h3>
+        <div class="row"><span>Bruit d’ambiance du lieu <small class="muted" id="ambKind"></small></span><label class="switch"><input type="checkbox" id="ambToggle"><i></i></label></div>
+        <div class="row"><span>Volume de l’ambiance</span><input type="range" id="ambRange" min="5" max="100" step="5"></div>
+        <p class="small muted">Il baisse tout seul pendant que vous parlez.</p>
         <h3>👁 Je suis dans la pièce</h3>
         <div class="row"><span>Vue à la première personne : tu regardes autour de toi, le personnage te regarde</span><label class="switch"><input type="checkbox" id="fpToggle"><i></i></label></div>
         <div class="row"><span>Regarder en tournant le téléphone (gyroscope)</span><label class="switch"><input type="checkbox" id="gyroToggle"><i></i></label></div>
@@ -213,9 +219,9 @@
         <button class="btn" id="tourBtn" type="button">❓ Comment ça marche</button>
         <h3>Offres</h3>
         <div class="offers" id="offers">
-          <div class="offer"><b>Gratuit</b><span class="price">0 €</span><ul><li>Conversations avec ta clé Google</li><li>Tous les personnages</li><li>Scènes de base</li></ul></div>
-          <div class="offer hot"><b>Premium</b><span class="price">9,99 € / mois</span><ul><li>Toutes les langues et scènes</li><li>Coach de prononciation</li><li>Bilans détaillés</li></ul><small>Offert pendant la période de lancement</small></div>
-          <div class="offer"><b>Professionnel</b><span class="price">dès 49,99 € / mois</span><ul><li>Espace pédagogique</li><li>Suivi des élèves</li><li>Hologrammes aux couleurs de l’établissement</li></ul><small>Sur demande</small></div>
+          <div class="offer"><b>Gratuit</b><span class="price">0 €</span><ul><li>Conversations avec ta clé Google</li><li>Tous les personnages</li><li>Scènes niveaux A1 à B1</li></ul></div>
+          <div class="offer hot"><b>Premium</b><span class="price">9,99 € / mois</span><ul><li>Les 45 scènes et toutes les langues</li><li>Défis B2 à C2 (jusqu’à 13 missions, imprévus)</li><li>Contes pour enfants : animaux et fées</li><li>Coach de prononciation et bilans détaillés</li><li>Fonds sonores des lieux</li></ul><small>Offert pendant la période de lancement</small></div>
+          <div class="offer"><b>Professionnel</b><span class="price">dès 49,99 € / mois</span><ul><li>Espace pédagogique</li><li>Suivi des élèves</li><li>Scènes métier sur mesure (hôtel, santé, aéroport)</li><li>Hologrammes aux couleurs de l’établissement</li></ul><small>Sur demande</small></div>
         </div>
         <h3>Appli</h3>
         <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
@@ -245,6 +251,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612111614" type="module"></script>
+<script src="app.js?v=202612112208" type="module"></script>
 </body>
 </html>

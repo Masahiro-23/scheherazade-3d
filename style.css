@@ -269,3 +269,7 @@ details.more[hidden] { display: none; }
 .lwrap img { width: 82px; height: 82px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; opacity: .9; filter: drop-shadow(0 0 10px rgba(76, 201, 255, .5)); }
 .lwrap img[hidden] { display: none; }
 .loading.swap { background: rgba(3, 5, 13, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: opacity .35s; }
+
+.lvlRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; }
+.lvlRow > span { font-size: 14px; color: var(--muted); }
+.scard .defis { display: block; font-size: 12px; color: #9fd8ff; margin-top: 2px; }
