@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612111330">
+<link rel="stylesheet" href="style.css?v=202612111517">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -134,8 +134,11 @@
       </div>
       <div class="pane" data-pane="outfit" hidden>
         <p class="small muted" id="outfitFor"></p>
-        <p class="small" id="outfitNote" hidden>Ce personnage est affiché exactement comme ton image, avec sa tenue. Pour lui changer de tenue, active « Afficher en 3D » dans l’onglet Personnages.</p>
+        <p class="small" id="outfitNote" hidden>Tes images d’hologramme sont en premier (à l’identique). Les tenues « Version 3D » habillent le personnage en 3D.</p>
         <div class="grid outfits" id="outfitGrid"></div>
+        <h3>Couleur de la tenue</h3>
+        <div class="chips" id="garChips"></div>
+        <p class="small muted">Teint les vêtements sans toucher au visage, aux mains ni aux cheveux.</p>
         <div class="row"><span>Tenue et décor assortis à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
         <p class="small muted">Exemple : si tu choisis le japonais, le personnage met la tenue japonaise et le décor du Japon.</p>
       </div>
@@ -218,6 +221,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612111330" type="module"></script>
+<script src="app.js?v=202612111517" type="module"></script>
 </body>
 </html>
