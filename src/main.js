@@ -25,7 +25,7 @@ const DEFAULTS = {
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null,
+  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -72,6 +72,8 @@ stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
 stage.setDecorDim(S.decorDim / 100);
 applyDecor();
 applyLook();
+if (S.fp) stage.setFirstPerson(true);
+if (S.fp && S.gyro) stage.setGyro(true);
 function applyLook() {
   const L = { ...LOOK0, ...S.look };
   stage.setLook({ sat: L.sat / 100, contrast: L.contrast / 100, bright: L.bright / 100, glow: L.glow / 100 });
@@ -81,7 +83,7 @@ const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
 const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
   const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
-  stage.setDecor(asset(d.file));
+  stage.setDecor(asset(d.file), d.focus);
 }
 
 function tintHex() { return (TINTS.find((t) => t.id === S.tint) || TINTS[0]).hex; }
@@ -115,7 +117,8 @@ async function loadCharacter() {
     if (usesPicture(def)) {
       // Hakim's own hologram picture, brought to life
       // own room = the whole picture; other scenery = the character cut out, standing on the projector
-      const cut = decorId() !== 'nuit' && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
+      // (in first person, the character always stands on the projector, in the room with you)
+      const cut = (decorId() !== 'nuit' || S.fp) && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
       const tex = await new THREE.TextureLoader().loadAsync(asset(cut ? def.img.replace('.webp', '-cut.webp') : def.img), (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
       if (token !== loadToken) { tex.dispose(); return; }
       tex.generateMipmaps = true;
@@ -565,6 +568,8 @@ async function renderSettings() {
   $('outfitNote').hidden = !pic; og.hidden = pic;
   $('decorNote').hidden = !pic;
   $('walkToggle').checked = S.walk;
+  $('fpToggle').checked = S.fp;
+  $('gyroToggle').checked = S.gyro;
   $('framingSel').value = S.framing;
   fillSelect($('langSel'), Object.entries(LANGS).map(([k, v]) => [k, v.label]), S.lang);
   fillSelect($('levelSel'), LEVELS.map((l) => [l, l]), S.level);
@@ -594,6 +599,39 @@ for (const [id, key] of [['satRange', 'sat'], ['contrastRange', 'contrast'], ['b
 }
 $('lookReset').addEventListener('click', () => { S.look = { ...LOOK0 }; save(); applyLook(); renderSettings(); });
 $('as3dToggle').addEventListener('change', (e) => { const def = currentChar(); S.as3d[def.id] = e.target.checked; save(); renderSettings(); loadCharacter(); });
+// ---------------- first person ----------------
+function setFP(on) {
+  const wasCut = !!(stage.portrait && stage.portrait.cut);
+  S.fp = !!on; save();
+  stage.setFirstPerson(S.fp);
+  stage.setGyro(S.fp && S.gyro);
+  document.body.classList.toggle('fp', S.fp);
+  $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
+  $('fpToggle').checked = S.fp;
+  const def = currentChar();
+  if (usesPicture(def) && wasCut !== ((decorId() !== 'nuit' || S.fp) && !!CUTOUTS[def.id])) loadCharacter();
+  if (S.fp && S.fpTips < 3) {
+    S.fpTips++; save();
+    toast(matchMedia('(pointer: fine)').matches
+      ? 'Tu es dans la pièce. Bouge la souris pour tourner la tête, molette pour avancer ou reculer, flèches ou ZQSD pour te déplacer, double-clic pour revenir face à lui.'
+      : 'Tu es dans la pièce. Fais glisser ton doigt pour regarder autour de toi, pince pour avancer ou reculer, double-tape pour revenir face à lui.');
+  }
+}
+$('fpBtn').addEventListener('click', () => setFP(!S.fp));
+$('fpToggle').addEventListener('change', (e) => setFP(e.target.checked));
+$('gyroToggle').addEventListener('change', async (e) => {
+  S.gyro = e.target.checked;
+  // iPhone asks for permission; Android simply works
+  if (S.gyro && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') S.gyro = false; } catch (_) { S.gyro = false; }
+  }
+  if (S.gyro && !('DeviceOrientationEvent' in window)) { S.gyro = false; toast('Ton appareil n’a pas de gyroscope.', true); }
+  e.target.checked = S.gyro; save();
+  if (S.gyro && !S.fp) setFP(true); else stage.setGyro(S.fp && S.gyro);
+});
+document.body.classList.toggle('fp', S.fp);
+$('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
+
 $('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
 for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel', 'mode']]) {
@@ -735,7 +773,7 @@ function quitScene() {
 $('sceneQuit').addEventListener('click', quitScene);
 $('sceneTitle').addEventListener('click', () => $('missions').classList.toggle('open'));
 
-const LANG_FLAG = { en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
+const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
 function renderScenes() {
   const box = $('sceneList'); box.textContent = '';
   for (const g of SCENE_GROUPS) {

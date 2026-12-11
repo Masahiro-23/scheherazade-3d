@@ -123,6 +123,13 @@ export const DECORS = [
   { id: 'de', label: 'Allemagne', file: 'decors/de.jpg' },
   { id: 'jp', label: 'Japon', file: 'decors/jp.jpg' },
   { id: 'es', label: 'Espagne', file: 'decors/es.jpg' },
+  // Hakim's restaurants: wide pictures, wrapped all around the viewer in first person
+  { id: 'dz', label: 'Algérie, terrasse', file: 'decors/dz.jpg', wide: true },
+  { id: 'cn', label: 'Chine, salon de thé', file: 'decors/cn.jpg', wide: true },
+  { id: 'ryokan', label: 'Japon, ryokan', file: 'decors/ryokan.jpg', wide: true },
+  { id: 'it', label: 'Italie, trattoria', file: 'decors/it.jpg', wide: true },
+  { id: 'mx', label: 'Mexique, cantina', file: 'decors/mx.jpg', wide: true },
+  { id: 'in', label: 'Inde, palais', file: 'decors/in.jpg', wide: true },
 ];
 // countries without a landscape yet use the starry night
 

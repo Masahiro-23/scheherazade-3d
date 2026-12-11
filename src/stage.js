@@ -7,6 +7,7 @@ const FS_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(pos
 const BG_FRAG = `
 varying vec2 vUv; uniform float time; uniform vec3 tint; uniform float aspect;
 uniform sampler2D decor; uniform float hasDecor; uniform float imgAspect; uniform float dim; uniform float par; uniform float focus;
+uniform float fp; uniform mat3 camRot; uniform vec2 tanHalf; uniform float arc;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 void main(){
   vec2 p = vUv - vec2(0.5, 0.42); p.x *= aspect;
@@ -20,7 +21,29 @@ void main(){
   vec2 o = vec2(h(g+3.1), h(g+7.7)) - 0.5;
   float dot1 = smoothstep(0.09, 0.0, length(f - o*0.6));
   col += vec3(0.6,0.75,1.0) * step(0.975, s) * dot1 * tw * 0.6 * smoothstep(0.0, 0.5, vUv.y);
-  if (hasDecor > 0.001) {
+  vec3 dir = vec3(0.0, 0.0, -1.0);
+  if (fp > 0.5) {
+    // first person: the scenery is wrapped around the viewer like a panorama
+    dir = camRot * normalize(vec3((vUv.x * 2.0 - 1.0) * tanHalf.x, (vUv.y * 2.0 - 1.0) * tanHalf.y, -1.0));
+    float hz = dir.y / max(length(dir.xz), 1e-3);
+    col = deep + tint * 0.08 * exp(-abs(hz) * 3.0) + vec3(0.02,0.01,0.05) * smoothstep(0.3, -1.0, hz);
+    col += vec3(0.6,0.75,1.0) * step(0.975, s) * dot1 * tw * 0.6 * smoothstep(-0.2, 0.3, hz);
+  }
+  if (hasDecor > 0.001 && fp > 0.5) {
+    float az = atan(dir.x, -dir.z);
+    float hz = dir.y / max(length(dir.xz), 1e-3);
+    vec2 uv = vec2(0.5 + az / arc, focus + hz * imgAspect / arc);
+    // past the edges the room goes on as a mirror image, slowly fading into the dark
+    float past = max(max(-uv.x, uv.x - 1.0), 0.0) * 1.2 + max(max(-uv.y, uv.y - 1.0), 0.0) * 2.5;
+    vec2 m = 1.0 - abs(1.0 - mod(uv, 2.0));
+    vec2 gx = dFdx(uv), gy = dFdy(uv);
+    if (abs(gx.x) > 0.5) gx = vec2(0.0); if (abs(gy.x) > 0.5) gy = vec2(0.0);
+    vec3 img = textureGrad(decor, clamp(m, vec2(0.001), vec2(0.999)), gx, gy).rgb;
+    float fade = 1.0 - 0.7 * smoothstep(0.0, 0.45, past);
+    float ground = mix(0.62, 1.0, smoothstep(-0.9, -0.1, hz));
+    vec3 dc = img * dim * fade * ground + tint * 0.025;
+    col = mix(col, dc, hasDecor);
+  } else if (hasDecor > 0.001) {
     // landscape behind the hologram: cover the screen, slow drift, dimmed so the hologram shines
     float zoom = 1.08 + 0.015 * sin(time * 0.07);
     vec2 d = vUv - 0.5;
@@ -37,7 +60,7 @@ void main(){
     col = mix(col, dc, hasDecor);
   }
   // vignette
-  col *= 1.0 - 0.55 * smoothstep(0.35, 1.0, r);
+  col *= 1.0 - (fp > 0.5 ? 0.35 : 0.55) * smoothstep(0.35, 1.0, r);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -263,6 +286,10 @@ export class Stage {
     this.camP = new THREE.Vector3(0, 1.35, 1.6);
     this.camGoal = { y: 1.3, dist: 1.6, ty: 1.3 };
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+    // first person: the viewer stands in the room, in front of the hologram, and looks around
+    this.fp = false;
+    this.view = { yaw: 0, pitch: 0, yawG: 0, pitchG: 0, hx: 0, hy: 0, x: 0, z: 1.55, xG: 0, zG: 1.55, gyro: null };
+    this.keys = new Set();
     this.camera.position.copy(this.camP);
 
     // background (full screen gradient)
@@ -270,6 +297,7 @@ export class Stage {
     this.bgMat = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BG_FRAG, uniforms: {
       time: { value: 0 }, tint: { value: this.tint }, aspect: { value: 1 },
       decor: { value: null }, hasDecor: { value: 0 }, imgAspect: { value: 0.5 }, dim: { value: 0.6 }, par: { value: 0 }, focus: { value: 0.55 },
+      fp: { value: 0 }, camRot: { value: new THREE.Matrix3() }, tanHalf: { value: new THREE.Vector2(1, 1) }, arc: { value: 2.6 },
     }, depthWrite: false, depthTest: false });
     this.decorWant = 0;
     this.decorLoader = new THREE.TextureLoader();
@@ -397,7 +425,8 @@ export class Stage {
       u.hasDecor.value = 0;
       u.decor.value = tex;
       u.imgAspect.value = tex.image.width / tex.image.height;
-      u.focus.value = focus || 0.55;
+      u.focus.value = focus || (u.imgAspect.value > 1.2 ? 0.5 : 0.55);
+      u.arc.value = u.imgAspect.value > 1.2 ? 2.6 : 1.15;
       if (old) old.dispose();
       this.decorWant = 1;
     }, undefined, () => { this.decorWant = 0; });
@@ -476,6 +505,8 @@ export class Stage {
   setFraming(f) { this.framing = f; this.updateFraming(false); }
 
   updateFraming(snap) {
+    // first person: keep looking at the (new) character's face
+    if (this.fp) { if (!this.dragging) this.view.pitchG = this.restPitch(this.view.zG); return; }
     if (this.portrait && !this.portrait.cut) {
       const u = this.portMat.uniforms, W = u.imgSize.value.x, H = u.imgSize.value.y, d = this.portrait.data;
       const eyeY = (d.eyes[0][1] + d.eyes[1][1]) / 2, cx = (d.eyes[0][0] + d.eyes[1][0]) / 2;
@@ -529,6 +560,7 @@ export class Stage {
     this.renderer.setPixelRatio(this.pr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.camera.fov = this.fp ? (w < h ? 64 : 56) : 30;
     this.camera.updateProjectionMatrix();
     this.bgMat.uniforms.aspect.value = w / h;
     this.portMat.uniforms.aspect.value = w / h;
@@ -542,27 +574,171 @@ export class Stage {
     this.updateFraming(false);
   }
 
+  // ---------- first person ----------
+  setFirstPerson(on) {
+    this.fp = !!on;
+    this.bgMat.uniforms.fp.value = this.fp ? 1 : 0;
+    this.resize();
+    if (this.fp) this.recenter(true);
+    else { this.camera.rotation.set(0, 0, 0); this.updateFraming(true); }
+  }
+
+  // stand in front of the character again, looking at it
+  recenter(snap) {
+    const v = this.view;
+    v.xG = 0; v.zG = this.w < this.h ? 1.75 : 1.5; v.yawG = 0; v.pitchG = this.restPitch(v.zG); v.hx = 0; v.hy = 0;
+    if (v.gyro) v.gyro.ref = null;
+    if (snap) { v.x = v.xG; v.z = v.zG; v.yaw = v.yawG; v.pitch = v.pitchG; }
+  }
+
+  eyeY() { return 1.6; }
+  // look a little below the face, so that the whole bust shows above the controls
+  restPitch(dist) {
+    const av = this.avatar || this.figure;
+    const top = av ? av.topY : 1.6;
+    return Math.atan2(top * 0.7 - this.eyeY(), dist || 1.6);
+  }
+
+  yawLimit() {
+    const tx = Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect;
+    const arc = this.bgMat.uniforms.hasDecor.value > 0.5 || this.decorWant ? this.bgMat.uniforms.arc.value : 3.4;
+    return Math.max(0.35, arc / 2 + 0.45 - Math.atan(tx));
+  }
+
+  // phone gyroscope: turn the phone to look around
+  setGyro(on) {
+    const v = this.view;
+    if (v.gyro) { window.removeEventListener('deviceorientation', v.gyro.fn); v.gyro = null; }
+    if (!on) return;
+    const g = { ref: null, fn: null };
+    g.fn = (e) => {
+      if (e.alpha == null || !this.fp) return;
+      const a = e.alpha * Math.PI / 180, b = (e.beta || 0) * Math.PI / 180;
+      if (!g.ref) g.ref = { a, b, yaw: v.yawG, pitch: v.pitchG };
+      let da = a - g.ref.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+      v.yawG = g.ref.yaw - da;
+      v.pitchG = g.ref.pitch + (b - g.ref.b);
+    };
+    window.addEventListener('deviceorientation', g.fn);
+    v.gyro = g;
+  }
+
   setupTouch() {
-    const el = this.canvas;
-    let down = null, lastTap = 0;
-    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, yaw: this.avatar ? this.avatar.userYaw : 0, t: performance.now() }; el.setPointerCapture(e.pointerId); });
+    const el = this.canvas, v = this.view;
+    const pts = new Map();
+    let down = null, lastTap = 0, pinch = null;
+    const radPerPx = () => 2 * Math.atan(Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect) / (this.w || 1);
+    el.addEventListener('pointerdown', (e) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && this.fp) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), z: v.zG }; down = null; return; }
+      down = { x: e.clientX, y: e.clientY, yaw: this.fp ? v.yawG : this.avatar ? this.avatar.userYaw : 0, pitch: v.pitchG, t: performance.now(), mouse: e.pointerType === 'mouse' };
+      el.setPointerCapture(e.pointerId);
+    });
     el.addEventListener('pointermove', (e) => {
-      if (!down || !this.avatar) return;
-      const dx = e.clientX - down.x;
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.fp && e.pointerType === 'mouse') {
+        // the mouse acts like the head: move it to the right to look to the right
+        v.hx = Math.max(-1, Math.min(1, (e.clientX / (this.w || 1)) * 2 - 1));
+        v.hy = Math.max(-1, Math.min(1, (e.clientY / (this.h || 1)) * 2 - 1));
+      }
+      if (pinch && pts.size === 2) {
+        const [p, q] = [...pts.values()];
+        v.zG = Math.max(1.05, Math.min(3.2, pinch.z * pinch.d / Math.max(20, Math.hypot(p.x - q.x, p.y - q.y))));
+        return;
+      }
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (this.fp) {
+        if (Math.hypot(dx, dy) > 8) {
+          // drag the room (touch) or turn the head (mouse)
+          const k = radPerPx() * (down.mouse ? 1.4 : 1);
+          v.yawG = down.yaw + (down.mouse ? dx : -dx) * k;
+          v.pitchG = down.pitch + (down.mouse ? -dy : dy) * k;
+          if (v.gyro) v.gyro.ref = null;
+          this.dragging = true;
+        }
+        return;
+      }
+      if (!this.avatar) return;
       if (Math.abs(dx) > 8) { this.avatar.userYaw = down.yaw + dx * 0.012; this.dragging = true; }
     });
+    el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { v.hx *= 0.5; v.hy *= 0.5; } });
     const up = (e) => {
+      pts.delete(e.pointerId);
+      if (pinch) { if (pts.size < 2) pinch = null; down = null; return; }
       if (!down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       const now = performance.now();
       if (moved < 10 && now - down.t < 300) {
-        if (now - lastTap < 320) { this.setFraming(this.framing === 'bust' ? 'full' : 'bust'); if (this.onFraming) this.onFraming(this.framing); lastTap = 0; }
-        else { lastTap = now; if (this.onTap) this.onTap(); }
+        if (now - lastTap < 320) {
+          if (this.fp) this.recenter(false);
+          else { this.setFraming(this.framing === 'bust' ? 'full' : 'bust'); if (this.onFraming) this.onFraming(this.framing); }
+          lastTap = 0;
+        } else { lastTap = now; if (this.onTap) this.onTap(); }
       }
       down = null; this.dragging = false;
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', (e) => {
+      if (!this.fp) return;
+      e.preventDefault();
+      v.zG = Math.max(1.05, Math.min(3.2, v.zG * Math.exp(e.deltaY * 0.0012)));
+    }, { passive: false });
+    const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); };
+    window.addEventListener('keydown', (e) => {
+      if (!this.fp || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'z', 'q', 's', 'd', 'w', 'a'].includes(k)) { this.keys.add(k); e.preventDefault(); }
+      if (k === 'c' || k === 'home') this.recenter(false);
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  // first-person camera: smooth head turn, a few steps around, character keeps eye contact
+  updateView(dt) {
+    const v = this.view, K = this.keys;
+    const turn = (K.has('arrowright') ? 1 : 0) - (K.has('arrowleft') ? 1 : 0);
+    const fwd = (K.has('arrowup') || K.has('z') || K.has('w') ? 1 : 0) - (K.has('arrowdown') || K.has('s') ? 1 : 0);
+    const side = (K.has('d') ? 1 : 0) - (K.has('q') || K.has('a') ? 1 : 0);
+    v.yawG += turn * dt * 1.1;
+    if (fwd || side) {
+      const sy = Math.sin(v.yaw), cy = Math.cos(v.yaw);
+      v.xG += (sy * fwd + cy * side) * dt * 0.9;
+      v.zG += (-cy * fwd + sy * side) * dt * 0.9;
+    }
+    // stay in front of the projector
+    const r = Math.hypot(v.xG, v.zG);
+    if (r < 1.05) { v.xG *= 1.05 / r; v.zG *= 1.05 / r; }
+    v.xG = Math.max(-1.6, Math.min(1.6, v.xG));
+    v.zG = Math.max(0.55, Math.min(3.2, v.zG));
+    const lim = this.yawLimit();
+    v.yawG = Math.max(-lim, Math.min(lim, v.yawG));
+    v.pitchG = Math.max(-0.6, Math.min(0.35, v.pitchG));
+    const k = 1 - Math.exp(-dt * 6), kp = 1 - Math.exp(-dt * 3);
+    // the mouse position adds a head turn on top (only with a mouse)
+    const hy = Math.max(-lim, Math.min(lim, v.yawG + v.hx * 0.55)), hp = v.pitchG - v.hy * 0.14;
+    v.yaw += (hy - v.yaw) * k; v.pitch += (hp - v.pitch) * k;
+    v.x += (v.xG - v.x) * kp; v.z += (v.zG - v.z) * kp;
+    const t = this.time;
+    const cam = this.camera;
+    cam.position.set(v.x + Math.sin(t * 0.21) * 0.006, this.eyeY() + Math.sin(t * 0.33) * 0.004, v.z);
+    // the head turn is measured from "facing the hologram"
+    const base = Math.atan2(-v.x, v.z);
+    cam.rotation.set(v.pitch, base - v.yaw, 0, 'YXZ');
+    cam.updateMatrixWorld();
+    const u = this.bgMat.uniforms;
+    u.camRot.value.setFromMatrix4(cam.matrixWorld);
+    const ty = Math.tan(cam.fov * Math.PI / 360);
+    u.tanHalf.value.set(ty * cam.aspect, ty);
+    // the picture turns to face the viewer, a 3D character turns its body towards them
+    if (this.billboard.visible) this.billboard.rotation.y += (Math.atan2(v.x - this.billboard.position.x, v.z) - this.billboard.rotation.y) * kp;
+    const av = this.avatar;
+    if (av && !av.walk) {
+      const to = Math.atan2(v.x - av.root.position.x, v.z - av.root.position.z) * 0.8 - av.yaw;
+      av.userYaw += (to - av.userYaw) * (1 - Math.exp(-dt * 1.5));
+    }
   }
 
   adaptQuality(dt) {
@@ -630,11 +806,18 @@ export class Stage {
     const av = this.avatar;
     if (av) {
       avatarCtx.camera = this.camera;
-      if (!this.dragging) av.userYaw *= Math.exp(-dt * 0.8);
+      if (!this.dragging && !this.fp) av.userYaw *= Math.exp(-dt * 0.8);
       av.update(avatarCtx);
       this.pad.position.x = 0; // pad stays; she walks on it
     }
 
+    if (this.fp) this.updateView(dt);
+    else this.followCam(dt, av);
+    this.renderLayers(av);
+  }
+
+  followCam(dt, av) {
+    const t = this.time;
     // camera: smooth follow + gentle drift
     const g = this.camGoal;
     const follow = av ? av.root.position.x * 0.45 : 0;
@@ -645,7 +828,10 @@ export class Stage {
     this.camP.lerp(wantP, 1 - Math.exp(-dt * 3));
     this.camera.position.copy(this.camP);
     this.camera.lookAt(this.camT);
+    this.billboard.rotation.y = 0;
+  }
 
+  renderLayers(av) {
     // where the feet are on screen (to fade the hologram into the beam)
     const feet = new THREE.Vector3(0, 0.02, 0).project(this.camera);
     this.compMat.uniforms.feetY.value = feet.y * 0.5 + 0.5;

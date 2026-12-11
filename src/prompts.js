@@ -8,6 +8,7 @@ export const LANGS = {
   dz: { label: 'Darija algérienne', name: 'Algerian Darija (Algerian Arabic dialect as spoken in Algiers, with its usual French loanwords, NOT Modern Standard Arabic)', hello: 'Salam' },
   tn: { label: 'Tunisien', name: 'Tunisian Derja (Tunisian Arabic dialect as spoken in Tunis, NOT Modern Standard Arabic)', hello: 'Aslema' },
   fr: { label: 'Français', name: 'French', hello: 'Bonjour' },
+  it: { label: 'Italien', name: 'Italian', hello: 'Ciao' },
   de: { label: 'Allemand', name: 'German', hello: 'Hallo' },
   zh: { label: 'Chinois (mandarin)', name: 'Mandarin Chinese (standard Putonghua)', hello: 'Nǐ hǎo' },
   ja: { label: 'Japonais', name: 'Japanese (standard Tokyo Japanese, polite desu/masu form)', hello: 'Konnichiwa' },

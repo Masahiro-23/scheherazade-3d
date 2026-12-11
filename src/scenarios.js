@@ -5,13 +5,13 @@ export const SCENE_GROUPS = [
   { id: 'japon', label: 'Voyage au Japon', icon: '🇯🇵' },
   { id: 'pro', label: 'Monde professionnel', icon: '💼' },
   { id: 'maghreb', label: 'Immersion au Maghreb', icon: '🌙' },
-  { id: 'voyage', label: 'Voyages en Europe et en Chine', icon: '✈️' },
+  { id: 'voyage', label: 'Voyages autour du monde', icon: '✈️' },
 ];
 
 // m: missions [label shown to the learner (French), what the model checks (English)]
 export const SCENES = [
   {
-    id: 'jp-resto', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'jp', outfit: 'jp',
+    id: 'jp-resto', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'ryokan', outfit: 'jp',
     role: 'the friendly waitress of a small traditional restaurant in Kyoto. The learner is a tourist who just came in.',
     intro: 'Tu entres dans un petit restaurant de Kyoto. Sakura est la serveuse.',
     m: [['Saluer et dire combien vous êtes', 'greets and says how many people (e.g. hitori desu)'],
@@ -91,6 +91,16 @@ export const SCENES = [
     words: ['واش راك wach rak : comment ça va ?', 'نص كيلو nos kilo : un demi-kilo', 'صحّة saha : merci, bravo'],
   },
   {
+    id: 'mg-terrasse', group: 'maghreb', title: 'Déjeuner face à la mer à Alger', lang: 'dz', char: 'rachid', decor: 'dz', outfit: 'dz',
+    role: 'the warm, joking waiter of a restaurant terrace overlooking the sea in Algiers.',
+    intro: 'Tu t’installes sur une terrasse face à la mer, à Alger. Rachid est le serveur.',
+    m: [['Saluer et demander une table', 'greets and asks for a table'],
+      ['Demander ce qu’il y a à manger', 'asks what there is to eat (wach kayen ?)'],
+      ['Commander un plat et un thé', 'orders a dish and a tea'],
+      ['Dire que c’était bon et payer', 'says it was good (bnin) and asks to pay']],
+    words: ['واش كاين wach kayen : qu’est-ce qu’il y a ?', 'بنين bnin : délicieux', 'أتاي atay : thé'],
+  },
+  {
     id: 'vo-aeroport', group: 'voyage', title: 'À l’aéroport de Londres', lang: 'en', char: 'charlotte', decor: 'gb',
     role: 'a check-in agent at London Heathrow airport.',
     intro: 'Tu fais ton enregistrement à l’aéroport d’Heathrow.',
@@ -121,7 +131,7 @@ export const SCENES = [
     words: ['Grüß Gott : bonjour (Bavière)', 'Ich hätte gern… : je voudrais…', 'Zahlen, bitte : l’addition s’il vous plaît'],
   },
   {
-    id: 'vo-pekin', group: 'voyage', title: 'Raviolis à Pékin', lang: 'zh', char: 'mei', decor: 'nuit', outfit: 'cn', premium: true,
+    id: 'vo-pekin', group: 'voyage', title: 'Raviolis à Pékin', lang: 'zh', char: 'mei', decor: 'cn', outfit: 'cn', premium: true,
     role: 'the smiling owner of a dumpling restaurant in Beijing.',
     intro: 'Tu entres dans un restaurant de raviolis à Pékin. Mei t’accueille.',
     m: [['Saluer (nǐ hǎo)', 'greets with ni hao'],
@@ -129,6 +139,36 @@ export const SCENES = [
       ['Dire combien (yí fèn / liǎng fèn)', 'says a quantity'],
       ['Demander l’addition (mǎi dān)', 'asks for the bill and thanks (xièxie)']],
     words: ['你好 nǐ hǎo : bonjour', '饺子 jiǎozi : raviolis', '买单 mǎi dān : l’addition · 谢谢 xièxie : merci'],
+  },
+  {
+    id: 'vo-toscane', group: 'voyage', title: 'Dîner dans une trattoria en Toscane', lang: 'it', char: 'louis', decor: 'it',
+    role: 'Louis, a Frenchman who fell in love with Italy and now runs a small trattoria in Tuscany. You speak Italian with the learner (a few French words only if they are lost).',
+    intro: 'Tu entres dans une trattoria en Toscane. Louis, le patron, t’accueille.',
+    m: [['Saluer et demander une table', 'greets and asks for a table (un tavolo per uno)'],
+      ['Commander une entrée et des pâtes', 'orders a starter and a pasta dish'],
+      ['Demander un conseil pour le vin ou le dessert', 'asks for advice about wine or dessert'],
+      ['Demander l’addition', 'asks for the bill (il conto, per favore)']],
+    words: ['un tavolo per uno : une table pour un', 'Cosa mi consiglia? : que me conseillez-vous ?', 'il conto, per favore : l’addition s’il vous plaît'],
+  },
+  {
+    id: 'vo-cantina', group: 'voyage', title: 'Tacos dans une cantina à Mexico', lang: 'es', char: 'lucia', decor: 'mx',
+    role: 'Lucía, the cheerful owner of a cantina in Mexico City. Speak Mexican Spanish (ustedes, ¿mande?, ¡qué padre!, ¿qué onda?).',
+    intro: 'Tu entres dans une cantina colorée de Mexico. Lucía t’accueille.',
+    m: [['Saluer et t’asseoir', 'greets and sits down'],
+      ['Commander des tacos et une boisson', 'orders tacos and a drink'],
+      ['Demander si c’est épicé', 'asks if it is spicy (¿pica?)'],
+      ['Demander l’addition et remercier', 'asks for the bill (la cuenta) and thanks']],
+    words: ['¿Pica? : est-ce que ça pique ?', 'una orden de tacos : une portion de tacos', '¡Qué padre! : génial ! (Mexique)'],
+  },
+  {
+    id: 'vo-jaipur', group: 'voyage', title: 'Dîner dans un palais à Jaipur', lang: 'en', char: 'oliver', decor: 'in',
+    role: 'Oliver, a British maître d’hôtel working in a palace restaurant in Jaipur, India, who loves Indian food and explains the dishes.',
+    intro: 'Tu dînes dans un ancien palais de Jaipur. Oliver est le maître d’hôtel.',
+    m: [['Saluer et dire que tu as réservé', 'greets and says they have a reservation'],
+      ['Demander ce que sont deux plats', 'asks what two dishes are'],
+      ['Commander en précisant le niveau d’épices', 'orders and says how spicy (mild / medium / hot)'],
+      ['Faire un compliment et demander l’addition', 'compliments the meal and asks for the bill']],
+    words: ['I have a reservation : j’ai réservé', 'mild / medium / hot : doux / moyen / épicé', 'Could I have the bill, please? : l’addition, s’il vous plaît'],
   },
 ];
 
