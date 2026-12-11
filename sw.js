@@ -1,5 +1,5 @@
 // Offline cache: the app opens instantly, the 3D characters are downloaded only once.
-const VERSION = 'sz3d-202612110037';
+const VERSION = 'sz3d-202612110200';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
 
 self.addEventListener('install', (e) => {
@@ -15,8 +15,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Google API calls go straight to the network
-  if (url.pathname.endsWith('.vrm') || url.pathname.endsWith('.glb')) {
-    // characters: cache first, they never change for a given name
+  if (/\.(vrm|glb)$/.test(url.pathname) || /\/(thumbs|decors)\//.test(url.pathname)) {
+    // characters, portraits and scenery: cache first, they never change for a given name
     e.respondWith(caches.open('sz3d-models').then(async (c) => {
       const hit = await c.match(req) || await caches.match(req);
       if (hit) return hit;

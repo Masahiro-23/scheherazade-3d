@@ -78,42 +78,57 @@
 
 <!-- Settings -->
 <section class="sheet" id="settings" hidden>
-  <div class="card scroll">
+  <div class="card tabs-card">
     <div class="sheetHead"><h2>Réglages</h2><button class="icon ghost" id="closeSettings" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-
-    <h3>Personnage</h3>
-    <div class="chips" id="charChips"></div>
-    <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
-    <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
-
-    <h3>Tenue</h3>
-    <div class="chips" id="outfitChips"></div>
-
-    <h3>Hologramme</h3>
-    <div class="chips" id="tintChips"></div>
-    <div class="row"><span>Effet hologramme</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
-    <div class="row"><span>Couleurs visibles dans l’hologramme</span><input type="range" id="keepRange" min="0" max="100" step="5"></div>
-    <div class="row"><span>Elle se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
-    <div class="row"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
-
-    <h3>Cours</h3>
-    <div class="row"><span>Langue</span><select id="langSel"></select></div>
-    <div class="row"><span>Niveau</span><select id="levelSel"></select></div>
-    <div class="row"><span>Type de séance</span><select id="modeSel"></select></div>
-    <div class="row"><span>Ton prénom</span><input id="nameInput" type="text" maxlength="30"></div>
-
-    <h3>Voix et conversation</h3>
-    <div class="row"><span>Voix</span><select id="voiceSel"></select></div>
-    <div class="row"><span>Je peux lui couper la parole</span><label class="switch"><input type="checkbox" id="interruptToggle"><i></i></label></div>
-    <p class="small muted">Si elle se coupe toute seule en parlant (écho du haut-parleur), désactive cette option ou mets des écouteurs.</p>
-    <div class="row"><span>Temps de réflexion avant qu’elle réponde</span><select id="silenceSel"><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
-
-    <h3>Appli</h3>
-    <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
-    <button class="btn" id="changeKey" type="button">Changer ma clé Google</button>
-    <button class="btn" id="clearMemory" type="button">Effacer la mémoire des leçons</button>
-    <p class="small muted" id="credits"></p>
-    <p class="small muted" id="diag"></p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="char" aria-selected="true">Personnages</button>
+      <button role="tab" data-tab="outfit">Tenues</button>
+      <button role="tab" data-tab="scene">Décor</button>
+      <button role="tab" data-tab="lesson">Cours</button>
+      <button role="tab" data-tab="app">Appli</button>
+    </div>
+    <div class="panes">
+      <div class="pane" data-pane="char">
+        <div class="chips scrollx" id="countryChips"></div>
+        <div class="grid" id="charGrid"></div>
+        <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
+        <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
+      </div>
+      <div class="pane" data-pane="outfit" hidden>
+        <p class="small muted" id="outfitFor"></p>
+        <div class="grid outfits" id="outfitGrid"></div>
+        <div class="row"><span>Tenue et décor assortis à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
+        <p class="small muted">Exemple : si tu choisis le japonais, le personnage met la tenue japonaise et le décor du Japon.</p>
+      </div>
+      <div class="pane" data-pane="scene" hidden>
+        <div class="grid decors" id="decorGrid"></div>
+        <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
+        <h3>Hologramme</h3>
+        <div class="chips" id="tintChips"></div>
+        <div class="row"><span>Effet hologramme</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
+        <div class="row"><span>Couleurs visibles dans l’hologramme</span><input type="range" id="keepRange" min="0" max="100" step="5"></div>
+        <div class="row"><span>Le personnage se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
+        <div class="row"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
+      </div>
+      <div class="pane" data-pane="lesson" hidden>
+        <div class="row"><span>Langue</span><select id="langSel"></select></div>
+        <div class="row"><span>Niveau</span><select id="levelSel"></select></div>
+        <div class="row"><span>Type de séance</span><select id="modeSel"></select></div>
+        <div class="row"><span>Ton prénom</span><input id="nameInput" type="text" maxlength="30"></div>
+        <h3>Voix et conversation</h3>
+        <div class="row"><span>Voix</span><select id="voiceSel"></select></div>
+        <div class="row"><span>Je peux couper la parole</span><label class="switch"><input type="checkbox" id="interruptToggle"><i></i></label></div>
+        <p class="small muted">Si le personnage se coupe tout seul en parlant (écho du haut-parleur), désactive cette option ou mets des écouteurs.</p>
+        <div class="row"><span>Temps de réflexion avant la réponse</span><select id="silenceSel"><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
+      </div>
+      <div class="pane" data-pane="app" hidden>
+        <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
+        <button class="btn" id="changeKey" type="button">Changer ma clé Google</button>
+        <button class="btn" id="clearMemory" type="button">Effacer la mémoire des leçons</button>
+        <p class="small muted" id="credits"></p>
+        <p class="small muted" id="diag"></p>
+      </div>
+    </div>
   </div>
 </section>
 
