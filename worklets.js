@@ -58,22 +58,32 @@ class PcmPlayer extends AudioWorkletProcessor {
     this.step = 24000 / sampleRate;
     this.playing = false;
     this.queued = 0;
+    this.pushed = 0;   // total 24 kHz samples received
+    this.consumed = 0; // index (in that stream) of the next sample to play
+    this.blocks = 0;
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.type === 'push') {
         this.q.push(d.samples);
         this.queued += d.samples.length;
+        this.pushed += d.samples.length;
       } else if (d.type === 'flush') {
         this.q = [];
         this.cur = null;
         this.idx = 0;
         this.queued = 0;
+        this.consumed = this.pushed;
+        this.port.postMessage({ type: 'pos', consumed: this.consumed, time: currentTime, flushed: true });
       }
     };
   }
   process(_inputs, outputs) {
     const out = outputs[0];
     const o = out[0];
+    // where the sound of this block starts, for the lip-sync
+    if (this.cur || this.q.length) {
+      if ((this.blocks++ & 1) === 0) this.port.postMessage({ type: 'pos', consumed: this.consumed + this.idx, time: currentTime });
+    }
     for (let i = 0; i < o.length; i++) {
       if (!this.cur) {
         this.cur = this.q.shift() || null;
@@ -89,6 +99,7 @@ class PcmPlayer extends AudioWorkletProcessor {
       if (this.idx >= this.cur.length) {
         this.idx -= this.cur.length;
         this.queued -= this.cur.length;
+        this.consumed += this.cur.length;
         this.cur = this.q.shift() || null;
         if (!this.cur) this.idx = 0;
       }
