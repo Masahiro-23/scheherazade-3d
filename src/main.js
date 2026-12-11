@@ -113,7 +113,13 @@ let loadToken = 0;
 async function loadCharacter() {
   const token = ++loadToken;
   const ch = S.character;
-  $('loading').classList.remove('done');
+  const L = $('loading');
+  // switching character: the scene stays visible behind, with the new face shown at once
+  L.classList.toggle('swap', !!loadCharacter.once);
+  loadCharacter.once = true;
+  const th = $('loadingThumb');
+  if (ch !== 'custom' && CHARACTERS[ch]) { th.src = asset('thumbs/' + (CHARACTERS[ch].img ? picId(CHARACTERS[ch]) : ch) + '.webp'); th.hidden = false; } else th.hidden = true;
+  L.classList.remove('done');
   $('loadingBar').style.width = '0%';
   if (S.fp) applyDecor();
   try {
@@ -156,11 +162,16 @@ async function loadCharacter() {
       anim.greet();
       return;
     }
+    const T0 = performance.now();
     const av = await loadAvatar(src, { hide: def.hide, canWalk: S.walk, scale: def.scale, headScale: def.headScale, onProgress: (p) => { $('loadingBar').style.width = Math.round(p * 100) + '%'; } });
     if (token !== loadToken) { av.dispose(); return; }
+    const T1 = performance.now();
     if (def.beard) addBeard(av);
     stage.setAvatar(av);
+    const T2 = performance.now();
     applyOutfit();
+    const T3 = performance.now();
+    window.__szT = { load: Math.round(T1 - T0), set: Math.round(T2 - T1), outfit: Math.round(T3 - T2) };
     $('charName').textContent = def.name;
     if (!inCall) setStatus(def.base === 'm' ? 'Prêt' : 'Prête', '');
     document.title = def.name;
@@ -1024,6 +1035,11 @@ requestAnimationFrame(frame);
 // ---------------- start ----------------
 renderSettings();
 loadCharacter();
+// download both 3D models in the background once, so every other character opens fast (and offline)
+setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  for (const f of new Set([CHARACTERS.scheherazade.file, CHARACTERS.samir.file])) fetch(f).then((r) => r.arrayBuffer()).catch(() => {});
+}, 6000);
 if (!S.key && !params.has('nokey')) setTimeout(openOnboard, 900);
 else if (!S.tourDone && !params.has('nokey') && !params.has('mockws')) setTimeout(openTour, 1200);
 

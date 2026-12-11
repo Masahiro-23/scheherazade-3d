@@ -70,6 +70,25 @@ export function addBeard(av, opts = {}) {
   // ray origin inside the head, around the mouth height
   const C = new THREE.Vector3(0, hp.y + (opts.mouthUp || 0.03), hp.z - 0.005);
   const ray = new THREE.Raycaster();
+  // Raycasting a skinned mesh re-skins every vertex for every ray (very slow on a phone).
+  // Skin the face once, keep only the triangles around the mouth, and cast against that.
+  const fg = face.geometry, idx = fg.index, nv = fg.attributes.position.count;
+  const wp = new Float32Array(nv * 3), tv = new THREE.Vector3();
+  face.updateMatrixWorld(true);
+  if (face.skeleton) face.skeleton.update();
+  for (let i = 0; i < nv; i++) { face.getVertexPosition(i, tv); tv.applyMatrix4(face.matrixWorld); wp[i * 3] = tv.x; wp[i * 3 + 1] = tv.y; wp[i * 3 + 2] = tv.z; }
+  const near = [], R2 = 0.16 * 0.16;
+  const triCount = idx ? idx.count / 3 : nv / 3;
+  for (let t = 0; t < triCount; t++) {
+    const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    const cx = (wp[a * 3] + wp[b * 3] + wp[c * 3]) / 3 - C.x, cy = (wp[a * 3 + 1] + wp[b * 3 + 1] + wp[c * 3 + 1]) / 3 - C.y, cz = (wp[a * 3 + 2] + wp[b * 3 + 2] + wp[c * 3 + 2]) / 3 - C.z;
+    if (cx * cx + cy * cy + cz * cz > R2) continue;
+    for (const v of [a, b, c]) near.push(wp[v * 3], wp[v * 3 + 1], wp[v * 3 + 2]);
+  }
+  const probeGeo = new THREE.BufferGeometry();
+  probeGeo.setAttribute('position', new THREE.Float32BufferAttribute(near, 3));
+  const probe = new THREE.Mesh(probeGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  probe.updateMatrixWorld(true);
   const NU = 34, NV = 16;
   const pos = new Float32Array(NU * NV * 3);
   const uv = new Float32Array(NU * NV * 2);
@@ -87,7 +106,7 @@ export function addBeard(av, opts = {}) {
       dir.set(Math.sin(phi) * Math.cos(alpha), Math.sin(alpha), Math.cos(phi) * Math.cos(alpha)).normalize();
       ray.set(C, dir);
       ray.far = 0.3;
-      const hits = ray.intersectObject(face, false);
+      const hits = ray.intersectObject(probe, false);
       const k = j * NU + i;
       if (hits.length) {
         const h = hits[hits.length - 1]; // outermost surface
@@ -102,6 +121,7 @@ export function addBeard(av, opts = {}) {
       uv.set([u, v], k * 2);
     }
   }
+  probeGeo.dispose(); probe.material.dispose();
   const index = [];
   for (let j = 0; j < NV - 1; j++) for (let i = 0; i < NU - 1; i++) {
     const a = j * NU + i, b = a + 1, c = a + NU, d = c + 1;

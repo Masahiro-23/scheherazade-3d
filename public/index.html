@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612111551">
+<link rel="stylesheet" href="style.css?v=202612111614">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -36,7 +36,7 @@
   </div>
 </header>
 
-<div class="loading" id="loading"><div class="ring"></div><p id="loadingText">Scheherazade se matérialise…</p><div class="bar"><i id="loadingBar"></i></div></div>
+<div class="loading" id="loading"><div class="lwrap"><img id="loadingThumb" alt="" hidden><div class="ring"></div></div><p id="loadingText">Scheherazade se matérialise…</p><div class="bar"><i id="loadingBar"></i></div></div>
 
 <aside class="missions" id="missions" hidden>
   <div class="mHead"><b id="sceneTitle"></b><button class="mClose" id="sceneQuit" aria-label="Quitter la scène">✕</button></div>
@@ -245,6 +245,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612111551" type="module"></script>
+<script src="app.js?v=202612111614" type="module"></script>
 </body>
 </html>
