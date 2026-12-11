@@ -83,7 +83,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="char" aria-selected="true">Personnages</button>
       <button role="tab" data-tab="outfit">Tenues</button>
-      <button role="tab" data-tab="scene">Décor</button>
+      <button role="tab" data-tab="scene">Hologramme</button>
       <button role="tab" data-tab="lesson">Cours</button>
       <button role="tab" data-tab="app">Appli</button>
     </div>
@@ -91,24 +91,32 @@
       <div class="pane" data-pane="char">
         <div class="chips scrollx" id="countryChips"></div>
         <div class="grid" id="charGrid"></div>
+        <div class="row" id="as3dRow"><span>Afficher en 3D<br><small class="muted">Sinon : ton image d’hologramme, à l’identique</small></span><label class="switch"><input type="checkbox" id="as3dToggle"><i></i></label></div>
         <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
         <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
       </div>
       <div class="pane" data-pane="outfit" hidden>
         <p class="small muted" id="outfitFor"></p>
+        <p class="small" id="outfitNote" hidden>Ce personnage est affiché exactement comme ton image, avec sa tenue. Pour lui changer de tenue, active « Afficher en 3D » dans l’onglet Personnages.</p>
         <div class="grid outfits" id="outfitGrid"></div>
         <div class="row"><span>Tenue et décor assortis à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
         <p class="small muted">Exemple : si tu choisis le japonais, le personnage met la tenue japonaise et le décor du Japon.</p>
       </div>
       <div class="pane" data-pane="scene" hidden>
-        <div class="grid decors" id="decorGrid"></div>
-        <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
-        <h3>Hologramme</h3>
+        <div class="row"><span>Intensité des couleurs</span><input type="range" id="satRange" min="0" max="160" step="5"></div>
+        <div class="row"><span>Contraste</span><input type="range" id="contrastRange" min="60" max="160" step="5"></div>
+        <div class="row"><span>Luminosité</span><input type="range" id="brightRange" min="60" max="140" step="5"></div>
+        <div class="row"><span>Lueur et scintillement de l’hologramme</span><input type="range" id="glowRange" min="0" max="100" step="5"></div>
+        <button class="btn" id="lookReset" type="button">Revenir aux réglages d’origine</button>
+        <h3>Couleur de la lueur</h3>
         <div class="chips" id="tintChips"></div>
-        <div class="row"><span>Effet hologramme</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
-        <div class="row"><span>Couleurs visibles dans l’hologramme</span><input type="range" id="keepRange" min="0" max="100" step="5"></div>
+        <div class="row"><span>Effet hologramme (personnages 3D)</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
         <div class="row"><span>Le personnage se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
         <div class="row"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
+        <h3>Décor</h3>
+        <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
+        <div class="grid decors" id="decorGrid"></div>
+        <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
       </div>
       <div class="pane" data-pane="lesson" hidden>
         <div class="row"><span>Langue</span><select id="langSel"></select></div>

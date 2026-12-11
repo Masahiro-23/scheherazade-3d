@@ -8,6 +8,8 @@ import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VO
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
+import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
+import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev') + ')';
@@ -18,7 +20,9 @@ const DEFAULTS = {
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
+  look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
 };
+const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sz3d') || '{}') }; } catch (_) {}
 const save = () => { try { localStorage.setItem('sz3d', JSON.stringify(S)); } catch (_) {} };
@@ -55,6 +59,12 @@ stage.setFraming(S.framing);
 stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
 stage.setDecorDim(S.decorDim / 100);
 applyDecor();
+applyLook();
+function applyLook() {
+  const L = { ...LOOK0, ...S.look };
+  stage.setLook({ sat: L.sat / 100, contrast: L.contrast / 100, bright: L.bright / 100, glow: L.glow / 100 });
+}
+const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
 
 function applyDecor() {
   const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
@@ -89,6 +99,25 @@ async function loadCharacter() {
       src = def.file;
     }
     $('loadingText').textContent = `${def.name} se matérialise…`;
+    if (usesPicture(def)) {
+      // Hakim's own hologram picture, brought to life
+      // own room = the whole picture; other scenery = the character cut out, standing on the projector
+      const cut = S.decor !== 'nuit' && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
+      const tex = await new THREE.TextureLoader().loadAsync(cut ? def.img.replace('.webp', '-cut.webp') : def.img, (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
+      if (token !== loadToken) { tex.dispose(); return; }
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
+      const data = PORTRAITS[def.id];
+      const anim = new PortraitAnim(data);
+      stage.setPortrait({ tex, data, anim, cut, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
+      $('charName').textContent = def.name;
+      document.title = def.name;
+      $('credits').textContent = 'Image d’hologramme de Hakim · Scheherazade 3D v' + VERSION;
+      $('loading').classList.add('done');
+      anim.greet();
+      return;
+    }
     const av = await loadAvatar(src, { hide: def.hide, canWalk: S.walk, scale: def.scale, headScale: def.headScale, onProgress: (p) => { $('loadingBar').style.width = Math.round(p * 100) + '%'; } });
     if (token !== loadToken) { av.dispose(); return; }
     if (def.beard) addBeard(av);
@@ -128,7 +157,7 @@ function outfitId(def) {
 function applyOutfit() {
   const def = currentChar();
   const av = stage.avatar;
-  if (!av) return;
+  if (!av || stage.portrait) return;
   const id = outfitId(def);
   const o = outfitsFor(def).find((x) => x.id === id);
   if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: def.hair }, COSTUMES[id] ? id : 'none');
@@ -244,7 +273,8 @@ async function startCall() {
         if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
         if (!session.greeted) {
           session.greeted = true;
-          if (stage.avatar) stage.avatar.playGesture('wave', false);
+          if (stage.portrait) stage.portrait.anim.greet();
+          else if (stage.avatar) stage.avatar.playGesture('wave', false);
           session.sendText(pendingText || '(The call has just started. Greet me now.)');
           if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); }
           pendingText = null;
@@ -459,7 +489,7 @@ function matchLanguage(apply) {
   if (def.base && COSTUMES[c][def.base]) S.outfits[S.character] = c;
   S.decor = c;
   save();
-  if (apply) { applyOutfit(); applyDecor(); }
+  if (apply) { applyOutfit(); applyDecor(); if (usesPicture(def)) loadCharacter(); }
 }
 function showTab(name) {
   S.tab = name; save();
@@ -484,6 +514,7 @@ async function renderSettings() {
   if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
   // outfits
   const def = currentChar();
+  const pic = usesPicture(def);
   $('outfitFor').textContent = 'Tenues de ' + def.name + ' :';
   const og = $('outfitGrid'); og.textContent = '';
   const cur = outfitId(def);
@@ -493,12 +524,21 @@ async function renderSettings() {
   $('matchToggle').checked = S.match;
   // scenery
   const dg = $('decorGrid'); dg.textContent = '';
-  for (const d of DECORS) dg.appendChild(tile({ label: d.label, img: d.file ? 'thumbs/decor-' + d.id + '.webp' : null, icon: '✦', pressed: S.decor === d.id, onClick: () => { S.decor = d.id; save(); applyDecor(); renderSettings(); } }));
+  for (const d of DECORS) {
+    const label = d.id === 'nuit' && pic ? 'Salle d’origine' : d.label;
+    const img = d.file ? 'thumbs/decor-' + d.id + '.webp' : pic ? 'thumbs/' + def.id + '.webp' : null;
+    dg.appendChild(tile({ label, img, icon: '✦', pressed: S.decor === d.id, onClick: () => { if (S.decor === d.id) return; S.decor = d.id; save(); applyDecor(); if (usesPicture(currentChar())) loadCharacter(); renderSettings(); } }));
+  }
   $('decorDim').value = S.decorDim;
   const tc = $('tintChips'); tc.textContent = '';
   for (const t of TINTS) tc.appendChild(chip(t.label, S.tint === t.id, () => { S.tint = t.id; save(); stage.setTint(t.hex); renderSettings(); }, t.hex));
   $('holoToggle').checked = S.holo;
-  $('keepRange').value = S.keep;
+  const L = { ...LOOK0, ...S.look };
+  $('satRange').value = L.sat; $('contrastRange').value = L.contrast; $('brightRange').value = L.bright; $('glowRange').value = L.glow;
+  $('as3dRow').hidden = !def.img;
+  $('as3dToggle').checked = !!S.as3d[def.id];
+  $('outfitNote').hidden = !pic; og.hidden = pic;
+  $('decorNote').hidden = !pic;
   $('walkToggle').checked = S.walk;
   $('framingSel').value = S.framing;
   fillSelect($('langSel'), Object.entries(LANGS).map(([k, v]) => [k, v.label]), S.lang);
@@ -521,7 +561,11 @@ $('settingsBtn').addEventListener('click', () => { renderSettings(); $('settings
 $('closeSettings').addEventListener('click', () => { $('settings').hidden = true; });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
 $('holoToggle').addEventListener('change', (e) => { S.holo = e.target.checked; save(); stage.setHolo(S.holo, S.keep / 100); });
-$('keepRange').addEventListener('input', (e) => { S.keep = +e.target.value; save(); stage.setHolo(S.holo, S.keep / 100); });
+for (const [id, key] of [['satRange', 'sat'], ['contrastRange', 'contrast'], ['brightRange', 'bright'], ['glowRange', 'glow']]) {
+  $(id).addEventListener('input', (e) => { S.look = { ...LOOK0, ...S.look, [key]: +e.target.value }; save(); applyLook(); });
+}
+$('lookReset').addEventListener('click', () => { S.look = { ...LOOK0 }; save(); applyLook(); renderSettings(); });
+$('as3dToggle').addEventListener('change', (e) => { const def = currentChar(); S.as3d[def.id] = e.target.checked; save(); renderSettings(); loadCharacter(); });
 $('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
 for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel', 'mode']]) {

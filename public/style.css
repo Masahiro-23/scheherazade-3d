@@ -149,5 +149,8 @@ body.incall .hint { opacity: 0; }
 .outfits .tile .ph { aspect-ratio: 2 / 1; font-size: 28px; }
 .outfits .tile b { padding-bottom: 8px; font-size: 13.5px; }
 .decors { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-.decors .tile img, .decors .tile .ph { aspect-ratio: 3 / 5; }
+.decors .tile img, .decors .tile .ph { aspect-ratio: 2 / 5; }
 .decors .tile .ph { background: radial-gradient(circle at 50% 40%, #13305e, #02040c 70%); font-size: 26px; }
+
+.row small { font-size: 12.5px; }
+#as3dRow[hidden], #outfitNote[hidden], #decorNote[hidden] { display: none; }

@@ -100,6 +100,7 @@ const COMP_FRAG = `
 varying vec2 vUv;
 uniform sampler2D tAv; uniform vec2 texel; uniform float time; uniform float holo; uniform float keep;
 uniform vec3 tint; uniform float glitch; uniform float flick; uniform float feetY; uniform float glowAmt;
+uniform float colorAmt; uniform float satBoost; uniform float contrast; uniform float bright;
 float h(float x){ return fract(sin(x) * 43758.5453); }
 void main(){
   vec2 uv = vUv;
@@ -124,9 +125,12 @@ void main(){
   float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
   float scan = 0.8 + 0.2 * sin(gl_FragCoord.y * 1.35 - time * 9.0);
   float band = smoothstep(0.96, 1.0, sin(uv.y * 2.6 - time * 1.1)) * 0.45;
-  vec3 holoCol = tint * (0.18 * c.a + 1.15 * lum) + c.rgb * keep;
-  holoCol = holoCol * scan + tint * (band * c.a + inner * 1.4);
-  vec3 col = mix(c.rgb, holoCol, holo);
+  vec3 mono = tint * (0.18 * c.a + 1.15 * lum);
+  vec3 colr = mix(vec3(lum), c.rgb, satBoost);
+  colr = ((colr - 0.45 * c.a) * contrast + 0.45 * c.a) * bright;
+  vec3 holoCol = mix(mono, colr + tint * 0.05 * c.a, colorAmt);
+  holoCol = holoCol * scan + tint * (band * c.a + inner * mix(1.4, 0.5, colorAmt));
+  vec3 col = mix(colr, holoCol, holo);
   float k = mix(1.0, (0.8 + 0.12 * scan) * flick, holo);
   col *= k; a *= k;
   float fade = mix(1.0, smoothstep(feetY - 0.01, feetY + 0.07, vUv.y), holo);
@@ -134,6 +138,88 @@ void main(){
   col += tint * outer * glowAmt * mix(0.25, 1.0, holo);
   a += outer * glowAmt * mix(0.15, 0.5, holo);
   gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+}`;
+
+// Illustrated hologram (one of Hakim's pictures), brought to life on the GPU:
+// breathing, head moves, blinking eyelids and a mouth that follows the voice.
+const PORTRAIT_FRAG = `
+varying vec2 vUv;
+uniform sampler2D tImg; uniform vec2 imgSize; uniform float aspect; uniform vec3 view; uniform float time;
+uniform vec4 eyeL; uniform vec4 eyeR; uniform vec3 skinL; uniform vec3 skinR; uniform vec3 lash;
+uniform vec4 mouth; uniform vec3 mskin; uniform float blink; uniform float open; uniform float wide; uniform float talk;
+uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float breath; uniform float feetY;
+uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
+uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
+float h1(float x){ return fract(sin(x) * 43758.5453); }
+vec4 imgA(vec2 p){ return texture2D(tImg, vec2((p.x - texRect.x) / texRect.z, 1.0 - (p.y - texRect.y) / texRect.w)); }
+vec3 img(vec2 p){ return imgA(p).rgb; }
+void eyeLid(inout vec3 col, vec2 p, vec4 e, vec3 skin){
+  if (blink < 0.02) return;
+  vec2 q = (p - e.xy) / vec2(e.z * 1.25, e.w * 1.45);
+  float inE = 1.0 - smoothstep(0.8, 1.0, length(q));
+  // upper lid comes down along a gentle curve; closed = a soft lash line low in the eye
+  float edge = mix(-1.05, 0.5, blink) + 0.18 * q.x * q.x * blink;
+  float cover = inE * smoothstep(edge + 0.07, edge - 0.05, q.y);
+  col = mix(col, skin, cover);
+  float line = inE * smoothstep(0.17, 0.03, abs(q.y - edge)) * (1.0 - smoothstep(0.7, 0.95, abs(q.x)));
+  col = mix(col, lash, line * smoothstep(0.1, 0.4, blink) * 0.95);
+}
+void main(){
+  vec2 p = bb > 0.5 ? texRect.xy + vec2(vUv.x, 1.0 - vUv.y) * texRect.zw
+                    : vec2(view.x + (vUv.x - 0.5) * view.z * aspect, view.y - (vUv.y - 0.5) * view.z);
+  float slice = floor((bb > 0.5 ? 1.0 - p.y / imgSize.y : vUv.y) * 70.0);
+  float g = glitch * step(0.86, h1(slice + floor(time * 14.0)));
+  p.x += g * (h1(slice * 3.1 + time) - 0.5) * 26.0;
+  // breathing (body column rises a little, feet stay) and head moves
+  float colMask = 1.0 - smoothstep(headR * 1.6, headR * 3.2, abs(p.x - headC.x));
+  float above = clamp((feetY - p.y) / max(1.0, feetY - headC.y), 0.0, 1.0);
+  p.y += breath * 3.0 * above * colMask;
+  float hw = 1.0 - smoothstep(headR * 0.55, headR, length(p - headC));
+  p -= headOff * hw;
+  bool outside = p.x < texRect.x || p.y < texRect.y || p.x > texRect.x + texRect.z || p.y > texRect.y + texRect.w;
+  if (outside && bb < 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  vec4 c4 = outside ? vec4(0.0) : imgA(p);
+  vec3 col = c4.rgb;
+  float alpha = bb > 0.5 ? c4.a : 1.0;
+  // soft hologram bloom (and, on scenery, a glowing outline)
+  vec3 bl = vec3(0.0); float ha = 0.0;
+  for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec4 s4 = imgA(p + vec2(cos(a), sin(a)) * 7.0); bl += s4.rgb; ha += s4.a; }
+  bl /= 8.0; ha /= 8.0;
+  eyeLid(col, p, eyeL, skinL);
+  eyeLid(col, p, eyeR, skinR);
+  if (talk > 0.01) {
+    vec2 mq = (p - mouth.xy) / vec2(mouth.z * 1.22, mouth.w * 1.3 + 3.0);
+    float inM = 1.0 - smoothstep(0.62, 1.0, length(mq));
+    col = mix(col, mskin, inM * talk);
+    float hwid = mouth.z * (0.62 + 0.28 * wide);
+    float hh = 1.3 + open * (mouth.w * 1.1 + 3.0);
+    vec2 q = (p - mouth.xy - vec2(0.0, hh * 0.3)) / vec2(hwid, hh);
+    q.y += 0.22 * (1.0 - q.x * q.x) * (1.0 - open);
+    float d = length(q);
+    float inside = 1.0 - smoothstep(0.82, 1.0, d);
+    float ring = (1.0 - smoothstep(1.0, 1.0 + 1.6 / hh, d)) - inside;
+    vec3 mc = vec3(0.30, 0.07, 0.09);
+    mc = mix(mc, vec3(0.78, 0.38, 0.40), smoothstep(0.25, 0.7, q.y) * smoothstep(0.3, 0.6, open));
+    mc = mix(mc, vec3(0.96, 0.95, 0.93), step(q.y, -0.5) * smoothstep(0.25, 0.45, open));
+    col = mix(col, lash * 0.9 + mc * 0.1, clamp(ring, 0.0, 1.0) * talk * 0.85);
+    col = mix(col, mc, inside * talk);
+  }
+  // colour controls
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, sat);
+  col = (col - 0.5) * contrast + 0.5;
+  col *= bright;
+  col += max(bl - 0.5, 0.0) * glow * 0.9 * (0.4 + 0.6 * tint);
+  float scan = 1.0 - glow * 0.07 * (0.5 + 0.5 * sin(gl_FragCoord.y * 1.35 - time * 9.0));
+  float band = smoothstep(0.985, 1.0, sin(p.y / imgSize.y * 3.0 - time * 0.8)) * colMask * glow * 0.12;
+  col = col * scan * mix(1.0, flick, glow) + tint * band;
+  if (bb > 0.5) {
+    float outer = clamp(ha - alpha, 0.0, 1.0) * (0.35 + glow);
+    vec3 pc = clamp(col, 0.0, 1.0) * alpha + tint * outer * 0.8;
+    gl_FragColor = vec4(pc, clamp(alpha + outer * 0.5, 0.0, 1.0));
+    return;
+  }
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
 export class Stage {
@@ -220,6 +306,7 @@ export class Stage {
       uniforms: {
         tAv: { value: null }, texel: { value: new THREE.Vector2() }, time: { value: 0 }, holo: { value: 1 }, keep: { value: this.keep },
         tint: { value: this.tint }, glitch: { value: 0 }, flick: { value: 1 }, feetY: { value: 0 }, glowAmt: { value: 0.9 },
+        colorAmt: { value: 1 }, satBoost: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 },
       },
       transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -229,6 +316,39 @@ export class Stage {
     this.compScene = new THREE.Scene();
     this.compScene.add(comp);
     this.fsCam = new THREE.Camera();
+
+    // illustrated hologram layer
+    this.portMat = new THREE.ShaderMaterial({
+      vertexShader: FS_VERT, fragmentShader: PORTRAIT_FRAG, depthTest: false, depthWrite: false,
+      uniforms: {
+        tImg: { value: null }, imgSize: { value: new THREE.Vector2(1, 1) }, aspect: { value: 1 }, view: { value: new THREE.Vector3() }, time: { value: 0 },
+        eyeL: { value: new THREE.Vector4() }, eyeR: { value: new THREE.Vector4() }, skinL: { value: new THREE.Color() }, skinR: { value: new THREE.Color() }, lash: { value: new THREE.Color() },
+        mouth: { value: new THREE.Vector4() }, mskin: { value: new THREE.Color() }, blink: { value: 0 }, open: { value: 0 }, wide: { value: 0 }, talk: { value: 0 },
+        headOff: { value: new THREE.Vector2() }, headC: { value: new THREE.Vector2() }, headR: { value: 100 }, breath: { value: 0 }, feetY: { value: 2000 },
+        sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
+        glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+      },
+    });
+    // the same picture as a cut-out standing on the projector, in front of the scenery
+    this.bbMat = new THREE.ShaderMaterial({
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: PORTRAIT_FRAG, uniforms: this.portMat.uniforms, transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    const bbGeo = new THREE.PlaneGeometry(1, 1); bbGeo.translate(0, 0.5, 0);
+    this.billboard = new THREE.Mesh(bbGeo, this.bbMat);
+    this.billboard.frustumCulled = false;
+    this.billboard.visible = false;
+    this.billboard.renderOrder = 1;
+    this.bgScene.add(this.billboard);
+    this.beam.renderOrder = 2; this.parts.renderOrder = 3;
+    const pm = new THREE.Mesh(this.tri, this.portMat);
+    pm.frustumCulled = false;
+    this.portScene = new THREE.Scene();
+    this.portScene.add(pm);
+    this.portrait = null;
+    this.portView = { x: 0, y: 0, h: 1 };
+    this.look = { sat: 1, contrast: 1, bright: 1, glow: 0.5 };
 
     this.avatar = null;
     this.glitchT = 3;
@@ -262,6 +382,52 @@ export class Stage {
     }, undefined, () => { this.decorWant = 0; });
   }
 
+  // p = { tex, anim (PortraitAnim), data } or null
+  setPortrait(p) {
+    const u = this.portMat.uniforms;
+    if (this.portrait && this.portrait.tex !== (p && p.tex)) this.portrait.tex.dispose();
+    this.portrait = p;
+    if (!p) { this.billboard.visible = false; this.figure = null; return; }
+    if (this.avatar) { this.avatar.dispose(); this.avatar = null; }
+    const d = p.data, W = 1752, H = 2336;
+    u.tImg.value = p.tex;
+    u.imgSize.value.set(W, H);
+    const cut = p.cut; // { crop, top, feet } when the picture is a cut-out on the scenery
+    u.bb.value = cut ? 1 : 0;
+    if (cut) {
+      u.texRect.value.fromArray(cut.crop);
+      const s = (p.height || 1.68) / (cut.feet - cut.top);
+      const cx = (d.eyes[0][0] + d.eyes[1][0]) / 2;
+      this.billboard.scale.set(cut.crop[2] * s, cut.crop[3] * s, 1);
+      this.billboard.position.set((cut.crop[0] + cut.crop[2] / 2 - cx) * s, (cut.feet - (cut.crop[1] + cut.crop[3])) * s + 0.01, 0);
+      this.figure = { topY: (cut.feet - cut.top) * s, hipY: (cut.feet - cut.top) * s * 0.52 };
+    } else {
+      u.texRect.value.set(0, 0, W, H);
+      this.figure = null;
+    }
+    this.billboard.visible = !!cut;
+    u.feetY.value = cut ? cut.feet : H * 0.83;
+    u.eyeL.value.fromArray(d.eyes[0]); u.eyeR.value.fromArray(d.eyes[1]);
+    // colours go to the shader as the picture's own (sRGB) values, without conversion
+    const raw = (c, hex) => c.setStyle(hex, THREE.LinearSRGBColorSpace);
+    raw(u.skinL.value, d.skin[0]); raw(u.skinR.value, d.skin[1]);
+    raw(u.mskin.value, d.mskin);
+    raw(u.lash.value, d.lash);
+    u.mouth.value.fromArray(d.mouth);
+    u.headC.value.fromArray(p.anim.headC); u.headR.value = p.anim.headR;
+    this.updateFraming(true);
+  }
+
+  // look = { sat, contrast, bright, glow } (0..2), for both the pictures and the 3D characters
+  setLook(look) {
+    Object.assign(this.look, look);
+    const u = this.portMat.uniforms;
+    u.sat.value = this.look.sat; u.contrast.value = this.look.contrast; u.bright.value = this.look.bright; u.glow.value = this.look.glow;
+    const c = this.compMat.uniforms;
+    c.colorAmt.value = Math.min(1, this.look.sat); c.satBoost.value = Math.max(1, this.look.sat);
+    c.contrast.value = this.look.contrast; c.bright.value = this.look.bright; c.glowAmt.value = 0.3 + this.look.glow * 1.2;
+  }
+
   setDecorDim(v) { this.bgMat.uniforms.dim.value = v; }
 
   setTint(hex) { this.tint.set(hex); if (this.avatar) this.avatar.setRim(this.tint, this.holo ? 0.9 : 0.25); }
@@ -275,6 +441,7 @@ export class Stage {
   }
 
   setAvatar(av) {
+    if (this.portrait) { this.portrait.tex.dispose(); this.portrait = null; this.portGoal = null; this.billboard.visible = false; this.figure = null; }
     if (this.avatar) this.avatar.dispose();
     this.avatar = av;
     if (av) {
@@ -287,7 +454,27 @@ export class Stage {
   setFraming(f) { this.framing = f; this.updateFraming(false); }
 
   updateFraming(snap) {
-    const av = this.avatar;
+    if (this.portrait && !this.portrait.cut) {
+      const u = this.portMat.uniforms, W = u.imgSize.value.x, H = u.imgSize.value.y, d = this.portrait.data;
+      const eyeY = (d.eyes[0][1] + d.eyes[1][1]) / 2, cx = (d.eyes[0][0] + d.eyes[1][0]) / 2;
+      const aspect = this.w / this.h;
+      let g;
+      if (this.framing === 'full') {
+        // whole character + projector, without the name plate at the very bottom
+        const h = Math.min(H * 0.9, aspect > W / H ? W / aspect : H * 0.9);
+        g = { x: W / 2, y: h / 2, h };
+      } else {
+        const top = eyeY - 230, bottom = eyeY + 600;
+        const h = (bottom - top) / (this.usable || 0.7);
+        g = { x: cx, y: top + h / 2, h };
+      }
+      g.x = Math.min(Math.max(g.x, g.h * aspect / 2), W - g.h * aspect / 2);
+      if (g.h * aspect > W) g.x = W / 2;
+      this.portGoal = g;
+      if (snap) Object.assign(this.portView, g);
+      return;
+    }
+    const av = this.avatar || this.figure;
     const top = av ? av.topY : 1.6;
     const hip = av ? av.hipY : 0.9;
     const aspect = this.w / this.h;
@@ -320,6 +507,7 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.bgMat.uniforms.aspect.value = w / h;
+    this.portMat.uniforms.aspect.value = w / h;
     const rw = Math.round(w * this.pr), rh = Math.round(h * this.pr);
     if (this.rt) this.rt.dispose();
     const samples = this.quality >= 1 ? 4 : this.quality >= 0.75 ? 2 : 0;
@@ -384,6 +572,36 @@ export class Stage {
     this.compMat.uniforms.flick.value = 0.96 + 0.04 * Math.sin(t * 37) * Math.sin(t * 11.3);
     this.beam.material.uniforms.strength.value = 0.65 + 0.35 * this.holo;
 
+    if (this.portrait) {
+      const p = this.portrait, u = this.portMat.uniforms, a = p.anim;
+      if (p.cut) {
+        a.update(avatarCtx);
+        u.time.value = t;
+        u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk;
+        u.headOff.value.set(a.head.x, a.head.y); u.breath.value = a.breath;
+        u.glitch.value = this.glitchV * Math.min(1, this.look.glow * 1.5);
+        u.flick.value = this.compMat.uniforms.flick.value;
+      }
+    }
+    if (this.portrait && !this.portrait.cut) {
+      const p = this.portrait, u = this.portMat.uniforms, a = p.anim;
+      a.update(avatarCtx);
+      u.time.value = t;
+      u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk;
+      u.headOff.value.set(a.head.x, a.head.y); u.breath.value = a.breath;
+      u.glitch.value = this.glitchV * Math.min(1, this.look.glow * 1.5);
+      u.flick.value = this.compMat.uniforms.flick.value;
+      const g = this.portGoal || this.portView, v = this.portView, k = 1 - Math.exp(-dt * 4);
+      v.x += (g.x - v.x) * k; v.y += (g.y - v.y) * k; v.h += (g.h - v.h) * k;
+      u.view.value.set(v.x, v.y, v.h);
+      const r = this.renderer;
+      r.setRenderTarget(null);
+      r.setClearColor(0x000000, 1);
+      r.clear(true, true, true);
+      r.render(this.portScene, this.fsCam);
+      return;
+    }
+
     // avatar animation
     const av = this.avatar;
     if (av) {
@@ -418,6 +636,7 @@ export class Stage {
     r.clear(true, true, true);
     r.render(this.bgFS, this.fsCam);
     r.render(this.bgScene, this.camera);
-    r.render(this.compScene, this.fsCam);
+    // (a multisampled target keeps its last picture when nothing is drawn into it: skip it then)
+    if (av) r.render(this.compScene, this.fsCam);
   }
 }
