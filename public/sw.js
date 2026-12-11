@@ -1,5 +1,5 @@
 // Offline cache: the app opens instantly, the 3D characters are downloaded only once.
-const VERSION = 'sz3d-202612110026';
+const VERSION = 'sz3d-202612110037';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
 
 self.addEventListener('install', (e) => {

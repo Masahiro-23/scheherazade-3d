@@ -442,10 +442,11 @@ export class Avatar {
     this.setExpr('blink', clamp(blink, 0, 1));
 
     // lip-sync
-    const target = ctx.speaking ? vis : { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    // (visemes already follow the sound you hear, frame by frame; only a light smoothing here)
+    const target = vis || { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
     for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) {
       const tv = clamp(target[k] || 0, 0, 1);
-      this.vis[k] = damp(this.vis[k], tv, tv > this.vis[k] ? 22 : 13, dt);
+      this.vis[k] = damp(this.vis[k], tv, tv > this.vis[k] ? 40 : 26, dt);
       this.setExpr(k, this.vis[k] * (k === 'aa' ? 0.95 : 0.8));
     }
 

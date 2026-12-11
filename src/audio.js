@@ -1,5 +1,6 @@
 // Audio engine: microphone capture (16 kHz PCM16) and streamed playback (24 kHz PCM16),
-// plus a spectral analyser that turns her voice into mouth shapes (visemes).
+// plus lip-sync: her voice is cut into 20 ms frames, each turned into a mouth shape,
+// and the frame shown is the one coming out of the speaker at that very moment.
 
 export function b64FromBuffer(buf) {
   const u = new Uint8Array(buf);
@@ -20,6 +21,63 @@ export function pcm16B64ToFloat(b64) {
   return out;
 }
 
+// ---- lip-sync analysis, done ahead of time on her voice (24 kHz) ----
+const FRAME = 480;              // 20 ms per mouth frame
+const NFFT = 512;
+const RING = 4096;              // ~80 s of frames
+const HANN = new Float32Array(FRAME).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FRAME - 1)));
+const re = new Float32Array(NFFT), im = new Float32Array(NFFT);
+
+function fft(r, m) {
+  const n = r.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = r[i]; r[i] = r[j]; r[j] = t; t = m[i]; m[i] = m[j]; m[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const xr = r[b] * cr - m[b] * ci, xi = r[b] * ci + m[b] * cr;
+        r[b] = r[a] - xr; m[b] = m[a] - xi; r[a] += xr; m[a] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+
+// One 20 ms frame of voice -> mouth shape [open, aa, ih, ou, ee, oh]
+function analyseFrame(x, out, o) {
+  let e = 0;
+  for (let i = 0; i < FRAME; i++) { e += x[i] * x[i]; re[i] = x[i] * HANN[i]; im[i] = 0; }
+  for (let i = FRAME; i < NFFT; i++) { re[i] = 0; im[i] = 0; }
+  const rms = Math.sqrt(e / FRAME);
+  const db = 20 * Math.log10(rms + 1e-6);
+  let open = (db + 44) / 26;          // -44 dB closed .. -18 dB wide open
+  open = open < 0 ? 0 : open > 1 ? 1 : open;
+  if (open > 0) {
+    fft(re, im);
+    const hz = 24000 / NFFT;
+    let b1 = 0, b2 = 0, b3 = 0, b4 = 0;
+    for (let k = 4; k < NFFT / 2; k++) {
+      const f = k * hz, mag = Math.hypot(re[k], im[k]);
+      if (f < 700) b1 += mag; else if (f < 1800) b2 += mag; else if (f < 4000) b3 += mag; else if (f < 9000) b4 += mag * 0.7;
+    }
+    const sum = b1 + b2 + b3 + b4 + 1e-9;
+    const r1 = b1 / sum, r2 = b2 / sum, r3 = b3 / sum, r4 = b4 / sum;
+    const waa = r2 * 1.3 + 0.25, woh = r1 * 0.9, wou = Math.max(0, r1 - 0.5) * 2.2, wee = r3 * 1.4, wih = r3 * 0.5 + r4 * 0.9;
+    const fric = r4 > 0.35 ? 0.5 : 1;   // s, f, ch: teeth almost closed
+    const k2 = (open * fric) / (waa + woh + wou + wee + wih);
+    out[o] = open * fric; out[o + 1] = waa * k2 * 1.25; out[o + 2] = wih * k2; out[o + 3] = wou * k2; out[o + 4] = wee * k2; out[o + 5] = woh * k2;
+  } else {
+    for (let i = 0; i < 6; i++) out[o + i] = 0;
+  }
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -33,6 +91,28 @@ export class AudioEngine {
     this.vis = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, open: 0 };
     this.micLevel = 0;
     this.lastPush = 0;
+    this.lookahead = 0.02;            // open the mouth a hair before the sound, like animators do
+    this.frames = new Float32Array(RING * 6);
+    this.pushed = 0;                  // samples (24 kHz) handed to the player
+    this.carry = new Float32Array(FRAME);
+    this.carryN = 0;
+    this.pos = { consumed: 0, time: 0 };
+  }
+
+  // Cut her voice into 20 ms frames and store a mouth shape for each one.
+  analyse(samples) {
+    let i = 0;
+    while (i < samples.length) {
+      const take = Math.min(FRAME - this.carryN, samples.length - i);
+      this.carry.set(samples.subarray(i, i + take), this.carryN);
+      this.carryN += take; i += take;
+      if (this.carryN === FRAME) {
+        const frame = Math.floor((this.pushed + i - FRAME) / FRAME);
+        analyseFrame(this.carry, this.frames, (((frame % RING) + RING) % RING) * 6);
+        this.carryN = 0;
+      }
+    }
+    this.pushed += samples.length;
   }
 
   get ready() { return !!this.ctx; }
@@ -46,18 +126,16 @@ export class AudioEngine {
     await this.ctx.audioWorklet.addModule('worklets.js');
     await resumed;
     this.player = new AudioWorkletNode(this.ctx, 'pcm-player', { numberOfInputs: 0, outputChannelCount: [1] });
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 1024;
-    this.analyser.smoothingTimeConstant = 0.35;
     this.out = this.ctx.createGain();
-    this.player.connect(this.analyser);
-    this.analyser.connect(this.out);
+    this.player.connect(this.out);
     this.out.connect(this.ctx.destination);
-    this.freq = new Float32Array(this.analyser.frequencyBinCount);
-    this.time = new Float32Array(this.analyser.fftSize);
     this.player.port.onmessage = (e) => {
-      if (e.data.type === 'state') {
-        this.playing = e.data.playing;
+      const d = e.data;
+      if (d.type === 'pos') {
+        this.pos.consumed = d.consumed;
+        this.pos.time = d.time;
+      } else if (d.type === 'state') {
+        this.playing = d.playing;
         this.onPlaying(this.playing);
       }
     };
@@ -100,18 +178,36 @@ export class AudioEngine {
   play(b64) {
     if (!this.player) return;
     const samples = pcm16B64ToFloat(b64);
+    this.analyse(samples);
     this.player.port.postMessage({ type: 'push', samples }, [samples.buffer]);
     this.lastPush = performance.now();
   }
 
   playFloat(samples) {
     if (!this.player) return;
+    this.analyse(samples);
     this.player.port.postMessage({ type: 'push', samples }, [samples.buffer]);
     this.lastPush = performance.now();
   }
 
   flush() {
     if (this.player) this.player.port.postMessage({ type: 'flush' });
+    // the player now waits at sample 'pushed': keep frames aligned on 20 ms from there
+    this.carryN = this.pushed % FRAME;
+    this.carry.fill(0, 0, this.carryN);
+  }
+
+  // Context time of the sound coming out of the speaker right now.
+  heardTime() {
+    const c = this.ctx;
+    if (c.getOutputTimestamp) {
+      const ts = c.getOutputTimestamp();
+      if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
+        // move the timestamp to "now"
+        return ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+      }
+    }
+    return c.currentTime - (c.outputLatency || 0) - (c.baseLatency || 0);
   }
 
   beep(freq = 880, ms = 120, vol = 0.12) {
@@ -126,46 +222,30 @@ export class AudioEngine {
     o.start(); o.stop(this.ctx.currentTime + ms / 1000 + 0.02);
   }
 
-  // Mouth shapes from the voice that is playing right now.
+  // Mouth shape for the exact bit of voice you are hearing now.
   visemes() {
     const v = this.vis;
-    if (!this.analyser || !this.playing) {
-      v.aa = v.ih = v.ou = v.ee = v.oh = v.open = 0;
-      return v;
-    }
-    this.analyser.getFloatTimeDomainData(this.time);
-    let s = 0;
-    for (let i = 0; i < this.time.length; i++) s += this.time[i] * this.time[i];
-    const rms = Math.sqrt(s / this.time.length);
-    const db = 20 * Math.log10(rms + 1e-6);
-    let open = (db + 48) / 30;
-    open = open < 0 ? 0 : open > 1 ? 1 : open;
-    this.analyser.getFloatFrequencyData(this.freq);
-    const hz = this.ctx.sampleRate / this.analyser.fftSize;
-    let b1 = 0, b2 = 0, b3 = 0, b4 = 0;
-    for (let i = 1; i < this.freq.length; i++) {
-      const f = i * hz;
-      const m = Math.pow(10, this.freq[i] / 20);
-      if (f < 150) continue;
-      if (f < 700) b1 += m; else if (f < 1800) b2 += m; else if (f < 4000) b3 += m; else if (f < 8000) b4 += m * 0.7;
-    }
-    const e = b1 + b2 + b3 + b4 + 1e-9;
-    const r1 = b1 / e, r2 = b2 / e, r3 = b3 / e, r4 = b4 / e;
-    let waa = r2 * 1.3 + 0.25;
-    let woh = r1 * 0.9;
-    let wou = Math.max(0, r1 - 0.5) * 2.2;
-    let wee = r3 * 1.4;
-    let wih = r3 * 0.5 + r4 * 0.9;
-    const sum = waa + woh + wou + wee + wih;
-    // fricatives (s, f, ch): nearly closed mouth
-    const fric = r4 > 0.35 ? 0.55 : 1;
-    const k = (open * fric) / sum;
-    v.aa = waa * k * 1.25;
-    v.oh = woh * k;
-    v.ou = wou * k;
-    v.ee = wee * k;
-    v.ih = wih * k;
-    v.open = open * fric;
+    v.aa = v.ih = v.ou = v.ee = v.oh = v.open = 0;
+    if (!this.ctx || this.pos.time <= 0) return v;
+    const heard = this.heardTime() + this.lookahead;
+    let idx = this.pos.consumed + (heard - this.pos.time) * 24000;
+    // never run ahead of what has really been played, nor past what was received
+    const maxIdx = this.pos.consumed + (this.ctx.currentTime - this.pos.time) * 24000 + this.lookahead * 24000;
+    if (idx > maxIdx) idx = maxIdx;
+    if (idx < 0) return v;
+    const f = idx / FRAME - 0.5;
+    const f0 = Math.floor(f), t = f - f0;
+    const last = Math.floor((this.pushed - this.carryN) / FRAME) - 1;
+    if (f0 < 0 || f0 > last) return v;
+    const a = ((f0 % RING) + RING) % RING * 6;
+    const b = (((Math.min(f0 + 1, last)) % RING) + RING) % RING * 6;
+    const F = this.frames;
+    v.open = F[a] + (F[b] - F[a]) * t;
+    v.aa = F[a + 1] + (F[b + 1] - F[a + 1]) * t;
+    v.ih = F[a + 2] + (F[b + 2] - F[a + 2]) * t;
+    v.ou = F[a + 3] + (F[b + 3] - F[a + 3]) * t;
+    v.ee = F[a + 4] + (F[b + 4] - F[a + 4]) * t;
+    v.oh = F[a + 5] + (F[b + 5] - F[a + 5]) * t;
     return v;
   }
 }
