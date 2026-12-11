@@ -25,7 +25,7 @@ const DEFAULTS = {
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {},
+  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, tourDone: false,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -149,6 +149,7 @@ async function loadCharacter() {
       stage.setGarment(garmentHex(def));
       stage.setPortrait({ tex, data, anim, cut, mask, maskRect: CUTOUTS[pid] ? CUTOUTS[pid].crop : null, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
       $('charName').textContent = def.name;
+      if (!inCall) setStatus(def.base === 'm' ? 'Prêt' : 'Prête', '');
       document.title = def.name;
       $('credits').textContent = 'Image d’hologramme de Hakim · Scheherazade 3D v' + VERSION;
       $('loading').classList.add('done');
@@ -161,6 +162,7 @@ async function loadCharacter() {
     stage.setAvatar(av);
     applyOutfit();
     $('charName').textContent = def.name;
+    if (!inCall) setStatus(def.base === 'm' ? 'Prêt' : 'Prête', '');
     document.title = def.name;
     $('credits').textContent = def.credit + ' · Scheherazade 3D v' + VERSION;
     $('loading').classList.add('done');
@@ -391,7 +393,7 @@ function endCall() {
   audio.stopMic();
   speaking = false;
   if (audio.ready) audio.beep(440, 120, 0.06);
-  setStatus('Prête', '');
+  setStatus(currentChar().base === 'm' ? 'Prêt' : 'Prête', '');
   setHint('Touche le bouton vert pour l’appeler');
   releaseWakeLock();
 }
@@ -476,7 +478,7 @@ async function checkKey() {
     S.modelsAt = Date.now();
     save();
     $('keyMsg').textContent = 'Parfait, c’est prêt !';
-    setTimeout(() => { $('onboard').hidden = true; toast('Clé enregistrée. Touche le bouton vert pour l’appeler.'); }, 700);
+    setTimeout(() => { $('onboard').hidden = true; if (!S.tourDone) openTour(); else toast('Clé enregistrée. Touche le bouton vert pour l’appeler.'); }, 700);
   } catch (e) {
     if (e.status) $('keyMsg').textContent = frenchError(e.message);
     else {
@@ -546,6 +548,8 @@ function showTab(name) {
   S.tab = name; save();
   for (const t of document.querySelectorAll('.tabs [role=tab]')) t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
+  const ps = document.querySelector('#settings .panes'); if (ps && showTab.last !== name) ps.scrollTop = 0;
+  showTab.last = name;
 }
 for (const t of document.querySelectorAll('.tabs [role=tab]')) t.addEventListener('click', () => showTab(t.dataset.tab));
 
@@ -563,26 +567,36 @@ async function renderSettings() {
     grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
   }
   if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
-  // outfits
+  // outfits: only what this character can really wear
   const def = currentChar();
   const pic = usesPicture(def);
-  $('outfitFor').textContent = 'Tenues de ' + def.name + ' :';
+  $('outfitFor').textContent = pic
+    ? 'Tenues de ' + def.name + ' (ses images d’hologramme) :'
+    : 'Tenues de ' + def.name + ' :';
   const og = $('outfitGrid'); og.textContent = '';
+  const og2 = $('outfitGrid2'); og2.textContent = '';
   const cur = outfitId(def);
   if (def.img) {
-    // Hakim's pictures first: each one is an outfit
-    const pv = PIC_VARIANTS[def.id] || [[def.id, 'Ton image']];
+    // Hakim's pictures: each one is an outfit
+    const pv = PIC_VARIANTS[def.id] || [[def.id, 'Son image']];
     for (const [vid, label] of pv) {
-      og.appendChild(tile({ label, sub: 'Ton hologramme', img: asset('thumbs/' + vid + '.webp'), pressed: pic && picId(def) === vid, onClick: () => { S.as3d[def.id] = false; S.picVar[def.id] = vid; save(); renderSettings(); loadCharacter(); } }));
+      og.appendChild(tile({ label: pv.length > 1 ? label : 'Son image', sub: pic ? undefined : 'Image', img: asset('thumbs/' + vid + '.webp'), pressed: pic && picId(def) === vid, onClick: () => { S.as3d[def.id] = false; S.picVar[def.id] = vid; save(); renderSettings(); loadCharacter(); } }));
     }
   }
-  for (const o of outfitsFor(def)) {
-    og.appendChild(tile({ label: o.label, sub: def.img ? 'Version 3D' : undefined, icon: o.icon || '●', color: o.color, pressed: !pic && cur === o.id, onClick: () => {
-      S.outfits[def.id] = o.id;
-      if (def.img && pic) { S.as3d[def.id] = true; save(); renderSettings(); loadCharacter(); return; }
-      save(); applyOutfit(); renderSettings();
-    } }));
+  let others = 0;
+  if (!pic) {
+    const native = def.country;
+    for (const o of outfitsFor(def)) {
+      const extra = o.costume && o.id !== native;
+      if (extra) others++;
+      (extra ? og2 : og).appendChild(tile({ label: o.label, icon: o.icon || '●', color: o.color, pressed: cur === o.id, onClick: () => {
+        S.outfits[def.id] = o.id; save(); applyOutfit(); renderSettings();
+      } }));
+    }
   }
+  $('moreOutfits').hidden = !others;
+  $('moreOutfitsLabel').textContent = 'Tenues d’autres pays (' + others + ')';
+  if (others && outfitsFor(def).some((o) => o.costume && o.id !== def.country && o.id === cur)) $('moreOutfits').open = true;
   // clothes colour
   const gc = $('garChips'); gc.textContent = '';
   for (const [cid, label, hex] of GARMENT_COLORS) gc.appendChild(chip(label, (S.colors[def.id] || 'orig') === cid, () => {
@@ -604,9 +618,9 @@ async function renderSettings() {
   $('holoToggle').checked = S.holo;
   const L = { ...LOOK0, ...S.look };
   $('satRange').value = L.sat; $('contrastRange').value = L.contrast; $('brightRange').value = L.bright; $('glowRange').value = L.glow;
-  $('as3dRow').hidden = !def.img;
+  $('as3dRow').hidden = !(def.img && def.base);
   $('as3dToggle').checked = !!S.as3d[def.id];
-  $('outfitNote').hidden = !def.img;
+  $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D avec les tenues de tous les pays. Désactive pour revenir à son image.' : 'Pour lui mettre les tenues des autres pays (le personnage devient un modèle 3D)';
   $('decorNote').hidden = !pic;
   $('walkToggle').checked = S.walk;
   $('fpToggle').checked = S.fp;
@@ -692,6 +706,12 @@ $('silenceSel').addEventListener('change', (e) => { S.silence = +e.target.value;
 $('syncRange').addEventListener('input', (e) => { S.syncMs = +e.target.value; save(); applySync(); showSync(); });
 $('quickToggle').addEventListener('change', (e) => { S.quick = e.target.checked; save(); document.body.classList.toggle('quickOn', S.quick); });
 $('voiceTry').addEventListener('click', tryVoice);
+function openTour() { $('tour').hidden = false; }
+function closeTour() { $('tour').hidden = true; if (!S.tourDone) { S.tourDone = true; save(); } }
+$('tourOk').addEventListener('click', closeTour);
+$('closeTour').addEventListener('click', closeTour);
+$('tour').addEventListener('click', (e) => { if (e.target === $('tour')) closeTour(); });
+$('tourBtn').addEventListener('click', () => { $('settings').hidden = true; openTour(); });
 $('changeKey').addEventListener('click', () => { $('settings').hidden = true; $('keyInput').value = ''; openOnboard(); });
 $('clearMemory').addEventListener('click', () => { history = []; saveHistory(); toast('Mémoire effacée.'); });
 $('importChar').addEventListener('change', async (e) => {
@@ -821,7 +841,7 @@ function quitScene() {
   if (inCall) endCall();
 }
 $('sceneQuit').addEventListener('click', quitScene);
-$('sceneTitle').addEventListener('click', () => $('missions').classList.toggle('open'));
+for (const id of ['sceneTitle', 'mMore', 'missionList']) $(id).addEventListener('click', () => $('missions').classList.toggle('open'));
 
 const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
 function renderScenes() {
@@ -1005,6 +1025,7 @@ requestAnimationFrame(frame);
 renderSettings();
 loadCharacter();
 if (!S.key && !params.has('nokey')) setTimeout(openOnboard, 900);
+else if (!S.tourDone && !params.has('nokey') && !params.has('mockws')) setTimeout(openTour, 1200);
 
 // test hooks (used by automated tests only)
 window.__sz = {

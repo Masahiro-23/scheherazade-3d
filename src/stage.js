@@ -247,7 +247,7 @@ void main(){
     // (no branches around the texture reads: they would leave thin seams on the GPU)
     vec2 er = vec2(mouth.z * 1.14, mouth.w * 1.3 + 2.0);
     float y0 = mouth.y - er.y;
-    float s = mix(1.0, mix(0.32, 1.0, clamp(open * 1.2, 0.0, 1.0)), talk);   // a smiling child never fully shuts the mouth
+    float s = mix(1.0, mix(0.6, 1.1, clamp(open * 1.2, 0.0, 1.0)), talk);   // a drawn open smile never shuts: it breathes with the voice
     float sx = mix(1.0, 0.9 + 0.1 * s + 0.06 * wide, talk);
     vec2 q = vec2(mouth.x + (p.x - mouth.x) / sx, y0 + (p.y - y0) / s);
     float inQ = 1.0 - smoothstep(0.86, 1.0, length((q - mouth.xy) / er));
@@ -260,21 +260,30 @@ void main(){
     float inP = 1.0 - smoothstep(0.75, 1.0, length((p - mouth.xy) / er));
     col = mix(col, inner, inP);
   } else if (talk > 0.01) {
-    vec2 mq = (p - mouth.xy) / vec2(mouth.z * 1.22, mouth.w * 1.3 + 3.0);
-    float inM = 1.0 - smoothstep(0.62, 1.0, length(mq));
-    col = mix(col, mskin, inM * talk);
-    float hwid = mouth.z * (0.62 + 0.28 * wide);
-    float hh = 1.3 + open * (mouth.w * 1.1 + 3.0);
-    vec2 q = (p - mouth.xy - vec2(0.0, hh * 0.3)) / vec2(hwid, hh);
-    q.y += 0.22 * (1.0 - q.x * q.x) * (1.0 - open);
-    float d = length(q);
-    float inside = 1.0 - smoothstep(0.82, 1.0, d);
-    float ring = (1.0 - smoothstep(1.0, 1.0 + 1.6 / hh, d)) - inside;
-    vec3 mc = vec3(0.30, 0.07, 0.09);
-    mc = mix(mc, vec3(0.78, 0.38, 0.40), smoothstep(0.25, 0.7, q.y) * smoothstep(0.3, 0.6, open));
-    mc = mix(mc, vec3(0.96, 0.95, 0.93), step(q.y, -0.5) * smoothstep(0.25, 0.45, open));
-    col = mix(col, lash * 0.9 + mc * 0.1, clamp(ring, 0.0, 1.0) * talk * 0.85);
-    col = mix(col, mc, inside * talk);
+    // closed drawn mouth: the jaw drops a little (lower lip and chin slide down, the drawing is kept)
+    // and a small anime-style opening appears under the upper lip line
+    float hh = (mouth.z * 0.62 * open + 0.6) * talk;                 // opening height, in picture pixels
+    float hw = mouth.z * (0.58 + 0.22 * wide) * (0.8 + 0.2 * open);   // opening half-width
+    float y0 = mouth.y;                                               // the line between the lips
+    float fx = 1.0 - smoothstep(hw * 1.1, hw * 2.4, abs(p.x - mouth.x));
+    float below = p.y - y0;
+    float reach = hh + mouth.z * 1.6;
+    float fy = below <= 0.0 ? 0.0 : below < hh ? 1.0 : 1.0 - smoothstep(hh, reach, below);
+    float d = hh * fx * fy;
+    vec3 shifted = imgAt(p - vec2(0.0, d), p);
+    col = mix(col, shifted, step(0.001, d));
+    // the opening: half-ellipse hanging from the lip line
+    vec2 q = vec2((p.x - mouth.x) / hw, below / max(hh, 0.5));
+    float r = length(vec2(q.x, max(q.y, 0.0)));
+    float aa = 1.4 / max(hh, 1.0);
+    float inside = (1.0 - smoothstep(1.0 - aa, 1.0, r)) * smoothstep(-0.25, 0.0, q.y) * smoothstep(0.02, 0.12, open * talk);
+    vec3 dark = vec3(0.24, 0.05, 0.07);
+    vec3 tongue = vec3(0.80, 0.40, 0.42);
+    vec3 mc = mix(dark, tongue, smoothstep(0.5, 0.95, q.y) * (1.0 - smoothstep(0.55, 0.95, abs(q.x))) * smoothstep(0.35, 0.7, open));
+    mc = mix(mc, vec3(0.97, 0.96, 0.94), (1.0 - smoothstep(0.1, 0.26, q.y)) * step(0.0, q.y) * smoothstep(0.45, 0.8, open) * (1.0 - smoothstep(0.6, 0.9, abs(q.x))));
+    float rim = smoothstep(1.0 - aa * 2.5, 1.0 - aa, r) * (1.0 - smoothstep(1.0, 1.0 + aa, r)) * step(0.0, q.y);
+    col = mix(col, mc, inside);
+    col = mix(col, lash * 0.85, rim * inside * 0.7);
   }
   // clothes dyed in another colour: below the chin, on the character, where it is not skin
   if (garOn > 0.5) {

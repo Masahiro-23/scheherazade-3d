@@ -36,13 +36,13 @@ Les autres boutons :
 Le bouton en forme d’œil te met **à la première personne** : tu es debout dans la pièce, face à l’hologramme, et le décor s’étend tout autour de toi.
 
 - **Sur PC** : bouge la souris vers la droite ou la gauche pour tourner la tête, glisse en cliquant pour te retourner plus loin, molette pour avancer ou reculer, flèches ou ZQSD pour te déplacer, double-clic (ou C) pour revenir face à lui.
-- **Sur téléphone** : fais glisser ton doigt pour regarder autour de toi, pince pour avancer ou reculer, double-tape pour revenir face à lui. Dans Réglages > Hologramme, « Regarder en tournant le téléphone » utilise le gyroscope.
+- **Sur téléphone** : fais glisser ton doigt pour regarder autour de toi, pince pour avancer ou reculer, double-tape pour revenir face à lui. Dans Réglages > Décor, « Regarder en tournant le téléphone » utilise le gyroscope.
 - Le personnage **te regarde** : les personnages 3D suivent ta position des yeux et de la tête et se tournent vers toi, tes images d’hologramme pivotent pour rester face à toi.
 - Tes images sont des décors panoramiques : les 7 pays en grand format (Sidi Bou Saïd, riad, Paris, Londres, Bavière, Kyoto, Séville), **souk de Marrakech, bivouac dans le désert, boulangerie parisienne, Tokyo la nuit, izakaya, ryokan, piazza et trattoria italiennes, terrasse d’Alger, salon de thé chinois, cantina mexicaine, palais indien** et la **salle hologramme** (ta « salle d’origine » vue de l’intérieur).
 
 ## 4. Scènes immersives (bouton 🎭 Scènes en haut)
 
-Le personnage joue un rôle dans une vraie situation, et tu as 4 missions à accomplir en parlant. Elles se cochent toutes seules, avec un bilan étoilé à la fin.
+Le personnage joue un rôle dans une vraie situation, et tu as 4 missions à accomplir en parlant. Elles se cochent toutes seules, avec un bilan étoilé à la fin. Le panneau des missions montre seulement la prochaine : touche-le pour voir toutes les missions et les mots utiles.
 
 Le personnage prend **la pose du lieu**, avec des meubles en hologramme : assis en face de toi à une table (entretien, café), derrière un comptoir (hôtel, aéroport, souk, bar à tapas, boulangerie, izakaya), assis sur des coussins autour d’une table basse (ryokan, désert), ou debout pour te servir pendant que tu es assis (restaurants).
 
@@ -56,20 +56,25 @@ Pendant l’appel : **corrections en direct** (ce que tu as dit → la bonne phr
 
 ## 5. Réglages (roue dentée en haut à droite)
 
-Les réglages sont rangés en 5 onglets. Le personnage reste visible en haut pendant que tu choisis.
+Les réglages sont rangés en 7 onglets avec une icône, tous visibles sur deux lignes : 👤 Personnage, 👕 Tenue, 🏞️ Décor, ✨ Hologramme, 🎓 Cours, 📈 Progrès, 📱 Appli. Le personnage reste visible en haut pendant que tu choisis.
+
+Au premier lancement, une page **« Comment ça marche »** explique les boutons en une minute. Tu peux la revoir dans Réglages > Appli.
 
 - **Personnages** : 39 personnages en hologramme 3D. Filtre par pays avec les boutons du haut.
   - Contes : Scheherazade, Samir (barbu) et **Salim**, le prince au turban.
   - Pour chaque pays, un homme, une femme, un garçon et une fille :
     Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), Algérie (Rachid, Lynda, Idir, Thiziri), Chine (Wei, Mei, Xiaolong, Lanlan), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).
   - Les enfants sont plus petits, parlent comme des enfants et ont leur propre voix.
-  - **Tes images d'hologramme** : Salim, Lucía, Yukito, Sakura, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas, Greta et les enfants Youssef, Ons, Ilyas, Salma, Idir, Thiziri, Xiaolong et Lanlan sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Afficher en 3D » remet leur version 3D si tu veux.
-- **Tenues** : pour tes hologrammes, tes différentes images sont des tenues au choix (Hédi, Louis, Yukito, Sakura, Javier et Karim en ont deux), suivies des tenues « Version 3D ». **Couleur de la tenue** : 11 couleurs (bleu nuit, bleu ciel, émeraude, rouge, bordeaux, rose, violet, or, blanc, noir) qui teintent les vêtements sans toucher au visage, aux mains ni aux cheveux, sur tes images comme sur les personnages 3D.
-  - Chaque personnage peut porter la tenue traditionnelle de n'importe quel pays (chéchia, fez et djellaba, caftan, béret et marinière, coiffe bretonne, casquette en tweed, chapeau de paille, chapeau tyrolien et dirndl, kimono et hakama, chapeau cordouan et robe de flamenco), la tenue de prince des contes (garçons), ou ses habits de tous les jours.
-  - **Tenue et décor assortis à la langue** : si tu l'actives, changer de langue met la tenue et le décor du pays (japonais → kimono + Japon, allemand → Allemagne…).
-- **Hologramme** : curseurs **Intensité des couleurs**, **Contraste**, **Luminosité** et **Lueur et scintillement** (bouton pour revenir aux réglages d'origine), couleur de la lueur, effet hologramme, déplacements, cadrage, **vue à la première personne** et gyroscope. Puis le **Décor** : « Salle d'origine » (la salle de ton image, telle quelle), un des 7 paysages holographiques (Tunisie, Maroc, France, Angleterre, Allemagne, Japon, Espagne) ou un des 6 restaurants (Algérie, Chine, Japon, Italie, Mexique, Inde), où ton personnage apparaît détouré sur le projecteur.
+  - **Tes images d'hologramme** : Salim, Lucía, Yukito, Sakura, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas, Greta et les enfants Youssef, Ons, Ilyas, Salma, Idir, Thiziri, Xiaolong et Lanlan sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Version 3D » (onglet Tenue) remet leur version 3D si tu veux.
+- **Tenue** : on ne te propose que ce que le personnage choisi peut vraiment porter.
+  - Pour tes hologrammes : tes différentes images (Hédi, Louis, Yukito, Sakura, Javier et Karim en ont deux) et la couleur des vêtements. Pour lui mettre la tenue d'un autre pays, active « Version 3D » : il devient un modèle 3D.
+  - Pour les personnages 3D : sa tenue de son pays, la tenue de prince des contes (garçons), ses habits de tous les jours, et un volet **« Tenues d'autres pays »** (chéchia, djellaba, caftan, béret, kimono, dirndl, flamenco…).
+  - **Couleur des vêtements** : 11 couleurs qui teintent les vêtements sans toucher au visage, aux mains ni aux cheveux.
+  - **Tenue et décor assortis à la langue** : changer de langue met le décor du pays (et la tenue pour un personnage 3D).
+- **Décor** : « Salle d'origine » (la salle de ton image, telle quelle), paysages holographiques et restaurants, luminosité du décor, **vue à la première personne** (👁), gyroscope et cadrage.
+- **Hologramme** : curseurs **Intensité des couleurs**, **Contraste**, **Luminosité** et **Lueur et scintillement** (bouton pour revenir aux réglages d'origine), couleur de la lueur, effet hologramme, déplacements.
 - **Cours** : langue (anglais, espagnol, italien, allemand, japonais, chinois mandarin, arabe littéraire, darija marocaine, darija algérienne, tunisien, français), type de séance (dont **coach de prononciation**), bouton **▶ Écouter cette voix**, réglage **Synchro bouche et voix** (utile avec un casque Bluetooth), niveau A1 à C2, type de séance, ton prénom, voix (30 voix Google), coupure de parole, temps de réflexion.
-- **Appli** : installer, changer la clé Google, effacer la mémoire des leçons.
+- **Appli** : « Comment ça marche », installer, changer la clé Google, effacer la mémoire des leçons.
 
 Au début de chaque appel, le personnage te fait un signe de la main.
 

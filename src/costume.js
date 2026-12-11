@@ -127,7 +127,7 @@ function fabricTex(spec, w = 512, h = 512) {
 function getPixels(img) {
   const w = img.width, h = img.height;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   return { c, g, w, h, data: g.getImageData(0, 0, w, h) };
 }
 const pixelCache = new WeakMap();
@@ -139,7 +139,7 @@ function repaint(orig, regions, key) {
   if (!base) { base = getPixels(img); pixelCache.set(img, base); }
   const { w, h } = base;
   const out = document.createElement('canvas'); out.width = w; out.height = h;
-  const g = out.getContext('2d');
+  const g = out.getContext('2d', { willReadFrequently: true });
   g.putImageData(base.data, 0, 0);
   const src = base.data.data;
   for (const r of regions) {
@@ -147,7 +147,7 @@ function repaint(orig, regions, key) {
     const rw = x1 - x0, rh = y1 - y0;
     if (rw <= 0 || rh <= 0) continue;
     const pc = document.createElement('canvas'); pc.width = rw; pc.height = rh;
-    const pg = pc.getContext('2d');
+    const pg = pc.getContext('2d', { willReadFrequently: true });
     PAINT[r.spec.pattern || 'plain'](pg, 0, 0, rw, rh, r.spec);
     const pat = pg.getImageData(0, 0, rw, rh).data;
     const dst = g.getImageData(x0, y0, rw, rh);
@@ -181,7 +181,7 @@ function dye(orig, hex, key) {
   if (!base) { base = getPixels(img); pixelCache.set(img, base); }
   const { w, h } = base, src = base.data.data;
   const out = document.createElement('canvas'); out.width = w; out.height = h;
-  const g = out.getContext('2d');
+  const g = out.getContext('2d', { willReadFrequently: true });
   const id = g.createImageData(w, h), d = id.data;
   let lo = 255, hi = 0;
   for (let k = 0; k < src.length; k += 16) { const l = src[k] * 0.3 + src[k + 1] * 0.59 + src[k + 2] * 0.11; if (src[k + 3] > 10) { lo = Math.min(lo, l); hi = Math.max(hi, l); } }

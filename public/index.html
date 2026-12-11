@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612111517">
+<link rel="stylesheet" href="style.css?v=202612111551">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -42,6 +42,7 @@
   <div class="mHead"><b id="sceneTitle"></b><button class="mClose" id="sceneQuit" aria-label="Quitter la scène">✕</button></div>
   <ol id="missionList"></ol>
   <p class="mWords" id="sceneWords"></p>
+  <button class="mMore" id="mMore" type="button"></button>
 </aside>
 
 <div class="cards" id="cards" aria-live="polite"></div>
@@ -95,6 +96,24 @@
   </div>
 </section>
 
+<!-- How it works (first launch, and from Réglages > Appli) -->
+<section class="sheet" id="tour" hidden>
+  <div class="card tabs-card">
+    <div class="sheetHead"><h2>Comment ça marche</h2><button class="icon ghost" id="closeTour" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="panes">
+      <ul class="tour">
+        <li><span class="ti call">📞</span><div><b>Le bouton vert : parler</b>Tu l’appelles et tu parles normalement, comme au téléphone. Il te répond à voix haute. Le bouton rouge raccroche.</div></li>
+        <li><span class="ti">⌨️</span><div><b>Le clavier : écrire</b>Pour écrire au lieu de parler. Le micro barré coupe ton micro.</div></li>
+        <li><span class="ti">💡</span><div><b>Pendant l’appel</b>Indice, Lentement, Répète, Explique en français : un seul toucher.</div></li>
+        <li><span class="ti">🎭</span><div><b>Scènes</b>Un petit jeu de rôle (restaurant, aéroport, marché…). Les missions se cochent toutes seules quand tu les réussis.</div></li>
+        <li><span class="ti">👁</span><div><b>L’œil : entrer dans la pièce</b>Tu es face au personnage. Fais glisser le doigt pour regarder autour de toi.</div></li>
+        <li><span class="ti">⚙️</span><div><b>Réglages</b>Choisir le personnage, sa tenue, le décor, la langue et le niveau. Tout se garde tout seul.</div></li>
+      </ul>
+      <button class="btn primary" id="tourOk" type="button">C’est parti</button>
+    </div>
+  </div>
+</section>
+
 <!-- Immersive scenes -->
 <section class="sheet" id="scenes" hidden>
   <div class="card tabs-card">
@@ -117,30 +136,32 @@
   <div class="card tabs-card">
     <div class="sheetHead"><h2>Réglages</h2><button class="icon ghost" id="closeSettings" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="char" aria-selected="true">Personnages</button>
-      <button role="tab" data-tab="outfit">Tenues</button>
-      <button role="tab" data-tab="scene">Hologramme</button>
-      <button role="tab" data-tab="lesson">Cours</button>
-      <button role="tab" data-tab="progress">Progrès</button>
-      <button role="tab" data-tab="app">Appli</button>
+      <button role="tab" data-tab="char" aria-selected="true"><i>👤</i>Personnage</button>
+      <button role="tab" data-tab="outfit"><i>👕</i>Tenue</button>
+      <button role="tab" data-tab="place"><i>🏞️</i>Décor</button>
+      <button role="tab" data-tab="scene"><i>✨</i>Hologramme</button>
+      <button role="tab" data-tab="lesson"><i>🎓</i>Cours</button>
+      <button role="tab" data-tab="progress"><i>📈</i>Progrès</button>
+      <button role="tab" data-tab="app"><i>📱</i>Appli</button>
     </div>
     <div class="panes">
       <div class="pane" data-pane="char">
+        <p class="small muted">Choisis avec qui tu veux parler. Filtre par pays :</p>
         <div class="chips scrollx" id="countryChips"></div>
         <div class="grid" id="charGrid"></div>
-        <div class="row" id="as3dRow"><span>Afficher en 3D<br><small class="muted">Sinon : ton image d’hologramme, à l’identique</small></span><label class="switch"><input type="checkbox" id="as3dToggle"><i></i></label></div>
         <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
         <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
       </div>
       <div class="pane" data-pane="outfit" hidden>
         <p class="small muted" id="outfitFor"></p>
-        <p class="small" id="outfitNote" hidden>Tes images d’hologramme sont en premier (à l’identique). Les tenues « Version 3D » habillent le personnage en 3D.</p>
         <div class="grid outfits" id="outfitGrid"></div>
-        <h3>Couleur de la tenue</h3>
+        <details class="more" id="moreOutfits"><summary id="moreOutfitsLabel">Tenues d’autres pays</summary><div class="grid outfits" id="outfitGrid2"></div></details>
+        <div class="row" id="as3dRow"><span>Version 3D<br><small class="muted" id="as3dNote">Pour lui mettre les tenues des autres pays (le personnage devient un modèle 3D)</small></span><label class="switch"><input type="checkbox" id="as3dToggle"><i></i></label></div>
+        <h3>Couleur des vêtements</h3>
         <div class="chips" id="garChips"></div>
         <p class="small muted">Teint les vêtements sans toucher au visage, aux mains ni aux cheveux.</p>
         <div class="row"><span>Tenue et décor assortis à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
-        <p class="small muted">Exemple : si tu choisis le japonais, le personnage met la tenue japonaise et le décor du Japon.</p>
+        <p class="small muted">Exemple : si tu choisis le japonais, le décor du Japon s’affiche (et la tenue japonaise pour un personnage 3D).</p>
       </div>
       <div class="pane" data-pane="scene" hidden>
         <div class="row"><span>Intensité des couleurs</span><input type="range" id="satRange" min="0" max="160" step="5"></div>
@@ -152,15 +173,17 @@
         <div class="chips" id="tintChips"></div>
         <div class="row"><span>Effet hologramme (personnages 3D)</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
         <div class="row"><span>Le personnage se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
-        <h3>Je suis dans la pièce</h3>
+      </div>
+      <div class="pane" data-pane="place" hidden>
+        <p class="small muted">Où se trouve le personnage.</p>
+        <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
+        <div class="grid decors" id="decorGrid"></div>
+        <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
+        <h3>👁 Je suis dans la pièce</h3>
         <div class="row"><span>Vue à la première personne : tu regardes autour de toi, le personnage te regarde</span><label class="switch"><input type="checkbox" id="fpToggle"><i></i></label></div>
         <div class="row"><span>Regarder en tournant le téléphone (gyroscope)</span><label class="switch"><input type="checkbox" id="gyroToggle"><i></i></label></div>
         <p class="small muted">Souris : bouge-la pour tourner la tête, molette pour avancer. Doigt : fais glisser pour regarder, pince pour avancer. Double-tape : face à lui. Les décors de restaurants s’étendent tout autour de toi.</p>
         <div class="row fpHide"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
-        <h3>Décor</h3>
-        <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
-        <div class="grid decors" id="decorGrid"></div>
-        <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
       </div>
       <div class="pane" data-pane="lesson" hidden>
         <div class="row"><span>Langue</span><select id="langSel"></select></div>
@@ -187,6 +210,7 @@
         <button class="btn" id="clearNotebook" type="button">Vider le carnet</button>
       </div>
       <div class="pane" data-pane="app" hidden>
+        <button class="btn" id="tourBtn" type="button">❓ Comment ça marche</button>
         <h3>Offres</h3>
         <div class="offers" id="offers">
           <div class="offer"><b>Gratuit</b><span class="price">0 €</span><ul><li>Conversations avec ta clé Google</li><li>Tous les personnages</li><li>Scènes de base</li></ul></div>
@@ -221,6 +245,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612111517" type="module"></script>
+<script src="app.js?v=202612111551" type="module"></script>
 </body>
 </html>
