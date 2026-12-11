@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=202612110851">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -140,6 +140,23 @@
   </div>
 </section>
 
-<script src="app.js" type="module"></script>
+<input type="range" id="keepRange" hidden aria-hidden="true">
+<script>
+// Updates: look for a new version at each opening and each return to the app, then reload by itself.
+if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
+  var hadSW = !!navigator.serviceWorker.controller, reloading = false;
+  var reg = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { return null; });
+  var checkUpdate = function () { reg.then(function (r) { return r && r.update(); }).catch(function () {}); };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(); });
+  setInterval(checkUpdate, 30 * 60 * 1000);
+  setTimeout(checkUpdate, 2000);
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadSW || reloading) return;
+    if (window.__szInCall) { window.dispatchEvent(new Event('szupdate')); return; }
+    reloading = true; location.reload();
+  });
+}
+</script>
+<script src="app.js?v=202612110851" type="module"></script>
 </body>
 </html>
