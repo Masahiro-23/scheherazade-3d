@@ -1,0 +1,373 @@
+// The hologram stage: projector pad, light beam, floating particles,
+// and the avatar rendered as a hologram (scanlines, glow, flicker, glitches).
+import * as THREE from 'three';
+
+const FS_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const BG_FRAG = `
+varying vec2 vUv; uniform float time; uniform vec3 tint; uniform float aspect;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec2 p = vUv - vec2(0.5, 0.42); p.x *= aspect;
+  float r = length(p);
+  vec3 deep = vec3(0.012, 0.016, 0.045);
+  vec3 col = deep + tint * 0.10 * exp(-r*2.6) + vec3(0.02,0.01,0.05) * (1.0 - vUv.y);
+  // star dust
+  vec2 q = vUv * vec2(60.0*aspect, 60.0);
+  vec2 g = floor(q); vec2 f = fract(q) - 0.5;
+  float s = h(g); float tw = 0.5 + 0.5*sin(time*1.5 + s*40.0);
+  vec2 o = vec2(h(g+3.1), h(g+7.7)) - 0.5;
+  float dot1 = smoothstep(0.09, 0.0, length(f - o*0.6));
+  col += vec3(0.6,0.75,1.0) * step(0.975, s) * dot1 * tw * 0.6 * smoothstep(0.0, 0.5, vUv.y);
+  // vignette
+  col *= 1.0 - 0.55 * smoothstep(0.35, 1.0, r);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const PAD_FRAG = `
+varying vec2 vUv; uniform float time; uniform vec3 tint; uniform vec3 gold;
+#define PI 3.14159265
+float ring(float r, float c, float w){ return smoothstep(w, 0.0, abs(r - c)); }
+void main(){
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float a = atan(p.y, p.x);
+  float rot = a + time * 0.25;
+  float rot2 = a - time * 0.4;
+  // eight-pointed star (khatam) pattern in the middle ring
+  float star = abs(cos(4.0 * rot)) * 0.25 + 0.5;
+  float v = 0.0;
+  v += ring(r, 0.97, 0.025) * 1.0;
+  v += ring(r, 0.88, 0.008) * 0.8;
+  v += ring(r, 0.80, 0.006) * (0.4 + 0.6 * step(0.5, fract(rot2 * 12.0 / PI)));
+  v += ring(r, star * 0.95, 0.012) * 0.9;
+  v += ring(r, (abs(cos(4.0 * rot + PI*0.25)) * 0.25 + 0.5) * 0.95, 0.012) * 0.6;
+  v += ring(r, 0.36, 0.01) * 0.7;
+  v += step(0.92, fract(rot * 24.0 / PI)) * ring(r, 0.92, 0.035) * 0.8;
+  float glow = exp(-r * 3.0) * 0.55 + smoothstep(1.0, 0.7, r) * 0.08;
+  float pulse = 0.85 + 0.15 * sin(time * 2.0 - r * 8.0);
+  vec3 col = tint * (v * pulse + glow) + gold * ring(r, 0.97, 0.01) * 0.6;
+  float alpha = clamp(v * 0.9 + glow, 0.0, 1.0);
+  gl_FragColor = vec4(col * alpha, alpha);
+}`;
+
+const BEAM_FRAG = `
+varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform float time; uniform vec3 tint; uniform float strength;
+void main(){
+  float y = vUv.y;
+  float side = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5);
+  float streak = 0.6 + 0.4 * sin(vUv.x * 80.0 + time * 1.7) * sin(vUv.x * 23.0 - time * 0.9);
+  float a = (1.0 - y) * (1.0 - y) * (0.12 + 0.35 * side) * streak * strength;
+  gl_FragColor = vec4(tint * a, a);
+}`;
+const BEAM_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+
+const PART_VERT = `attribute float seed; uniform float time; uniform float size; varying float vA;
+void main(){
+  vec3 p = position;
+  float life = fract(seed * 7.13 + time * (0.05 + seed * 0.06));
+  p.y = life * 2.2;
+  float ang = seed * 50.0 + time * 0.3;
+  p.x += sin(ang) * 0.04; p.z += cos(ang) * 0.04;
+  vA = sin(life * 3.14159) * (0.4 + seed * 0.6);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = size * (0.5 + seed) / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const PART_FRAG = `uniform vec3 tint; varying float vA;
+void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = smoothstep(0.5, 0.0, d) * vA; gl_FragColor = vec4(tint * a, a); }`;
+
+const COMP_FRAG = `
+varying vec2 vUv;
+uniform sampler2D tAv; uniform vec2 texel; uniform float time; uniform float holo; uniform float keep;
+uniform vec3 tint; uniform float glitch; uniform float flick; uniform float feetY; uniform float glowAmt;
+float h(float x){ return fract(sin(x) * 43758.5453); }
+void main(){
+  vec2 uv = vUv;
+  float slice = floor(uv.y * 48.0);
+  float gl = glitch * step(0.86, h(slice + floor(time * 14.0)));
+  uv.x += gl * (h(slice * 3.1 + time) - 0.5) * 0.03;
+  vec4 c = texture2D(tAv, uv);
+  float ca = holo * (0.0012 + gl * 0.006);
+  vec4 cr = texture2D(tAv, uv + vec2(ca, 0.0));
+  vec4 cb = texture2D(tAv, uv - vec2(ca, 0.0));
+  c.r = mix(c.r, cr.r, holo); c.b = mix(c.b, cb.b, holo);
+  float a = max(c.a, max(cr.a, cb.a) * holo);
+  float halo = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float an = float(i) * 0.7853982;
+    vec2 d = vec2(cos(an), sin(an));
+    halo += texture2D(tAv, uv + d * texel * 3.0).a + 0.6 * texture2D(tAv, uv + d * texel * 8.0).a;
+  }
+  halo /= 12.8;
+  float outer = clamp(halo - c.a, 0.0, 1.0);
+  float inner = clamp(c.a - halo, 0.0, 1.0);
+  float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+  float scan = 0.8 + 0.2 * sin(gl_FragCoord.y * 1.35 - time * 9.0);
+  float band = smoothstep(0.96, 1.0, sin(uv.y * 2.6 - time * 1.1)) * 0.45;
+  vec3 holoCol = tint * (0.18 * c.a + 1.15 * lum) + c.rgb * keep;
+  holoCol = holoCol * scan + tint * (band * c.a + inner * 1.4);
+  vec3 col = mix(c.rgb, holoCol, holo);
+  float k = mix(1.0, (0.8 + 0.12 * scan) * flick, holo);
+  col *= k; a *= k;
+  float fade = mix(1.0, smoothstep(feetY - 0.01, feetY + 0.07, vUv.y), holo);
+  col *= fade; a *= fade;
+  col += tint * outer * glowAmt * mix(0.25, 1.0, holo);
+  a += outer * glowAmt * mix(0.15, 0.5, holo);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+}`;
+
+export class Stage {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.autoClear = false;
+    this.renderer = renderer;
+    this.tint = new THREE.Color('#4cc9ff');
+    this.gold = new THREE.Color('#ffc861');
+    this.holo = 1;
+    this.keep = 0.35;
+    this.quality = 1;
+    this.maxPR = Math.min(window.devicePixelRatio || 1, 2);
+    this.pr = Math.min(this.maxPR, 1.75);
+    this.time = 0;
+    this.framing = 'bust';
+    this.camT = new THREE.Vector3(0, 1.3, 0);
+    this.camP = new THREE.Vector3(0, 1.35, 1.6);
+    this.camGoal = { y: 1.3, dist: 1.6, ty: 1.3 };
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+    this.camera.position.copy(this.camP);
+
+    // background (full screen gradient)
+    this.bgScene = new THREE.Scene();
+    this.bgMat = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BG_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, aspect: { value: 1 } }, depthWrite: false, depthTest: false });
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    this.tri = tri;
+    const bg = new THREE.Mesh(tri, this.bgMat);
+    bg.frustumCulled = false;
+    this.bgFS = new THREE.Scene();
+    this.bgFS.add(bg);
+
+    // projector pad + beam + particles (world space)
+    const padMat = new THREE.ShaderMaterial({ vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`, fragmentShader: PAD_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, gold: { value: this.gold } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.pad = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), padMat);
+    this.pad.rotation.x = -Math.PI / 2;
+    this.pad.position.y = 0.002;
+    this.bgScene.add(this.pad);
+    // base disc
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.8, 0.06, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0x0a1630, transparent: true, opacity: 0.85 }));
+    base.position.y = -0.03;
+    this.bgScene.add(base);
+    const beamMat = new THREE.ShaderMaterial({ vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, strength: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 2.3, 64, 1, true), beamMat);
+    this.beam.geometry.translate(0, 1.15, 0);
+    this.bgScene.add(this.beam);
+    const N = 260;
+    const pg = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = Math.sqrt(Math.random()) * 0.7, a = Math.random() * Math.PI * 2;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = Math.sin(a) * r;
+      seed[i] = Math.random();
+    }
+    pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    pg.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+    this.partMat = new THREE.ShaderMaterial({ vertexShader: PART_VERT, fragmentShader: PART_FRAG, uniforms: { time: { value: 0 }, tint: { value: this.tint }, size: { value: 30 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.parts = new THREE.Points(pg, this.partMat);
+    this.parts.frustumCulled = false;
+    this.bgScene.add(this.parts);
+
+    // avatar scene, rendered into its own layer
+    this.avScene = new THREE.Scene();
+    this.key = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.key.position.set(0.6, 2.2, 2.4);
+    this.avScene.add(this.key);
+    this.fill = new THREE.HemisphereLight(0xcfe3ff, 0x1a1030, 1.1);
+    this.avScene.add(this.fill);
+    this.avScene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    this.rt = null;
+
+    this.compMat = new THREE.ShaderMaterial({
+      vertexShader: FS_VERT, fragmentShader: COMP_FRAG,
+      uniforms: {
+        tAv: { value: null }, texel: { value: new THREE.Vector2() }, time: { value: 0 }, holo: { value: 1 }, keep: { value: this.keep },
+        tint: { value: this.tint }, glitch: { value: 0 }, flick: { value: 1 }, feetY: { value: 0 }, glowAmt: { value: 0.9 },
+      },
+      transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    const comp = new THREE.Mesh(tri, this.compMat);
+    comp.frustumCulled = false;
+    this.compScene = new THREE.Scene();
+    this.compScene.add(comp);
+    this.fsCam = new THREE.Camera();
+
+    this.avatar = null;
+    this.glitchT = 3;
+    this.glitchV = 0;
+    this.fps = 60;
+    this.frames = 0;
+    this.fpsT = 0;
+    this.lowFor = 0;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    this.setupTouch();
+  }
+
+  setTint(hex) { this.tint.set(hex); if (this.avatar) this.avatar.setRim(this.tint, this.holo ? 0.9 : 0.25); }
+
+  setHolo(on, keep) {
+    this.holo = on ? 1 : 0;
+    if (keep !== undefined) this.keep = keep;
+    this.compMat.uniforms.holo.value = this.holo;
+    this.compMat.uniforms.keep.value = this.keep;
+    if (this.avatar) this.avatar.setRim(this.tint, this.holo ? 0.9 : 0.25);
+  }
+
+  setAvatar(av) {
+    if (this.avatar) this.avatar.dispose();
+    this.avatar = av;
+    if (av) {
+      this.avScene.add(av.root);
+      av.setRim(this.tint, this.holo ? 0.9 : 0.25);
+      this.updateFraming(true);
+    }
+  }
+
+  setFraming(f) { this.framing = f; this.updateFraming(false); }
+
+  updateFraming(snap) {
+    const av = this.avatar;
+    const top = av ? av.topY : 1.6;
+    const hip = av ? av.hipY : 0.9;
+    const aspect = this.w / this.h;
+    const fov = this.camera.fov * Math.PI / 180;
+    const usable = this.usable || 0.66; // part of the screen above the controls
+    let lo, hi;
+    if (this.framing === 'full') { lo = -0.12; hi = top + 0.12; }
+    else { lo = hip + (top - hip) * 0.3; hi = top + 0.13; }
+    let span = (hi - lo) / usable;
+    // make sure the shoulders fit horizontally on narrow screens
+    const needW = this.framing === 'full' ? 1.1 : 0.6;
+    const spanFromW = needW / aspect;
+    span = Math.max(span, spanFromW);
+    const dist = span / 2 / Math.tan(fov / 2);
+    // visible band is [hi - span, hi]; the body fills its top 'usable' part, the controls sit below
+    const ty = hi - span / 2;
+    this.camGoal = { dist, ty, y: ty + (this.framing === 'full' ? 0.15 : 0.04) };
+    if (snap) {
+      this.camT.set(0, this.camGoal.ty, 0);
+      this.camP.set(0, this.camGoal.y, this.camGoal.dist);
+    }
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    this.w = w; this.h = h;
+    this.renderer.setPixelRatio(this.pr);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.bgMat.uniforms.aspect.value = w / h;
+    const rw = Math.round(w * this.pr), rh = Math.round(h * this.pr);
+    if (this.rt) this.rt.dispose();
+    const samples = this.quality >= 1 ? 4 : this.quality >= 0.75 ? 2 : 0;
+    this.rt = new THREE.WebGLRenderTarget(rw, rh, { samples, type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace });
+    this.compMat.uniforms.tAv.value = this.rt.texture;
+    this.compMat.uniforms.texel.value.set(this.pr / rw, this.pr / rh);
+    this.partMat.uniforms.size.value = 26 * this.pr;
+    this.updateFraming(false);
+  }
+
+  setupTouch() {
+    const el = this.canvas;
+    let down = null, lastTap = 0;
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, yaw: this.avatar ? this.avatar.userYaw : 0, t: performance.now() }; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      if (!down || !this.avatar) return;
+      const dx = e.clientX - down.x;
+      if (Math.abs(dx) > 8) { this.avatar.userYaw = down.yaw + dx * 0.012; this.dragging = true; }
+    });
+    const up = (e) => {
+      if (!down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      const now = performance.now();
+      if (moved < 10 && now - down.t < 300) {
+        if (now - lastTap < 320) { this.setFraming(this.framing === 'bust' ? 'full' : 'bust'); if (this.onFraming) this.onFraming(this.framing); lastTap = 0; }
+        else { lastTap = now; if (this.onTap) this.onTap(); }
+      }
+      down = null; this.dragging = false;
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+
+  adaptQuality(dt) {
+    this.frames++; this.fpsT += dt;
+    if (this.fpsT >= 2) {
+      this.fps = this.frames / this.fpsT;
+      this.frames = 0; this.fpsT = 0;
+      if (this.autoQuality && document.visibilityState === 'visible') {
+        if (this.fps < 40 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.quality = Math.max(0.5, this.quality - 0.25); this.resize(); }
+        else if (this.fps > 57 && this.pr < this.maxPR && this.quality < 1) { this.lowFor++; if (this.lowFor > 4) { this.lowFor = 0; this.pr = Math.min(this.maxPR, this.pr + 0.25); this.quality = Math.min(1, this.quality + 0.25); this.resize(); } }
+      }
+    }
+  }
+
+  render(dt, avatarCtx) {
+    this.time += dt;
+    const t = this.time;
+    this.adaptQuality(dt);
+    for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat]) m.uniforms.time.value = t;
+
+    // occasional hologram glitch + flicker
+    this.glitchT -= dt;
+    if (this.glitchT < 0) { this.glitchT = 3 + Math.random() * 7; this.glitchV = 1; }
+    this.glitchV = Math.max(0, this.glitchV - dt * 5);
+    this.compMat.uniforms.glitch.value = this.glitchV * this.holo;
+    this.compMat.uniforms.flick.value = 0.96 + 0.04 * Math.sin(t * 37) * Math.sin(t * 11.3);
+    this.beam.material.uniforms.strength.value = 0.65 + 0.35 * this.holo;
+
+    // avatar animation
+    const av = this.avatar;
+    if (av) {
+      avatarCtx.camera = this.camera;
+      if (!this.dragging) av.userYaw *= Math.exp(-dt * 0.8);
+      av.update(avatarCtx);
+      this.pad.position.x = 0; // pad stays; she walks on it
+    }
+
+    // camera: smooth follow + gentle drift
+    const g = this.camGoal;
+    const follow = av ? av.root.position.x * 0.45 : 0;
+    this.camT.x += (follow - this.camT.x) * (1 - Math.exp(-dt * 2));
+    this.camT.y += (g.ty - this.camT.y) * (1 - Math.exp(-dt * 3));
+    const driftX = Math.sin(t * 0.13) * 0.05, driftY = Math.sin(t * 0.17) * 0.015;
+    const wantP = new THREE.Vector3(this.camT.x + driftX, g.y + driftY, g.dist);
+    this.camP.lerp(wantP, 1 - Math.exp(-dt * 3));
+    this.camera.position.copy(this.camP);
+    this.camera.lookAt(this.camT);
+
+    // where the feet are on screen (to fade the hologram into the beam)
+    const feet = new THREE.Vector3(0, 0.02, 0).project(this.camera);
+    this.compMat.uniforms.feetY.value = feet.y * 0.5 + 0.5;
+
+    const r = this.renderer;
+    r.setRenderTarget(this.rt);
+    r.setClearColor(0x000000, 0);
+    r.clear(true, true, true);
+    if (av) r.render(this.avScene, this.camera);
+    r.setRenderTarget(null);
+    r.setClearColor(0x000000, 1);
+    r.clear(true, true, true);
+    r.render(this.bgFS, this.fsCam);
+    r.render(this.bgScene, this.camera);
+    r.render(this.compScene, this.fsCam);
+  }
+}

@@ -1,0 +1,525 @@
+// Scheherazade 3D: app shell, settings, and the live call.
+import { Stage } from './stage.js';
+import { loadAvatar } from './avatar.js';
+import { AudioEngine, b64FromBuffer } from './audio.js';
+import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError } from './live.js';
+import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
+import { CHARACTERS, TINTS, VOICES } from './characters.js';
+import { addBeard } from './beard.js';
+import { idbGet, idbSet, idbDel } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev') + ')';
+
+// ---------------- settings ----------------
+const DEFAULTS = {
+  key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv',
+  character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
+  walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
+};
+let S = { ...DEFAULTS };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sz3d') || '{}') }; } catch (_) {}
+const save = () => { try { localStorage.setItem('sz3d', JSON.stringify(S)); } catch (_) {} };
+
+let history = [];
+try { history = JSON.parse(localStorage.getItem('sz3d-history') || '[]'); } catch (_) {}
+const saveHistory = () => { try { localStorage.setItem('sz3d-history', JSON.stringify(history.slice(-40))); } catch (_) {} };
+
+const params = new URLSearchParams(location.search);
+if (params.get('mockws')) setEndpointForTests(params.get('mockws'), params.get('mockapi'));
+
+// ---------------- UI helpers ----------------
+let toastTimer;
+function toast(msg, err) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.toggle('err', !!err);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), err ? 6000 : 3200);
+}
+function setStatus(text, kind) {
+  $('statusText').textContent = text;
+  $('status').className = 'pill ' + (kind || '');
+}
+function setHint(t) { $('hint').textContent = t; }
+
+// ---------------- stage + avatar ----------------
+const stage = new Stage($('stage'));
+stage.autoQuality = true;
+stage.setTint(tintHex());
+stage.setHolo(S.holo, S.keep / 100);
+stage.setFraming(S.framing);
+stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
+
+function tintHex() { return (TINTS.find((t) => t.id === S.tint) || TINTS[0]).hex; }
+
+function currentChar() {
+  if (S.character === 'custom') return customChar || CHARACTERS.scheherazade;
+  return CHARACTERS[S.character] || CHARACTERS.scheherazade;
+}
+let customChar = null;
+let loadToken = 0;
+
+async function loadCharacter() {
+  const token = ++loadToken;
+  const ch = S.character;
+  $('loading').classList.remove('done');
+  $('loadingBar').style.width = '0%';
+  try {
+    let src;
+    let def;
+    if (ch === 'custom') {
+      const rec = await idbGet('custom');
+      if (!rec) throw new Error('Aucun personnage importé');
+      customChar = { name: rec.name, persona: 'a friendly language teacher.', voice: rec.voice || 'Orus', outfits: [{ id: 'orig', label: 'D’origine', parts: {} }], credit: 'Personnage importé', hide: [] };
+      src = rec.data;
+      def = customChar;
+    } else {
+      def = CHARACTERS[ch] || CHARACTERS.scheherazade;
+      src = def.file;
+    }
+    $('loadingText').textContent = `${def.name} se matérialise…`;
+    const av = await loadAvatar(src, { hide: def.hide, canWalk: S.walk, onProgress: (p) => { $('loadingBar').style.width = Math.round(p * 100) + '%'; } });
+    if (token !== loadToken) { av.dispose(); return; }
+    if (def.beard) addBeard(av);
+    stage.setAvatar(av);
+    applyOutfit();
+    $('charName').textContent = def.name;
+    $('credits').textContent = def.credit + ' · Scheherazade 3D v' + VERSION;
+    $('loading').classList.add('done');
+    av.playGesture('wave', false);
+  } catch (e) {
+    console.error(e);
+    $('loading').classList.add('done');
+    toast('Impossible de charger ce personnage : ' + (e.message || e), true);
+    if (ch !== 'scheherazade') { S.character = 'scheherazade'; save(); renderSettings(); loadCharacter(); }
+  }
+}
+
+function applyOutfit() {
+  const def = currentChar();
+  const id = S.outfits[S.character] || def.outfits[0].id;
+  const outfit = def.outfits.find((o) => o.id === id) || def.outfits[0];
+  if (stage.avatar) stage.avatar.applyOutfit(outfit);
+}
+
+// ---------------- conversation state ----------------
+const audio = new AudioEngine();
+let session = null;
+let inCall = false;
+let muted = false;
+let speaking = false;
+let speakingUntil = 0;
+let dropAudio = false;
+let botLine = '';
+let meLine = '';
+let lastUserAt = 0;
+let lastBotAudioAt = 0;
+let userTalkUntil = 0;
+let wakeLock = null;
+let pendingText = null;
+let hiddenAt = 0;
+
+audio.onPlaying = (p) => {
+  if (p) { speaking = true; }
+  else speakingUntil = performance.now() + 250;
+  updateMicGate();
+};
+audio.onLevel = (rms) => {
+  if (rms > 0.035 && !speaking) userTalkUntil = performance.now() + 500;
+  const vu = $('vu');
+  const v = Math.min(1, rms * 9);
+  vu.style.setProperty('--s', (1 + v * 0.25).toFixed(3));
+  vu.style.setProperty('--o', muted ? 0 : (0.15 + v).toFixed(2));
+};
+audio.onChunk = (pcm) => {
+  if (!session || !session.ready || muted) return;
+  session.sendAudio(b64FromBuffer(pcm));
+};
+
+function updateMicGate() {
+  // Without barge-in, the mic is paused while she talks (no echo, no self-interruption).
+  const allow = !muted && (S.interrupt || !(speaking || audio.playing));
+  audio.setMicSending(allow);
+}
+
+function showLines() {
+  $('botLine').textContent = botLine;
+  $('meLine').textContent = meLine;
+}
+
+function memoryText() {
+  const lines = history.slice(-14).map((h) => (h.r === 'u' ? 'Learner: ' : 'You: ') + h.t.slice(0, 180));
+  return lines.join('\n');
+}
+
+async function getModels() {
+  const fresh = S.models && Date.now() - S.modelsAt < 3 * 864e5;
+  if (fresh) return S.models;
+  try {
+    const list = await listLiveModels(S.key);
+    S.models = list.length ? list : FALLBACK_MODELS.slice();
+    S.modelsAt = Date.now();
+    save();
+  } catch (e) {
+    if (e.status === 400 || e.status === 401 || e.status === 403) throw new Error(frenchError(e.message));
+    S.models = S.models || FALLBACK_MODELS.slice();
+  }
+  return S.models;
+}
+
+async function startCall() {
+  if (inCall) return;
+  if (!S.key) { openOnboard(); return; }
+  inCall = true;
+  document.body.classList.add('incall');
+  setStatus('Connexion…', 'wait');
+  setHint('');
+  try {
+    await audio.init();
+  } catch (e) {
+    endCall();
+    toast('Le son ne peut pas démarrer : ' + e.message, true);
+    return;
+  }
+  audio.beep(660, 90, 0.08);
+  let micOk = true;
+  try {
+    await audio.startMic();
+  } catch (e) {
+    micOk = false;
+    toast(e.name === 'NotAllowedError' ? 'Micro refusé. Autorise le micro pour Scheherazade dans les réglages de Chrome (icône ⓘ à côté de l’adresse), ou écris-lui avec le clavier.' : 'Micro indisponible : ' + e.message, true);
+  }
+  if (!inCall) return;
+  let models;
+  try { models = await getModels(); }
+  catch (e) { endCall(); toast(e.message, true); openOnboard(); return; }
+  if (!inCall) return;
+  const def = currentChar();
+  const voice = S.voices[S.character] || def.voice;
+  session = new LiveSession({
+    key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence,
+    system: buildSystemPrompt(S, def, memoryText()),
+    on: {
+      status: (st) => {
+        if (st === 'connecting') setStatus('Connexion…', 'wait');
+        if (st === 'reconnecting') setStatus('Reconnexion…', 'wait');
+      },
+      ready: (model, ms) => {
+        if (!speaking) setStatus(micOk ? 'Je t’écoute' : 'Écris-moi', 'live');
+        $('diag').textContent = `Modèle : ${model} · connexion ${ms} ms`;
+        if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
+        if (!session.greeted) {
+          session.greeted = true;
+          session.sendText(pendingText || '(The call has just started. Greet me now.)');
+          if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); }
+          pendingText = null;
+        }
+        updateMicGate();
+      },
+      audio: (b64) => {
+        if (dropAudio) return;
+        lastBotAudioAt = performance.now();
+        audio.play(b64);
+        speaking = true;
+        setStatus('Elle parle', 'talk');
+      },
+      interrupted: () => {
+        audio.flush();
+        speaking = false;
+        botLine += botLine && !/[.!?…]\s*$/.test(botLine) ? '…' : '';
+        showLines();
+        setStatus('Je t’écoute', 'live');
+      },
+      userText: (t) => {
+        if (lastUserAt < lastBotAudioAt || performance.now() - lastUserAt > 6000) meLine = '';
+        meLine = (meLine + t).replace(/\s+/g, ' ').trimStart();
+        lastUserAt = performance.now();
+        showLines();
+      },
+      botText: (t) => {
+        if (lastBotAudioAt < lastUserAt || !botLine.length || botDone) { botLine = ''; botDone = false; }
+        botLine = (botLine + t).replace(/\s+/g, ' ').trimStart();
+        showLines();
+      },
+      turnComplete: () => {
+        dropAudio = false;
+        if (meLine.trim()) pushHistory('u', meLine.trim());
+        if (botLine.trim()) pushHistory('b', botLine.trim());
+        botDone = true;
+        setTimeout(() => { if (inCall && !audio.playing) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live'); }, 300);
+      },
+      fatal: (msg) => {
+        toast(msg, true);
+        endCall();
+      },
+      log: (m) => console.info('[live]', m),
+    },
+  });
+  session.connect();
+  requestWakeLock();
+}
+let botDone = false;
+
+function pushHistory(r, t) {
+  const last = history[history.length - 1];
+  if (last && last.r === r && last.t === t) return;
+  history.push({ r, t, at: Date.now() });
+  saveHistory();
+}
+
+function endCall() {
+  inCall = false;
+  document.body.classList.remove('incall');
+  if (session) { session.close(); session = null; }
+  audio.flush();
+  audio.stopMic();
+  speaking = false;
+  if (audio.ready) audio.beep(440, 120, 0.06);
+  setStatus('Prête', '');
+  setHint('Touche le bouton vert pour l’appeler');
+  releaseWakeLock();
+}
+
+async function requestWakeLock() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+}
+function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (_) {} wakeLock = null; }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+  if (inCall) {
+    if (Date.now() - hiddenAt > 120000) { endCall(); toast('Appel terminé pendant ton absence.'); return; }
+    requestWakeLock();
+    if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+  }
+});
+
+// ---------------- controls ----------------
+$('callBtn').addEventListener('click', () => { if (inCall) endCall(); else startCall(); });
+$('muteBtn').addEventListener('click', () => {
+  muted = !muted;
+  $('muteBtn').classList.toggle('muted', muted);
+  $('muteBtn').setAttribute('aria-label', muted ? 'Rallumer mon micro' : 'Couper mon micro');
+  updateMicGate();
+  if (session && muted) session.audioStreamEnd();
+  if (inCall) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live');
+});
+$('keyboardBtn').addEventListener('click', () => {
+  const bar = $('typebar');
+  const on = bar.hidden;
+  bar.hidden = !on;
+  document.body.classList.toggle('typing', on);
+  $('keyboardBtn').classList.toggle('on', on);
+  if (on) $('typeInput').focus();
+});
+$('typebar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('typeInput').value.trim();
+  if (!t) return;
+  $('typeInput').value = '';
+  sendTyped(t);
+});
+function sendTyped(t) {
+  if (session && session.ready) {
+    audio.flush();
+    meLine = t; showLines();
+    lastUserAt = performance.now();
+    session.sendText(t);
+    pushHistory('u', t);
+  } else {
+    pendingText = t;
+    if (!inCall) startCall();
+  }
+}
+stage.onTap = () => {
+  // tap on her while she talks = stop her
+  if (inCall && (speaking || audio.playing)) { audio.flush(); dropAudio = true; speaking = false; setStatus('Je t’écoute', 'live'); }
+};
+
+// ---------------- onboarding (Google key) ----------------
+function openOnboard() { $('onboard').hidden = false; $('keyMsg').textContent = ''; }
+$('pasteKey').addEventListener('click', async () => {
+  try {
+    const t = (await navigator.clipboard.readText()).trim();
+    if (t) { $('keyInput').value = t; checkKey(); }
+    else $('keyMsg').textContent = 'Le presse-papiers est vide : copie d’abord la clé sur la page Google.';
+  } catch (_) {
+    $('keyMsg').textContent = 'Appuie longuement dans la case ci-dessous puis « Coller ».';
+    $('keyInput').focus();
+  }
+});
+$('saveKey').addEventListener('click', checkKey);
+async function checkKey() {
+  const k = $('keyInput').value.trim().replace(/\s/g, '');
+  if (!k) { $('keyMsg').textContent = 'Colle ta clé d’abord.'; return; }
+  $('keyMsg').textContent = 'Vérification…';
+  try {
+    const list = await listLiveModels(k);
+    S.key = k;
+    S.models = list.length ? list : FALLBACK_MODELS.slice();
+    S.modelsAt = Date.now();
+    save();
+    $('keyMsg').textContent = 'Parfait, c’est prêt !';
+    setTimeout(() => { $('onboard').hidden = true; toast('Clé enregistrée. Touche le bouton vert pour l’appeler.'); }, 700);
+  } catch (e) {
+    if (e.status) $('keyMsg').textContent = frenchError(e.message);
+    else {
+      // network problem: keep the key anyway, the call will tell
+      S.key = k; save();
+      $('keyMsg').textContent = 'Pas de réseau pour vérifier, clé enregistrée quand même.';
+      setTimeout(() => { $('onboard').hidden = true; }, 900);
+    }
+  }
+}
+
+// ---------------- settings sheet ----------------
+function chip(label, pressed, onClick, color) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  if (color) { const d = document.createElement('span'); d.className = 'dot'; d.style.background = color; d.style.color = color; b.appendChild(d); }
+  b.appendChild(document.createTextNode(label));
+  b.addEventListener('click', onClick);
+  return b;
+}
+function fillSelect(sel, entries, value) {
+  sel.textContent = '';
+  for (const [v, l] of entries) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = l;
+    sel.appendChild(o);
+  }
+  sel.value = value;
+}
+async function renderSettings() {
+  const cc = $('charChips'); cc.textContent = '';
+  const hasCustom = !!(await idbGet('custom').catch(() => null));
+  const chars = Object.entries(CHARACTERS).map(([id, c]) => [id, c.name]);
+  if (hasCustom) chars.push(['custom', (customChar && customChar.name) || 'Mon personnage']);
+  for (const [id, name] of chars) cc.appendChild(chip(name, S.character === id, () => { if (S.character === id) return; S.character = id; save(); renderSettings(); loadCharacter(); restartIfInCall(); }));
+  const oc = $('outfitChips'); oc.textContent = '';
+  const def = currentChar();
+  const cur = S.outfits[S.character] || def.outfits[0].id;
+  for (const o of def.outfits) {
+    const col = Object.values(o.parts)[0] || '#cccccc';
+    oc.appendChild(chip(o.label, cur === o.id, () => { S.outfits[S.character] = o.id; save(); applyOutfit(); renderSettings(); }, col));
+  }
+  const tc = $('tintChips'); tc.textContent = '';
+  for (const t of TINTS) tc.appendChild(chip(t.label, S.tint === t.id, () => { S.tint = t.id; save(); stage.setTint(t.hex); renderSettings(); }, t.hex));
+  $('holoToggle').checked = S.holo;
+  $('keepRange').value = S.keep;
+  $('walkToggle').checked = S.walk;
+  $('framingSel').value = S.framing;
+  fillSelect($('langSel'), Object.entries(LANGS).map(([k, v]) => [k, v.label]), S.lang);
+  fillSelect($('levelSel'), LEVELS.map((l) => [l, l]), S.level);
+  fillSelect($('modeSel'), Object.entries(MODES).map(([k, v]) => [k, v.label]), S.mode);
+  $('nameInput').value = S.userName;
+  const voice = S.voices[S.character] || def.voice;
+  fillSelect($('voiceSel'), VOICES.map(([n, g, d]) => [n, `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
+  $('interruptToggle').checked = S.interrupt;
+  $('silenceSel').value = String(S.silence);
+}
+let restartTimer;
+function restartIfInCall() {
+  if (!inCall) return;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => { if (inCall) { endCall(); setTimeout(startCall, 300); toast('Nouveaux réglages appliqués.'); } }, 900);
+}
+$('settingsBtn').addEventListener('click', () => { renderSettings(); $('settings').hidden = false; });
+$('closeSettings').addEventListener('click', () => { $('settings').hidden = true; });
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
+$('holoToggle').addEventListener('change', (e) => { S.holo = e.target.checked; save(); stage.setHolo(S.holo, S.keep / 100); });
+$('keepRange').addEventListener('input', (e) => { S.keep = +e.target.value; save(); stage.setHolo(S.holo, S.keep / 100); });
+$('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
+$('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
+for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel', 'mode']]) {
+  $(id).addEventListener('change', (e) => { S[key] = e.target.value; save(); restartIfInCall(); });
+}
+$('nameInput').addEventListener('change', (e) => { S.userName = e.target.value.trim() || 'Hakim'; save(); });
+$('voiceSel').addEventListener('change', (e) => { S.voices[S.character] = e.target.value; save(); restartIfInCall(); });
+$('interruptToggle').addEventListener('change', (e) => { S.interrupt = e.target.checked; save(); updateMicGate(); restartIfInCall(); });
+$('silenceSel').addEventListener('change', (e) => { S.silence = +e.target.value; save(); restartIfInCall(); });
+$('changeKey').addEventListener('click', () => { $('settings').hidden = true; $('keyInput').value = ''; openOnboard(); });
+$('clearMemory').addEventListener('click', () => { history = []; saveHistory(); toast('Mémoire effacée.'); });
+$('importChar').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    const data = await f.arrayBuffer();
+    // check it loads before keeping it
+    const test = await loadAvatar(data.slice(0), {});
+    test.dispose();
+    const name = f.name.replace(/\.(vrm|glb)$/i, '').slice(0, 24) || 'Mon personnage';
+    await idbSet('custom', { name, data, voice: 'Orus' });
+    S.character = 'custom';
+    save();
+    customChar = null;
+    renderSettings();
+    loadCharacter();
+    toast('Personnage importé !');
+  } catch (err) {
+    toast('Ce fichier n’est pas un personnage 3D compatible : ' + (err.message || err), true);
+  }
+  e.target.value = '';
+});
+
+// ---------------- install (PWA) ----------------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvt = e;
+  $('installBtn').hidden = false;
+  $('installBtn2').hidden = false;
+});
+async function doInstall() {
+  if (!installEvt) { toast('Menu ⋮ de Chrome → « Ajouter à l’écran d’accueil » → Installer.'); return; }
+  installEvt.prompt();
+  const r = await installEvt.userChoice.catch(() => null);
+  if (r && r.outcome === 'accepted') { $('installBtn').hidden = true; $('installBtn2').hidden = true; }
+  installEvt = null;
+}
+$('installBtn').addEventListener('click', doInstall);
+$('installBtn2').addEventListener('click', doInstall);
+window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; $('installBtn2').hidden = true; toast('Appli installée ! Tu la trouveras sur ton écran d’accueil.'); });
+
+if ('serviceWorker' in navigator && !params.has('nosw')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (inCall) { toast('Nouvelle version prête : elle s’installera au prochain lancement.'); return; }
+    reloading = true;
+    location.reload();
+  });
+}
+
+// ---------------- frame loop ----------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (speaking && !audio.playing && now > speakingUntil && now - lastBotAudioAt > 400) {
+    speaking = false;
+    updateMicGate();
+    if (inCall) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live');
+  }
+  const vis = audio.visemes();
+  const isSpeaking = audio.playing || (speaking && now - lastBotAudioAt < 300);
+  const userTalking = inCall && !isSpeaking && now < userTalkUntil;
+  const thinking = inCall && !isSpeaking && lastUserAt > lastBotAudioAt && now - lastUserAt < 5000 && now > userTalkUntil;
+  stage.render(dt, { dt, speaking: isSpeaking, visemes: vis, userTalking, thinking, botTextTail: botLine.slice(-60) });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------------- start ----------------
+renderSettings();
+loadCharacter();
+if (!S.key && !params.has('nokey')) setTimeout(openOnboard, 900);
+
+// test hooks (used by automated tests only)
+window.__sz = { stage, audio, get session() { return session; }, S, startCall, endCall, sendTyped, toast };

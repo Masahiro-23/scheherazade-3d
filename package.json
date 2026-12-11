@@ -1,0 +1,19 @@
+{
+  "name": "scheherazade-3d",
+  "version": "1.0.0",
+  "description": "Scheherazade : prof de langues en hologramme 3D (PWA, three-vrm, Gemini Live)",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "npx http-server public -p 8080 -c-1"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.6.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "ws": "^8.23.2"
+  },
+  "private": true,
+  "type": "module"
+}
