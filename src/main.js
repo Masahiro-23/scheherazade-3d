@@ -12,6 +12,9 @@ import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
+// every picture URL carries a fingerprint of its content: a changed picture is downloaded again, an unchanged one stays cached
+const ASSET_V = typeof __ASSETS__ !== 'undefined' ? __ASSETS__ : {};
+const asset = (p) => (p && ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p);
 const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev') + ')';
 
 // ---------------- settings ----------------
@@ -68,7 +71,7 @@ const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
 
 function applyDecor() {
   const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
-  stage.setDecor(d.file);
+  stage.setDecor(asset(d.file));
 }
 
 function tintHex() { return (TINTS.find((t) => t.id === S.tint) || TINTS[0]).hex; }
@@ -103,7 +106,7 @@ async function loadCharacter() {
       // Hakim's own hologram picture, brought to life
       // own room = the whole picture; other scenery = the character cut out, standing on the projector
       const cut = S.decor !== 'nuit' && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
-      const tex = await new THREE.TextureLoader().loadAsync(cut ? def.img.replace('.webp', '-cut.webp') : def.img, (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
+      const tex = await new THREE.TextureLoader().loadAsync(asset(cut ? def.img.replace('.webp', '-cut.webp') : def.img), (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
       if (token !== loadToken) { tex.dispose(); return; }
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -233,7 +236,7 @@ async function getModels() {
 async function startCall() {
   if (inCall) return;
   if (!S.key) { openOnboard(); return; }
-  inCall = true;
+  inCall = true; window.__szInCall = true;
   document.body.classList.add('incall');
   setStatus('Connexion…', 'wait');
   setHint('');
@@ -333,7 +336,7 @@ function pushHistory(r, t) {
 }
 
 function endCall() {
-  inCall = false;
+  inCall = false; window.__szInCall = false;
   document.body.classList.remove('incall');
   if (session) { session.close(); session = null; }
   audio.flush();
@@ -509,7 +512,7 @@ async function renderSettings() {
     const c = CHARACTERS[id];
     if (S.country !== 'all' && c.country !== S.country) continue;
     const kind = c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme');
-    grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: 'thumbs/' + id + '.webp', flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
+    grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
   }
   if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
   // outfits
@@ -526,7 +529,7 @@ async function renderSettings() {
   const dg = $('decorGrid'); dg.textContent = '';
   for (const d of DECORS) {
     const label = d.id === 'nuit' && pic ? 'Salle d’origine' : d.label;
-    const img = d.file ? 'thumbs/decor-' + d.id + '.webp' : pic ? 'thumbs/' + def.id + '.webp' : null;
+    const img = asset(d.file ? 'thumbs/decor-' + d.id + '.webp' : pic ? 'thumbs/' + def.id + '.webp' : null);
     dg.appendChild(tile({ label, img, icon: '✦', pressed: S.decor === d.id, onClick: () => { if (S.decor === d.id) return; S.decor = d.id; save(); applyDecor(); if (usesPicture(currentChar())) loadCharacter(); renderSettings(); } }));
   }
   $('decorDim').value = S.decorDim;
@@ -624,17 +627,8 @@ $('installBtn').addEventListener('click', doInstall);
 $('installBtn2').addEventListener('click', doInstall);
 window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; $('installBtn2').hidden = true; toast('Appli installée ! Tu la trouveras sur ton écran d’accueil.'); });
 
-if ('serviceWorker' in navigator && !params.has('nosw')) {
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    if (inCall) { toast('Nouvelle version prête : elle s’installera au prochain lancement.'); return; }
-    reloading = true;
-    location.reload();
-  });
-}
+// updates are handled by the small script in index.html (it keeps working even if this file is out of date)
+window.addEventListener('szupdate', () => toast('Nouvelle version prête : elle s’installera au prochain lancement.'));
 
 // ---------------- frame loop ----------------
 let last = performance.now();
