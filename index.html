@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Scheherazade</title>
+<meta name="theme-color" content="#03050d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Scheherazade, ta prof de langues en hologramme 3D. Conversation vocale en temps réel.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
+
+<header class="top">
+  <div class="brand">
+    <span class="name" id="charName">Scheherazade</span>
+    <span class="pill" id="status"><i></i><span id="statusText">Prête</span></span>
+  </div>
+  <div class="topBtns">
+    <button class="icon ghost" id="installBtn" hidden aria-label="Installer l’appli">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+    </button>
+    <button class="icon ghost" id="settingsBtn" aria-label="Réglages">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="loading" id="loading"><div class="ring"></div><p id="loadingText">Scheherazade se matérialise…</p><div class="bar"><i id="loadingBar"></i></div></div>
+
+<section class="subs" id="subs" aria-live="polite">
+  <p class="bot" id="botLine"></p>
+  <p class="me" id="meLine"></p>
+</section>
+
+<form class="typebar" id="typebar" hidden>
+  <input id="typeInput" type="text" autocomplete="off" enterkeyhint="send" placeholder="Écris-lui ici…" aria-label="Message">
+  <button class="icon" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12h14M12 5l7 7-7 7"/></svg></button>
+</form>
+
+<nav class="dock">
+  <button class="icon round" id="keyboardBtn" aria-label="Clavier"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6.5 14h11"/></svg></button>
+  <button class="call" id="callBtn" aria-label="Appeler">
+    <svg class="phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.4 4.2-2 1.4a12 12 0 0 0 6.3 6.3l1.4-2 4.2 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
+    <svg class="hang" viewBox="0 0 24 24"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.4-3.6-1.4v-2.6a10 10 0 0 0-6.4 0v2.6l-3.6 1.4z"/></svg>
+    <span class="vu" id="vu"></span>
+  </button>
+  <button class="icon round" id="muteBtn" aria-label="Couper mon micro"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg></button>
+</nav>
+<p class="hint" id="hint">Touche le bouton vert pour l’appeler</p>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!-- First launch: free Google key -->
+<section class="sheet onboard" id="onboard" hidden>
+  <div class="card">
+    <h1>Bienvenue</h1>
+    <p>Scheherazade parle grâce à <b>Google Gemini</b>, gratuit avec ton compte Google. Il faut juste une clé, une seule fois.</p>
+    <ol>
+      <li>Touche <b>Créer ma clé</b> : la page Google s’ouvre.</li>
+      <li>Appuie sur <b>« Create API key »</b> (Créer une clé), puis copie-la.</li>
+      <li>Reviens ici et touche <b>Coller ma clé</b>.</li>
+    </ol>
+    <a class="btn primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Créer ma clé</a>
+    <button class="btn" id="pasteKey" type="button">Coller ma clé</button>
+    <input id="keyInput" type="password" autocomplete="off" placeholder="ou colle-la ici (commence par AIza…)" aria-label="Clé Google">
+    <button class="btn primary" id="saveKey" type="button">Valider</button>
+    <p class="small" id="keyMsg"></p>
+    <p class="small muted">La clé reste uniquement sur ton téléphone.</p>
+  </div>
+</section>
+
+<!-- Settings -->
+<section class="sheet" id="settings" hidden>
+  <div class="card scroll">
+    <div class="sheetHead"><h2>Réglages</h2><button class="icon ghost" id="closeSettings" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+    <h3>Personnage</h3>
+    <div class="chips" id="charChips"></div>
+    <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
+    <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
+
+    <h3>Tenue</h3>
+    <div class="chips" id="outfitChips"></div>
+
+    <h3>Hologramme</h3>
+    <div class="chips" id="tintChips"></div>
+    <div class="row"><span>Effet hologramme</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
+    <div class="row"><span>Couleurs visibles dans l’hologramme</span><input type="range" id="keepRange" min="0" max="100" step="5"></div>
+    <div class="row"><span>Elle se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
+    <div class="row"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
+
+    <h3>Cours</h3>
+    <div class="row"><span>Langue</span><select id="langSel"></select></div>
+    <div class="row"><span>Niveau</span><select id="levelSel"></select></div>
+    <div class="row"><span>Type de séance</span><select id="modeSel"></select></div>
+    <div class="row"><span>Ton prénom</span><input id="nameInput" type="text" maxlength="30"></div>
+
+    <h3>Voix et conversation</h3>
+    <div class="row"><span>Voix</span><select id="voiceSel"></select></div>
+    <div class="row"><span>Je peux lui couper la parole</span><label class="switch"><input type="checkbox" id="interruptToggle"><i></i></label></div>
+    <p class="small muted">Si elle se coupe toute seule en parlant (écho du haut-parleur), désactive cette option ou mets des écouteurs.</p>
+    <div class="row"><span>Temps de réflexion avant qu’elle réponde</span><select id="silenceSel"><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
+
+    <h3>Appli</h3>
+    <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
+    <button class="btn" id="changeKey" type="button">Changer ma clé Google</button>
+    <button class="btn" id="clearMemory" type="button">Effacer la mémoire des leçons</button>
+    <p class="small muted" id="credits"></p>
+    <p class="small muted" id="diag"></p>
+  </div>
+</section>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>
