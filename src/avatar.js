@@ -332,7 +332,13 @@ export class Avatar {
     }
 
     // ---------- walking around the projector ----------
-    this.updateWalk(dt, ctx, add);
+    if (this.seat) {
+      // seated (scenes at a table): thighs forward, shins down, hands resting
+      const k = this.seat;
+      add('leftUpperLeg', -1.45 * k, 0, 0.05 * k); add('rightUpperLeg', -1.45 * k, 0, -0.05 * k);
+      add('leftLowerLeg', 1.45 * k, 0, 0); add('rightLowerLeg', 1.45 * k, 0, 0);
+      add('spine', 0.06 * k, 0, 0);
+    } else this.updateWalk(dt, ctx, add);
 
     // ---------- gaze: look at the camera, with small natural saccades ----------
     this.gazeT -= dt;
@@ -379,6 +385,7 @@ export class Avatar {
 
     // root: turntable from the user's finger, plus walking yaw
     this.root.rotation.y = this.yaw + this.userYaw;
+    this.root.position.y = -(this.drop || 0);
 
     if (this.isVRM) this.vrm.update(dt);
     else {

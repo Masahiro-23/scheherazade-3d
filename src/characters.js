@@ -61,7 +61,7 @@ const LIST = [
     ],
   }),
   person('salim', 'Salim', 'contes', 'm', 'adult', {
-    voice: 'Algieba', costume: 'salim', skin: 'tan', hair: '#6b3fa0',
+    img: 'portraits/salim.webp', voice: 'Algieba', costume: 'salim', skin: 'tan', hair: '#6b3fa0',
     persona: 'a cheerful, adventurous prince of the tales who has sailed the seven seas; generous, confident and full of funny travel stories.',
   }),
   // ---- Tunisia ----
@@ -96,7 +96,7 @@ const LIST = [
   person('hina', 'Hina', 'jp', 'f', 'child', { voice: 'Laomedeia', skin: 'warm', hair: '#16131a', persona: 'a sweet 8-year-old girl from Nara who loves deer and origami.' }),
   // ---- Spain ----
   person('javier', 'Javier', 'es', 'm', 'adult', { img: 'portraits/javier.webp', voice: 'Algieba', skin: 'olive', hair: '#1a120d', persona: 'a charming, warm man from Seville who loves flamenco guitar and long family dinners.' }),
-  person('lucia', 'Lucía', 'es', 'f', 'adult', { voice: 'Vindemiatrix', skin: 'olive', hair: '#24160e', persona: 'a passionate, funny young woman from Granada who loves dancing and the Alhambra.' }),
+  person('lucia', 'Lucía', 'es', 'f', 'adult', { img: 'portraits/lucia.webp', voice: 'Vindemiatrix', skin: 'olive', hair: '#24160e', persona: 'a passionate, funny young woman from Granada who loves dancing and the Alhambra.' }),
   person('pablo', 'Pablo', 'es', 'm', 'child', { voice: 'Puck', skin: 'olive', hair: '#20150e', persona: 'a lively 9-year-old boy from Madrid who loves football and comics.' }),
   person('carmen', 'Carmen', 'es', 'f', 'child', { voice: 'Zephyr', skin: 'olive', hair: '#2a1a10', persona: 'a joyful 8-year-old girl from Valencia who loves oranges, the beach and flamenco.' }),
   // ---- Algeria ----
@@ -116,20 +116,26 @@ export const CHARACTER_ORDER = LIST.map((c) => c.id);
 
 export const DECORS = [
   { id: 'nuit', label: 'Nuit étoilée', file: null },
+  { id: 'holo', label: 'Salle hologramme', file: 'decors/holo.jpg' },
   { id: 'tn', label: 'Tunisie', file: 'decors/tn.jpg' },
   { id: 'ma', label: 'Maroc', file: 'decors/ma.jpg' },
+  { id: 'dz', label: 'Algérie, terrasse', file: 'decors/dz.jpg' },
   { id: 'fr', label: 'France', file: 'decors/fr.jpg' },
   { id: 'gb', label: 'Angleterre', file: 'decors/gb.jpg' },
   { id: 'de', label: 'Allemagne', file: 'decors/de.jpg' },
   { id: 'jp', label: 'Japon', file: 'decors/jp.jpg' },
+  { id: 'cn', label: 'Chine, salon de thé', file: 'decors/cn.jpg' },
   { id: 'es', label: 'Espagne', file: 'decors/es.jpg' },
-  // Hakim's restaurants: wide pictures, wrapped all around the viewer in first person
-  { id: 'dz', label: 'Algérie, terrasse', file: 'decors/dz.jpg', wide: true },
-  { id: 'cn', label: 'Chine, salon de thé', file: 'decors/cn.jpg', wide: true },
-  { id: 'ryokan', label: 'Japon, ryokan', file: 'decors/ryokan.jpg', wide: true },
-  { id: 'it', label: 'Italie, trattoria', file: 'decors/it.jpg', wide: true },
-  { id: 'mx', label: 'Mexique, cantina', file: 'decors/mx.jpg', wide: true },
-  { id: 'in', label: 'Inde, palais', file: 'decors/in.jpg', wide: true },
+  { id: 'souk', label: 'Souk de Marrakech', file: 'decors/souk.jpg' },
+  { id: 'desert', label: 'Bivouac dans le désert', file: 'decors/desert.jpg' },
+  { id: 'boulangerie', label: 'Boulangerie à Paris', file: 'decors/boulangerie.jpg' },
+  { id: 'tokyo', label: 'Tokyo la nuit', file: 'decors/tokyo.jpg' },
+  { id: 'izakaya', label: 'Japon, izakaya', file: 'decors/izakaya.jpg' },
+  { id: 'ryokan', label: 'Japon, ryokan', file: 'decors/ryokan.jpg' },
+  { id: 'piazza', label: 'Italie, piazza', file: 'decors/piazza.jpg' },
+  { id: 'it', label: 'Italie, trattoria', file: 'decors/it.jpg' },
+  { id: 'mx', label: 'Mexique, cantina', file: 'decors/mx.jpg' },
+  { id: 'in', label: 'Inde, palais', file: 'decors/in.jpg' },
 ];
 // countries without a landscape yet use the starry night
 
@@ -152,3 +158,13 @@ export const VOICES = [
   ['Autonoe', 'f', 'vive'], ['Pulcherrima', 'f', 'franche'], ['Enceladus', 'm', 'chuchotée'], ['Rasalgethi', 'm', 'posée et claire'],
   ['Alnilam', 'm', 'ferme'], ['Sadachbia', 'm', 'vive'],
 ];
+
+// Several of Hakim's pictures for the same character: chosen in the Outfits tab like clothes.
+export const PIC_VARIANTS = {
+  hedi: [['hedi', 'Gilet bordeaux'], ['hedi2', 'Gilet brodé']],
+  louis: [['louis', 'Hologramme bleu'], ['louis2', 'Marinière en couleurs']],
+  yukito: [['yukito', 'Kimono'], ['yukito2', 'Kimono, autre version']],
+  sakura: [['sakura', 'Kimono rose'], ['sakura2', 'Kimono, autre version']],
+  javier: [['javier', 'Costume andalou'], ['javier2', 'Costume, autre version']],
+  karim: [['karim', 'Djellaba'], ['karim2', 'Djellaba, autre version']],
+};

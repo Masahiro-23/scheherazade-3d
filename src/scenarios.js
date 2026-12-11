@@ -8,10 +8,11 @@ export const SCENE_GROUPS = [
   { id: 'voyage', label: 'Voyages autour du monde', icon: '✈️' },
 ];
 
+// pose: stand | counter (behind a counter) | table (seated across a table) | low (on cushions at a low table) | serve (you are seated, they serve you)
 // m: missions [label shown to the learner (French), what the model checks (English)]
 export const SCENES = [
   {
-    id: 'jp-resto', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'ryokan', outfit: 'jp',
+    id: 'jp-resto', pose: 'low', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'ryokan', outfit: 'jp',
     role: 'the friendly waitress of a small traditional restaurant in Kyoto. The learner is a tourist who just came in.',
     intro: 'Tu entres dans un petit restaurant de Kyoto. Sakura est la serveuse.',
     m: [['Saluer et dire combien vous êtes', 'greets and says how many people (e.g. hitori desu)'],
@@ -21,7 +22,7 @@ export const SCENES = [
     words: ['いらっしゃいませ irasshaimase : bienvenue', 'ひとりです hitori desu : je suis seul', 'お会計お願いします okaikei onegaishimasu : l’addition s’il vous plaît'],
   },
   {
-    id: 'jp-chemin', group: 'japon', title: 'Demander son chemin à Tokyo', lang: 'ja', char: 'yukito', decor: 'jp', outfit: 'jp',
+    id: 'jp-chemin', pose: 'stand', group: 'japon', title: 'Demander son chemin à Tokyo', lang: 'ja', char: 'yukito', decor: 'tokyo', outfit: 'jp',
     role: 'a kind passer-by in a busy Tokyo street. The learner is a lost tourist who wants to go to the station.',
     intro: 'Tu es perdu à Tokyo. Yukito passe dans la rue.',
     m: [['Interpeller poliment (sumimasen)', 'gets attention politely with sumimasen'],
@@ -31,7 +32,7 @@ export const SCENES = [
     words: ['すみません sumimasen : excusez-moi', '駅はどこですか eki wa doko desu ka : où est la gare ?', '右 migi : droite · 左 hidari : gauche · まっすぐ massugu : tout droit'],
   },
   {
-    id: 'jp-hotel', group: 'japon', title: 'Réserver un hôtel à Osaka', lang: 'ja', char: 'yukito', decor: 'jp', outfit: 'jp',
+    id: 'jp-hotel', pose: 'counter', group: 'japon', title: 'Réserver un hôtel à Osaka', lang: 'ja', char: 'yukito', decor: 'jp', outfit: 'jp',
     role: 'the receptionist of a hotel in Osaka. The learner arrives without a booking.',
     intro: 'Tu arrives à la réception d’un hôtel d’Osaka sans réservation.',
     m: [['Demander une chambre', 'asks for a room'],
@@ -41,7 +42,7 @@ export const SCENES = [
     words: ['部屋 heya : chambre', '一泊 ippaku : une nuit · 二泊 nihaku : deux nuits', '朝ごはん asagohan : petit-déjeuner'],
   },
   {
-    id: 'pro-entretien', group: 'pro', title: 'Entretien d’embauche en anglais', lang: 'en', char: 'oliver', decor: 'gb', premium: true,
+    id: 'pro-entretien', pose: 'table', group: 'pro', title: 'Entretien d’embauche en anglais', lang: 'en', char: 'oliver', decor: 'gb', premium: true,
     role: 'a professional but friendly recruiter at an international company in London, interviewing the learner for a job they want. Ask one interview question at a time, react to the answers like a real recruiter, and push gently for details.',
     intro: 'Oliver est recruteur à Londres. Il te fait passer un entretien pour le poste de ton choix.',
     m: [['Te présenter en quelques phrases', 'introduces themselves'],
@@ -51,7 +52,7 @@ export const SCENES = [
     words: ['I have experience in… : j’ai de l’expérience en…', 'One of my strengths is… : une de mes qualités est…', 'Could you tell me more about… ? : pourriez-vous m’en dire plus sur… ?'],
   },
   {
-    id: 'pro-reunion', group: 'pro', title: 'Présenter un projet en réunion', lang: 'en', char: 'charlotte', decor: 'gb', premium: true,
+    id: 'pro-reunion', pose: 'table', group: 'pro', title: 'Présenter un projet en réunion', lang: 'en', char: 'charlotte', decor: 'gb', premium: true,
     role: 'a team manager in a London company. The learner presents a project idea to you in a short meeting; ask practical questions (budget, deadline, team).',
     intro: 'Charlotte dirige l’équipe. Tu lui présentes ton projet en réunion.',
     m: [['Présenter l’idée du projet', 'presents the project idea'],
@@ -61,7 +62,7 @@ export const SCENES = [
     words: ['The goal is to… : le but est de…', 'deadline : date limite', 'next step : prochaine étape'],
   },
   {
-    id: 'mg-souk', group: 'maghreb', title: 'Négocier au souk de Marrakech', lang: 'ma', char: 'karim', decor: 'ma', outfit: 'ma',
+    id: 'mg-souk', pose: 'counter', group: 'maghreb', title: 'Négocier au souk de Marrakech', lang: 'ma', char: 'karim', decor: 'souk', outfit: 'ma',
     role: 'a cheerful merchant in the souk of Marrakech who sells babouches, spices and lanterns. Start with a high price and enjoy friendly bargaining.',
     intro: 'Tu flânes dans le souk de Marrakech. Karim t’appelle depuis sa boutique.',
     m: [['Saluer (salam, labas ?)', 'greets in Darija'],
@@ -71,7 +72,7 @@ export const SCENES = [
     words: ['بشحال bchhal : combien ?', 'غالي بزاف ghali bzaf : trop cher', 'واخا wakha : d’accord'],
   },
   {
-    id: 'mg-cafe', group: 'maghreb', title: 'Au café à Tunis', lang: 'tn', char: 'hedi', decor: 'tn', outfit: 'tn',
+    id: 'mg-cafe', pose: 'table', group: 'maghreb', title: 'Au café à Tunis', lang: 'tn', char: 'hedi', decor: 'tn', outfit: 'tn',
     role: 'the friendly waiter of a café in Sidi Bou Said who loves chatting with customers.',
     intro: 'Tu t’assois dans un café de Sidi Bou Saïd. Hédi vient prendre ta commande.',
     m: [['Saluer (aslema, chnouwa a7welek ?)', 'greets in Tunisian'],
@@ -81,7 +82,7 @@ export const SCENES = [
     words: ['عسلامة aslema : bonjour', 'قدّاش 9addech : combien ?', 'يعيشك y3aychek : merci'],
   },
   {
-    id: 'mg-alger', group: 'maghreb', title: 'Au marché d’Alger', lang: 'dz', char: 'rachid', decor: 'nuit', outfit: 'dz',
+    id: 'mg-alger', pose: 'counter', group: 'maghreb', title: 'Au marché d’Alger', lang: 'dz', char: 'rachid', decor: 'nuit', outfit: 'dz',
     role: 'a joking fruit and vegetable seller at a market in Algiers.',
     intro: 'Tu fais tes courses au marché d’Alger. Rachid vend des fruits et légumes.',
     m: [['Saluer (salam, wach rak ?)', 'greets in Algerian Darija'],
@@ -91,7 +92,7 @@ export const SCENES = [
     words: ['واش راك wach rak : comment ça va ?', 'نص كيلو nos kilo : un demi-kilo', 'صحّة saha : merci, bravo'],
   },
   {
-    id: 'mg-terrasse', group: 'maghreb', title: 'Déjeuner face à la mer à Alger', lang: 'dz', char: 'rachid', decor: 'dz', outfit: 'dz',
+    id: 'mg-terrasse', pose: 'serve', group: 'maghreb', title: 'Déjeuner face à la mer à Alger', lang: 'dz', char: 'rachid', decor: 'dz', outfit: 'dz',
     role: 'the warm, joking waiter of a restaurant terrace overlooking the sea in Algiers.',
     intro: 'Tu t’installes sur une terrasse face à la mer, à Alger. Rachid est le serveur.',
     m: [['Saluer et demander une table', 'greets and asks for a table'],
@@ -101,7 +102,7 @@ export const SCENES = [
     words: ['واش كاين wach kayen : qu’est-ce qu’il y a ?', 'بنين bnin : délicieux', 'أتاي atay : thé'],
   },
   {
-    id: 'vo-aeroport', group: 'voyage', title: 'À l’aéroport de Londres', lang: 'en', char: 'charlotte', decor: 'gb',
+    id: 'vo-aeroport', pose: 'counter', group: 'voyage', title: 'À l’aéroport de Londres', lang: 'en', char: 'charlotte', decor: 'gb',
     role: 'a check-in agent at London Heathrow airport.',
     intro: 'Tu fais ton enregistrement à l’aéroport d’Heathrow.',
     m: [['Donner ta destination et ton passeport', 'says the destination / gives passport'],
@@ -111,7 +112,7 @@ export const SCENES = [
     words: ['boarding pass : carte d’embarquement', 'window seat / aisle seat : côté hublot / couloir', 'gate : porte'],
   },
   {
-    id: 'vo-tapas', group: 'voyage', title: 'Tapas à Séville', lang: 'es', char: 'javier', decor: 'es', outfit: 'es',
+    id: 'vo-tapas', pose: 'counter', group: 'voyage', title: 'Tapas à Séville', lang: 'es', char: 'javier', decor: 'es', outfit: 'es',
     role: 'the lively owner of a tapas bar in Seville.',
     intro: 'Tu entres dans un bar à tapas de Séville. Javier te reçoit.',
     m: [['Saluer et demander une table', 'greets and asks for a table'],
@@ -121,7 +122,7 @@ export const SCENES = [
     words: ['una mesa para uno : une table pour un', '¿Qué me recomienda? : que me conseillez-vous ?', 'la cuenta, por favor : l’addition s’il vous plaît'],
   },
   {
-    id: 'vo-munich', group: 'voyage', title: 'Au Biergarten de Munich', lang: 'de', char: 'lukas', decor: 'de', outfit: 'de',
+    id: 'vo-munich', pose: 'serve', group: 'voyage', title: 'Au Biergarten de Munich', lang: 'de', char: 'lukas', decor: 'de', outfit: 'de',
     role: 'a friendly waiter in a Munich beer garden.',
     intro: 'Tu t’installes dans un Biergarten à Munich. Lukas arrive.',
     m: [['Saluer (Grüß Gott)', 'greets'],
@@ -131,7 +132,7 @@ export const SCENES = [
     words: ['Grüß Gott : bonjour (Bavière)', 'Ich hätte gern… : je voudrais…', 'Zahlen, bitte : l’addition s’il vous plaît'],
   },
   {
-    id: 'vo-pekin', group: 'voyage', title: 'Raviolis à Pékin', lang: 'zh', char: 'mei', decor: 'cn', outfit: 'cn', premium: true,
+    id: 'vo-pekin', pose: 'serve', group: 'voyage', title: 'Raviolis à Pékin', lang: 'zh', char: 'mei', decor: 'cn', outfit: 'cn', premium: true,
     role: 'the smiling owner of a dumpling restaurant in Beijing.',
     intro: 'Tu entres dans un restaurant de raviolis à Pékin. Mei t’accueille.',
     m: [['Saluer (nǐ hǎo)', 'greets with ni hao'],
@@ -141,7 +142,7 @@ export const SCENES = [
     words: ['你好 nǐ hǎo : bonjour', '饺子 jiǎozi : raviolis', '买单 mǎi dān : l’addition · 谢谢 xièxie : merci'],
   },
   {
-    id: 'vo-toscane', group: 'voyage', title: 'Dîner dans une trattoria en Toscane', lang: 'it', char: 'louis', decor: 'it',
+    id: 'vo-toscane', pose: 'serve', group: 'voyage', title: 'Dîner dans une trattoria en Toscane', lang: 'it', char: 'louis', decor: 'it',
     role: 'Louis, a Frenchman who fell in love with Italy and now runs a small trattoria in Tuscany. You speak Italian with the learner (a few French words only if they are lost).',
     intro: 'Tu entres dans une trattoria en Toscane. Louis, le patron, t’accueille.',
     m: [['Saluer et demander une table', 'greets and asks for a table (un tavolo per uno)'],
@@ -151,7 +152,7 @@ export const SCENES = [
     words: ['un tavolo per uno : une table pour un', 'Cosa mi consiglia? : que me conseillez-vous ?', 'il conto, per favore : l’addition s’il vous plaît'],
   },
   {
-    id: 'vo-cantina', group: 'voyage', title: 'Tacos dans une cantina à Mexico', lang: 'es', char: 'lucia', decor: 'mx',
+    id: 'vo-cantina', pose: 'counter', group: 'voyage', title: 'Tacos dans une cantina à Mexico', lang: 'es', char: 'lucia', decor: 'mx',
     role: 'Lucía, the cheerful owner of a cantina in Mexico City. Speak Mexican Spanish (ustedes, ¿mande?, ¡qué padre!, ¿qué onda?).',
     intro: 'Tu entres dans une cantina colorée de Mexico. Lucía t’accueille.',
     m: [['Saluer et t’asseoir', 'greets and sits down'],
@@ -161,7 +162,7 @@ export const SCENES = [
     words: ['¿Pica? : est-ce que ça pique ?', 'una orden de tacos : une portion de tacos', '¡Qué padre! : génial ! (Mexique)'],
   },
   {
-    id: 'vo-jaipur', group: 'voyage', title: 'Dîner dans un palais à Jaipur', lang: 'en', char: 'oliver', decor: 'in',
+    id: 'vo-jaipur', pose: 'serve', group: 'voyage', title: 'Dîner dans un palais à Jaipur', lang: 'en', char: 'oliver', decor: 'in',
     role: 'Oliver, a British maître d’hôtel working in a palace restaurant in Jaipur, India, who loves Indian food and explains the dishes.',
     intro: 'Tu dînes dans un ancien palais de Jaipur. Oliver est le maître d’hôtel.',
     m: [['Saluer et dire que tu as réservé', 'greets and says they have a reservation'],
@@ -169,6 +170,36 @@ export const SCENES = [
       ['Commander en précisant le niveau d’épices', 'orders and says how spicy (mild / medium / hot)'],
       ['Faire un compliment et demander l’addition', 'compliments the meal and asks for the bill']],
     words: ['I have a reservation : j’ai réservé', 'mild / medium / hot : doux / moyen / épicé', 'Could I have the bill, please? : l’addition, s’il vous plaît'],
+  },
+  {
+    id: 'jp-izakaya', pose: 'counter', group: 'japon', title: 'Au comptoir d’un izakaya à Osaka', lang: 'ja', char: 'yukito', decor: 'izakaya', outfit: 'jp',
+    role: 'the friendly cook behind the counter of a small izakaya in Osaka, in the evening. The learner sits at the counter.',
+    intro: 'Tu t’assois au comptoir d’un izakaya d’Osaka. Yukito cuisine devant toi.',
+    m: [['Saluer et commander une boisson', 'greets and orders a drink (… o kudasai)'],
+      ['Demander ce qu’il conseille (osusume)', 'asks for a recommendation (osusume wa nan desu ka)'],
+      ['Dire que c’est délicieux (oishii)', 'says the food is delicious'],
+      ['Demander l’addition', 'asks for the bill (okaikei onegaishimasu)']],
+    words: ['おすすめは何ですか osusume wa nan desu ka : que conseillez-vous ?', 'おいしい oishii : délicieux', '乾杯 kanpai : santé !'],
+  },
+  {
+    id: 'mg-desert', pose: 'low', group: 'maghreb', title: 'Veillée dans le désert de Douz', lang: 'tn', char: 'hedi', decor: 'desert', outfit: 'tn',
+    role: 'a warm Tunisian guide sitting by the fire in a Bedouin camp near Douz, in the Sahara, at night, serving tea under the stars.',
+    intro: 'La nuit tombe sur un bivouac près de Douz. Hédi, ton guide, te sert le thé près du feu.',
+    m: [['Saluer et dire comment tu te sens', 'greets and says how they feel'],
+      ['Accepter le thé et remercier', 'accepts the tea and thanks (y3aychek)'],
+      ['Demander ce qu’on fera demain', 'asks about tomorrow (the dunes, the camels)'],
+      ['Dire ce que tu aimes ici', 'says what they like here (n7eb…)']],
+    words: ['يعيشك y3aychek : merci', 'نحبّ n7eb : j’aime', 'غدوة ghodwa : demain'],
+  },
+  {
+    id: 'vo-boulangerie', pose: 'counter', group: 'voyage', title: 'À la boulangerie à Paris', lang: 'fr', char: 'camille', decor: 'boulangerie',
+    role: 'Camille, the cheerful baker behind the counter of a small Parisian bakery in the morning. Speak French at the learner’s level.',
+    intro: 'Tu entres dans une boulangerie parisienne. Camille est derrière le comptoir.',
+    m: [['Dire bonjour et demander une baguette', 'greets and asks for a baguette'],
+      ['Commander deux viennoiseries', 'orders two pastries (croissant, pain au chocolat)'],
+      ['Demander le prix', 'asks how much it is'],
+      ['Payer et dire au revoir', 'pays and says goodbye (bonne journée)']],
+    words: ['une baguette bien cuite : une baguette bien cuite', 'Ça fait combien ? : combien ça coûte ?', 'Bonne journée ! : bonne journée !'],
   },
 ];
 

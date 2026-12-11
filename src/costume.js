@@ -635,7 +635,7 @@ function patchHoles(av, base) {
 }
 
 // person: { base:'f'|'m', skin, hair } ; costumeId: 'tn'|'ma'|...|'salim'|'casual'
-export function applyCostume(av, person, costumeId) {
+export function applyCostume(av, person, costumeId, color) {
   clearCostume(av);
   const base = BASE[person.base];
   if (!base) return;
@@ -644,8 +644,16 @@ export function applyCostume(av, person, costumeId) {
   if (person.hair) for (const pre of base.hair) for (const m of matsByPrefix(av, pre)) { if (m.userData.origMap || m.map) setMap(av, m, dye(m.userData.origMap || m.map, person.hair, 'dye' + pre + person.hair + person.base), 0.62); }
   const skin = SKINS[person.skin];
   if (skin) for (const pre of base.skin) for (const m of matsByPrefix(av, pre)) { m.color.set(skin); if (m.shadeColorFactor) m.shadeColorFactor.set(skin).multiplyScalar(0.8); }
-  const spec = C[costumeId] && C[costumeId][person.base];
+  let spec = C[costumeId] && C[costumeId][person.base];
   if (!spec) return;
+  if (color) {
+    // the same costume, dyed: main cloth of the top and of the skirt / robe
+    spec = JSON.parse(JSON.stringify(spec));
+    if (spec.top) spec.top.a = color;
+    if (spec.skirt && spec.skirt.fabric) spec.skirt.fabric.a = color;
+    else if (spec.skirt) spec.skirt.color = color;
+  }
+  const ck = color || '';
   // fabrics: every panel of the shirt / trousers gets the new cloth, keeping the folds
   const regions = {};
   const add = (which, fabric) => {
@@ -663,7 +671,7 @@ export function applyCostume(av, person, costumeId) {
     for (const m of matsByPrefix(av, matName)) {
       const orig = m.userData.origMap || m.map;
       if (!orig) continue;
-      setMap(av, m, repaint(orig, regs, 'rp' + person.base + costumeId + matName));
+      setMap(av, m, repaint(orig, regs, 'rp' + person.base + costumeId + matName + ck));
       m.color.set(0xffffff);
     }
   }

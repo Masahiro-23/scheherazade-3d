@@ -5,7 +5,7 @@ import { AudioEngine, b64FromBuffer } from './audio.js';
 import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample } from './live.js';
 import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt } from './scenarios.js';
 import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
-import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
+import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES, PIC_VARIANTS } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
@@ -25,7 +25,7 @@ const DEFAULTS = {
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0,
+  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {},
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -79,10 +79,25 @@ function applyLook() {
   stage.setLook({ sat: L.sat / 100, contrast: L.contrast / 100, bright: L.bright / 100, glow: L.glow / 100 });
 }
 const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
+// which of Hakim's pictures the character wears (several pictures = several outfits)
+function picId(def) {
+  const v = PIC_VARIANTS[def.id];
+  return v && v.some(([id]) => id === S.picVar[def.id]) ? S.picVar[def.id] : def.id;
+}
+// clothes colours ('orig' = as drawn / as designed)
+const GARMENT_COLORS = [
+  ['orig', 'D’origine', null], ['bleu', 'Bleu nuit', '#1f3f9a'], ['ciel', 'Bleu ciel', '#5fb2ee'], ['vert', 'Émeraude', '#16956b'],
+  ['rouge', 'Rouge', '#c4161c'], ['bordeaux', 'Bordeaux', '#7a1430'], ['rose', 'Rose', '#e86aa0'], ['violet', 'Violet', '#7445c4'],
+  ['or', 'Or', '#d9a83a'], ['blanc', 'Blanc', '#f4f1ea'], ['noir', 'Noir', '#1c1c22'],
+];
+const garmentHex = (def) => { const g = GARMENT_COLORS.find((c) => c[0] === S.colors[def.id]); return g ? g[2] : null; };
 
 const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
-  const d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
+  let d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
+  // your own hologram room, seen from inside: the empty hologram room all around you
+  let pic = false; try { pic = usesPicture(currentChar()); } catch (_) {}
+  if (d.id === 'nuit' && S.fp && pic) d = DECORS.find((x) => x.id === 'holo');
   stage.setDecor(asset(d.file), d.focus);
 }
 
@@ -100,6 +115,7 @@ async function loadCharacter() {
   const ch = S.character;
   $('loading').classList.remove('done');
   $('loadingBar').style.width = '0%';
+  if (S.fp) applyDecor();
   try {
     let src;
     let def;
@@ -118,15 +134,20 @@ async function loadCharacter() {
       // Hakim's own hologram picture, brought to life
       // own room = the whole picture; other scenery = the character cut out, standing on the projector
       // (in first person, the character always stands on the projector, in the room with you)
-      const cut = (decorId() !== 'nuit' || S.fp) && CUTOUTS[def.id] ? CUTOUTS[def.id] : null;
-      const tex = await new THREE.TextureLoader().loadAsync(asset(cut ? def.img.replace('.webp', '-cut.webp') : def.img), (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
+      const pid = picId(def), file = 'portraits/' + pid + '.webp';
+      const cut = (decorId() !== 'nuit' || S.fp) && CUTOUTS[pid] ? CUTOUTS[pid] : null;
+      const tex = await new THREE.TextureLoader().loadAsync(asset(cut ? file.replace('.webp', '-cut.webp') : file), (e) => { if (e.total) $('loadingBar').style.width = Math.round(e.loaded / e.total * 100) + '%'; });
+      // dyed clothes on the whole picture: the cut-out tells where the character is
+      let mask = null;
+      if (!cut && garmentHex(def) && CUTOUTS[pid]) mask = await new THREE.TextureLoader().loadAsync(asset(file.replace('.webp', '-cut.webp'))).catch(() => null);
       if (token !== loadToken) { tex.dispose(); return; }
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.anisotropy = 4;
-      const data = { ...PORTRAITS[def.id], headTop: CUTOUTS[def.id] ? CUTOUTS[def.id].top : null };
+      const data = { ...PORTRAITS[pid], headTop: CUTOUTS[pid] ? CUTOUTS[pid].top : null };
       const anim = new PortraitAnim(data);
-      stage.setPortrait({ tex, data, anim, cut, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
+      stage.setGarment(garmentHex(def));
+      stage.setPortrait({ tex, data, anim, cut, mask, maskRect: CUTOUTS[pid] ? CUTOUTS[pid].crop : null, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
       $('charName').textContent = def.name;
       document.title = def.name;
       $('credits').textContent = 'Image d’hologramme de Hakim · Scheherazade 3D v' + VERSION;
@@ -176,9 +197,11 @@ function applyOutfit() {
   if (!av || stage.portrait) return;
   const id = outfitId(def);
   const o = outfitsFor(def).find((x) => x.id === id);
-  if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: def.hair }, COSTUMES[id] ? id : 'none');
+  const color = garmentHex(def);
+  if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: def.hair }, COSTUMES[id] ? id : 'none', color);
   else clearCostume(av);
-  if (o && o.parts) av.applyOutfit(o);
+  if (o && o.parts) av.applyOutfit(color ? { parts: { ...o.parts, [Object.keys(o.parts)[0]]: color } } : o);
+  else if (color && !COSTUMES[id]) av.applyOutfit({ parts: def.base === 'm' || (!def.base && false) ? { huku_bake: color, wear: color } : { Tops: color } });
 }
 
 // ---------------- conversation state ----------------
@@ -546,9 +569,27 @@ async function renderSettings() {
   $('outfitFor').textContent = 'Tenues de ' + def.name + ' :';
   const og = $('outfitGrid'); og.textContent = '';
   const cur = outfitId(def);
-  for (const o of outfitsFor(def)) {
-    og.appendChild(tile({ label: o.label, icon: o.icon || '●', color: o.color, pressed: cur === o.id, onClick: () => { S.outfits[S.character] = o.id; save(); applyOutfit(); renderSettings(); } }));
+  if (def.img) {
+    // Hakim's pictures first: each one is an outfit
+    const pv = PIC_VARIANTS[def.id] || [[def.id, 'Ton image']];
+    for (const [vid, label] of pv) {
+      og.appendChild(tile({ label, sub: 'Ton hologramme', img: asset('thumbs/' + vid + '.webp'), pressed: pic && picId(def) === vid, onClick: () => { S.as3d[def.id] = false; S.picVar[def.id] = vid; save(); renderSettings(); loadCharacter(); } }));
+    }
   }
+  for (const o of outfitsFor(def)) {
+    og.appendChild(tile({ label: o.label, sub: def.img ? 'Version 3D' : undefined, icon: o.icon || '●', color: o.color, pressed: !pic && cur === o.id, onClick: () => {
+      S.outfits[def.id] = o.id;
+      if (def.img && pic) { S.as3d[def.id] = true; save(); renderSettings(); loadCharacter(); return; }
+      save(); applyOutfit(); renderSettings();
+    } }));
+  }
+  // clothes colour
+  const gc = $('garChips'); gc.textContent = '';
+  for (const [cid, label, hex] of GARMENT_COLORS) gc.appendChild(chip(label, (S.colors[def.id] || 'orig') === cid, () => {
+    S.colors[def.id] = cid; save(); renderSettings();
+    if (usesPicture(def)) { if (hex && !stage.portrait?.cut && !stage.portMat.uniforms.hasMask.value) loadCharacter(); else stage.setGarment(hex); }
+    else applyOutfit();
+  }, hex || undefined));
   $('matchToggle').checked = S.match;
   // scenery
   const dg = $('decorGrid'); dg.textContent = '';
@@ -565,7 +606,7 @@ async function renderSettings() {
   $('satRange').value = L.sat; $('contrastRange').value = L.contrast; $('brightRange').value = L.bright; $('glowRange').value = L.glow;
   $('as3dRow').hidden = !def.img;
   $('as3dToggle').checked = !!S.as3d[def.id];
-  $('outfitNote').hidden = !pic; og.hidden = pic;
+  $('outfitNote').hidden = !def.img;
   $('decorNote').hidden = !pic;
   $('walkToggle').checked = S.walk;
   $('fpToggle').checked = S.fp;
@@ -604,6 +645,7 @@ function setFP(on) {
   const wasCut = !!(stage.portrait && stage.portrait.cut);
   S.fp = !!on; save();
   stage.setFirstPerson(S.fp);
+  applyDecor();
   stage.setGyro(S.fp && S.gyro);
   document.body.classList.toggle('fp', S.fp);
   $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
@@ -748,6 +790,12 @@ function renderMissions() {
   $('sceneWords').textContent = 'Mots utiles :\n' + sc.words.join('\n');
 }
 
+// the character's pose follows the scene (seated, behind a counter…)
+function applyScenePose() {
+  const sc = S.scene && SCENE_BY_ID[S.scene];
+  stage.setPose(sc && sc.pose ? sc.pose : 'stand');
+  if (!(sc && sc.pose && sc.pose !== 'stand') && stage.avatar) stage.avatar.setCanWalk(S.walk);
+}
 function startScene(id) {
   const sc = SCENE_BY_ID[id];
   if (!sc) return;
@@ -762,12 +810,14 @@ function startScene(id) {
   call = null;
   renderMissions();
   applyDecor();
+  applyScenePose();
   loadCharacter();
   startCall();
 }
 function quitScene() {
   S.scene = null; save();
   renderMissions();
+  applyScenePose();
   if (inCall) endCall();
 }
 $('sceneQuit').addEventListener('click', quitScene);
@@ -867,7 +917,7 @@ function startReview(fixes, words) {
   if (inCall) endCall();
   reviewItems = fixes || words ? { fixes: fixes || [], words: words || [] } : null;
   review = true;
-  S.scene = null; save(); renderMissions();
+  S.scene = null; save(); renderMissions(); applyScenePose();
   $('settings').hidden = true;
   startCall();
 }
@@ -908,6 +958,7 @@ async function tryVoice() {
 }
 
 renderMissions();
+applyScenePose();
 
 // ---------------- install (PWA) ----------------
 let installEvt = null;

@@ -64,6 +64,29 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// Scene poses: where the character is (standing, behind a counter, seated at a table, on cushions at a low table)
+// and where you are. clip = height under which a picture is hidden (behind the furniture).
+const POSES = {
+  stand: null,
+  counter: { furn: 'counter', clip: 1.0, eye: 1.6, z: 1.5 },
+  table: { furn: 'table', seat: 0.47, clip: 0.76, eye: 1.2, z: 1.4, chair: true },
+  low: { furn: 'low', seat: 0.14, clip: 0.36, eye: 1.0, z: 1.3 },
+  serve: { furn: 'near', clip: -100, eye: 1.2, z: 1.55 },
+};
+
+const FURN_FRAG = `
+varying vec2 vUv; varying vec3 vN; varying vec3 vW; uniform vec3 tint; uniform float time; uniform float op;
+void main(){
+  vec3 v = normalize(cameraPosition - vW);
+  float fr = pow(1.0 - abs(dot(normalize(vN), v)), 2.0);
+  vec2 fw = fwidth(vUv) * 1.6;
+  float edge = max(smoothstep(fw.x, 0.0, min(vUv.x, 1.0 - vUv.x)), smoothstep(fw.y, 0.0, min(vUv.y, 1.0 - vUv.y)));
+  float scan = 0.5 + 0.5 * sin(vW.y * 160.0 - time * 3.0);
+  vec3 col = vec3(0.02, 0.05, 0.11) + tint * (0.12 + 0.4 * fr + 0.06 * scan) + tint * edge * 1.3;
+  float a = op * (0.55 + 0.45 * fr) + edge * 0.7;
+  gl_FragColor = vec4(col * min(a, 1.0), min(a, 1.0));
+}`;
+
 const PAD_FRAG = `
 varying vec2 vUv; uniform float time; uniform vec3 tint; uniform vec3 gold;
 #define PI 3.14159265
@@ -173,7 +196,11 @@ uniform vec4 mouth; uniform vec3 mskin; uniform float om; uniform float blink; u
 uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float breath; uniform float feetY;
 uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
 uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
+uniform float garOn; uniform vec3 garHSV; uniform float chinY; uniform sampler2D tMask; uniform vec4 maskRect; uniform float hasMask;
+uniform float clipY; varying float vWorldY;
 float h1(float x){ return fract(sin(x) * 43758.5453); }
+vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
 vec4 imgA(vec2 p){ return texture2D(tImg, vec2((p.x - texRect.x) / texRect.z, 1.0 - (p.y - texRect.y) / texRect.w)); }
 vec3 img(vec2 p){ return imgA(p).rgb; }
 vec2 uvOf(vec2 p){ return vec2((p.x - texRect.x) / texRect.z, 1.0 - (p.y - texRect.y) / texRect.w); }
@@ -204,6 +231,7 @@ void main(){
   p -= headOff * hw;
   bool outside = p.x < texRect.x || p.y < texRect.y || p.x > texRect.x + texRect.z || p.y > texRect.y + texRect.w;
   if (outside && bb < 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  if (bb > 0.5 && vWorldY < clipY) { gl_FragColor = vec4(0.0); return; }
   vec4 c4 = outside ? vec4(0.0) : imgA(p);
   vec3 col = c4.rgb;
   float alpha = bb > 0.5 ? c4.a : 1.0;
@@ -247,6 +275,17 @@ void main(){
     mc = mix(mc, vec3(0.96, 0.95, 0.93), step(q.y, -0.5) * smoothstep(0.25, 0.45, open));
     col = mix(col, lash * 0.9 + mc * 0.1, clamp(ring, 0.0, 1.0) * talk * 0.85);
     col = mix(col, mc, inside * talk);
+  }
+  // clothes dyed in another colour: below the chin, on the character, where it is not skin
+  if (garOn > 0.5) {
+    float onChar = bb > 0.5 ? alpha : hasMask > 0.5 ? texture2D(tMask, vec2((p.x - maskRect.x) / maskRect.z, 1.0 - (p.y - maskRect.y) / maskRect.w)).a : 0.0;
+    if (p.x < maskRect.x || p.y < maskRect.y || p.x > maskRect.x + maskRect.z || p.y > maskRect.y + maskRect.w) onChar *= bb;
+    float m = onChar * smoothstep(chinY, chinY + 30.0, p.y);
+    float ds = min(min(distance(col, skinL), distance(col, mskin)), min(distance(col, skinL * 0.8), distance(col, skinL * 0.62)));
+    m *= smoothstep(0.06, 0.15, ds);
+    vec3 hv = rgb2hsv(col);
+    vec3 dyed = hsv2rgb(vec3(garHSV.x, garHSV.y * mix(0.75, 1.0, hv.y), clamp(hv.z * garHSV.z / 0.82, 0.0, 1.0)));
+    col = mix(col, dyed, m * 0.93);
   }
   // colour controls
   float l = dot(col, vec3(0.299, 0.587, 0.114));
@@ -368,7 +407,7 @@ export class Stage {
 
     // illustrated hologram layer
     this.portMat = new THREE.ShaderMaterial({
-      vertexShader: FS_VERT, fragmentShader: PORTRAIT_FRAG, depthTest: false, depthWrite: false,
+      vertexShader: `varying vec2 vUv; varying float vWorldY; void main(){ vUv = uv; vWorldY = 0.0; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: PORTRAIT_FRAG, depthTest: false, depthWrite: false,
       uniforms: {
         tImg: { value: null }, imgSize: { value: new THREE.Vector2(1, 1) }, aspect: { value: 1 }, view: { value: new THREE.Vector3() }, time: { value: 0 },
         eyeL: { value: new THREE.Vector4() }, eyeR: { value: new THREE.Vector4() }, skinL: { value: new THREE.Color() }, skinR: { value: new THREE.Color() }, lash: { value: new THREE.Color() },
@@ -376,11 +415,13 @@ export class Stage {
         headOff: { value: new THREE.Vector2() }, headC: { value: new THREE.Vector2() }, headR: { value: 100 }, breath: { value: 0 }, feetY: { value: 2000 },
         sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
         glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+        garOn: { value: 0 }, garHSV: { value: new THREE.Vector3() }, chinY: { value: 0 }, tMask: { value: null }, maskRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasMask: { value: 0 },
+        clipY: { value: -100 },
       },
     });
     // the same picture as a cut-out standing on the projector, in front of the scenery
     this.bbMat = new THREE.ShaderMaterial({
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      vertexShader: `varying vec2 vUv; varying float vWorldY; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorldY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: PORTRAIT_FRAG, uniforms: this.portMat.uniforms, transparent: true, depthWrite: false, depthTest: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -391,6 +432,18 @@ export class Stage {
     this.billboard.renderOrder = 1;
     this.bgScene.add(this.billboard);
     this.beam.renderOrder = 2; this.parts.renderOrder = 3;
+    // holographic furniture for the scenes (seen) + its depth only in the 3D characters' layer (hides their legs)
+    this.furnMat = new THREE.ShaderMaterial({
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main(){ vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: FURN_FRAG, uniforms: { tint: { value: this.tint }, time: { value: 0 }, op: { value: 0.3 } },
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.furn = new THREE.Group(); this.furn.renderOrder = 4; this.furn.visible = false;
+    this.bgScene.add(this.furn);
+    this.occMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+    this.occ = new THREE.Group(); this.occ.visible = false;
+    this.avScene.add(this.occ);
+    this.pose = null; this.poseId = 'stand';
     const pm = new THREE.Mesh(this.tri, this.portMat);
     pm.frustumCulled = false;
     this.portScene = new THREE.Scene();
@@ -413,6 +466,7 @@ export class Stage {
 
   // url = null for the starry night
   setDecor(url, focus) {
+    if (url && url === this.decorUrl && this.decorWant) return;
     this.decorUrl = url;
     if (!url) { this.decorWant = 0; return; }
     const u = this.bgMat.uniforms;
@@ -450,7 +504,8 @@ export class Stage {
       const cx = (d.eyes[0][0] + d.eyes[1][0]) / 2;
       this.billboard.scale.set(cut.crop[2] * s, cut.crop[3] * s, 1);
       this.billboard.position.set((cut.crop[0] + cut.crop[2] / 2 - cx) * s, (cut.feet - (cut.crop[1] + cut.crop[3])) * s + 0.01, 0);
-      this.figure = { topY: (cut.feet - cut.top) * s, hipY: (cut.feet - cut.top) * s * 0.52 };
+      const topY = (cut.feet - cut.top) * s, hipY = topY * 0.52;
+      this.figure = { topY, hipY, topY0: topY, hipY0: hipY, baseY: this.billboard.position.y };
     } else {
       u.texRect.value.set(0, 0, W, H);
       this.figure = null;
@@ -466,7 +521,20 @@ export class Stage {
     u.mouth.value.fromArray(d.mouth);
     u.om.value = d.om ? 1 : 0;
     u.headC.value.fromArray(p.anim.headC); u.headR.value = p.anim.headR;
+    const eyeY = (d.eyes[0][1] + d.eyes[1][1]) / 2;
+    u.chinY.value = d.mouth[1] + (d.mouth[1] - eyeY) * 0.95;
+    if (u.tMask.value && u.tMask.value !== p.mask) u.tMask.value.dispose();
+    u.tMask.value = p.mask || null; u.hasMask.value = p.mask ? 1 : 0;
+    u.maskRect.value.fromArray(p.maskRect || (cut ? cut.crop : [0, 0, W, H]));
+    this.applyPose();
     this.updateFraming(true);
+  }
+
+  // clothes colour: null = original, otherwise a CSS colour
+  setGarment(hex) {
+    const u = this.portMat.uniforms;
+    u.garOn.value = hex ? 1 : 0;
+    if (hex) { const c = new THREE.Color(); c.setStyle(hex, THREE.LinearSRGBColorSpace); const hsv = {}; c.getHSL(hsv); const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); u.garHSV.value.set(hsv.h, mx > 0 ? (mx - mn) / mx : 0, mx); }
   }
 
   // look = { sat, contrast, bright, glow } (0..2), for both the pictures and the 3D characters
@@ -498,6 +566,7 @@ export class Stage {
     if (av) {
       this.avScene.add(av.root);
       av.setRim(this.tint, this.holo ? 0.9 : 0.25);
+      this.applyPose();
       this.updateFraming(true);
     }
   }
@@ -530,13 +599,14 @@ export class Stage {
       return;
     }
     const av = this.avatar || this.figure;
-    const top = av ? av.topY : 1.6;
-    const hip = av ? av.hipY : 0.9;
+    const top = av ? av.topY - (av.drop || 0) : 1.6;
+    const hip = av ? av.hipY - (av.drop || 0) : 0.9;
     const aspect = this.w / this.h;
     const fov = this.camera.fov * Math.PI / 180;
     const usable = this.usable || 0.66; // part of the screen above the controls
     let lo, hi;
     if (this.framing === 'full') { lo = -0.12; hi = Math.max(top, 1.5) + 0.12; }
+    else if (this.pose) { lo = Math.max(this.pose.clip, 0) - 0.15; hi = top + 0.5; }
     else { lo = hip + (top - hip) * 0.3; hi = top + 0.13; }
     let span = (hi - lo) / usable;
     // make sure the shoulders fit horizontally on narrow screens
@@ -545,7 +615,8 @@ export class Stage {
     span = Math.max(span, spanFromW);
     const dist = span / 2 / Math.tan(fov / 2);
     // visible band is [hi - span, hi]; the body fills its top 'usable' part, the controls sit below
-    const ty = hi - span / 2;
+    // in a scene, the face sits in the middle of the screen (the scene card covers the top)
+    const ty = this.pose && this.framing !== 'full' ? top - 0.08 : hi - span / 2;
     this.camGoal = { dist, ty, y: ty + (this.framing === 'full' ? 0.15 : 0.04) };
     if (snap) {
       this.camT.set(0, this.camGoal.ty, 0);
@@ -574,11 +645,59 @@ export class Stage {
     this.updateFraming(false);
   }
 
+  // ---------- scene poses ----------
+  setPose(id) {
+    this.poseId = POSES[id] ? id : 'stand';
+    this.pose = POSES[this.poseId];
+    this.buildFurniture();
+    this.applyPose();
+    if (this.fp) this.recenter(true); else this.updateFraming(true);
+  }
+
+  buildFurniture() {
+    for (const g of [this.furn, this.occ]) { for (const m of [...g.children]) { g.remove(m); m.geometry.dispose(); } }
+    const P = this.pose;
+    this.furn.visible = this.occ.visible = !!P;
+    if (!P) return;
+    const box = (w, h, d, x, y, z, occ = true) => {
+      const geo = new THREE.BoxGeometry(w, h, d); geo.translate(x, y, z);
+      const m = new THREE.Mesh(geo, this.furnMat); m.renderOrder = 4; m.frustumCulled = false; this.furn.add(m);
+      if (occ) { const o = new THREE.Mesh(geo.clone(), this.occMat); o.renderOrder = -1; this.occ.add(o); }
+    };
+    if (P.furn === 'counter') { box(1.7, 1.0, 0.5, 0, 0.5, 0.48); box(1.8, 0.04, 0.62, 0, 1.02, 0.48, false); }
+    if (P.furn === 'table') { box(1.15, 0.035, 0.8, 0, 0.74, 0.52); box(0.08, 0.72, 0.08, 0, 0.36, 0.52); box(0.45, 0.015, 0.45, 0, 0.008, 0.52, false); }
+    if (P.furn === 'low') { box(1.2, 0.04, 0.72, 0, 0.33, 0.5); box(0.06, 0.31, 0.06, -0.52, 0.155, 0.2, false); box(0.06, 0.31, 0.06, 0.52, 0.155, 0.2, false); box(0.06, 0.31, 0.06, -0.52, 0.155, 0.8, false); box(0.06, 0.31, 0.06, 0.52, 0.155, 0.8, false); box(0.62, 0.08, 0.62, 0, 0.04, -0.05, false); }
+    if (P.chair) { box(0.5, 0.05, 0.48, 0, 0.45, -0.02, false); box(0.5, 0.55, 0.04, 0, 0.75, -0.26, false); }
+    if (P.furn === 'near') { box(0.95, 0.035, 0.6, 0, 0.74, 0.92, false); }
+    // the floor hides what sinks below it
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), this.occMat); fl.renderOrder = -1; this.occ.add(fl);
+  }
+
+  // place the character for the pose (3D: sit / stand, picture: lowered and hidden behind the furniture)
+  applyPose() {
+    const P = this.pose, av = this.avatar;
+    if (av) {
+      av.seat = 0; // seated = lowered and hidden behind the table, like the pictures
+      av.drop = P && P.seat != null ? Math.max(0, (av.hipY || 0.9) - P.seat) : 0;
+      if (P) av.setCanWalk(false);
+    }
+    const u = this.portMat.uniforms;
+    u.clipY.value = P && this.portrait && this.portrait.cut ? P.clip : -100;
+    if (this.portrait && this.portrait.cut && this.figure) {
+      const drop = P && P.seat != null ? Math.max(0, this.figure.hipY0 - P.seat) : 0;
+      this.billboard.position.y = this.figure.baseY - drop;
+      this.figure.topY = this.figure.topY0 - drop; this.figure.hipY = this.figure.hipY0 - drop;
+    }
+    // the 'near' table is the viewer's own table: only in first person
+    if (P && P.furn === 'near') this.furn.visible = this.fp;
+  }
+
   // ---------- first person ----------
   setFirstPerson(on) {
     this.fp = !!on;
     this.bgMat.uniforms.fp.value = this.fp ? 1 : 0;
     this.resize();
+    this.applyPose();
     if (this.fp) this.recenter(true);
     else { this.camera.rotation.set(0, 0, 0); this.updateFraming(true); }
   }
@@ -586,17 +705,19 @@ export class Stage {
   // stand in front of the character again, looking at it
   recenter(snap) {
     const v = this.view;
-    v.xG = 0; v.zG = this.w < this.h ? 1.75 : 1.5; v.yawG = 0; v.pitchG = this.restPitch(v.zG); v.hx = 0; v.hy = 0;
+    v.xG = 0; v.zG = this.restDist(); v.yawG = 0; v.pitchG = this.restPitch(v.zG); v.hx = 0; v.hy = 0;
     if (v.gyro) v.gyro.ref = null;
     if (snap) { v.x = v.xG; v.z = v.zG; v.yaw = v.yawG; v.pitch = v.pitchG; }
   }
 
-  eyeY() { return 1.6; }
+  eyeY() { return this.pose ? this.pose.eye : 1.6; }
+  restDist() { return this.pose ? this.pose.z : this.w < this.h ? 1.75 : 1.5; }
   // look a little below the face, so that the whole bust shows above the controls
   restPitch(dist) {
     const av = this.avatar || this.figure;
-    const top = av ? av.topY : 1.6;
-    return Math.atan2(top * 0.7 - this.eyeY(), dist || 1.6);
+    const top = av ? av.topY - (av.drop || 0) : 1.6;
+    // (in a scene, the face sits a little lower: the scene card is at the top of the screen)
+    return Math.atan2((this.pose ? top + 0.05 : top * 0.7) - this.eyeY(), dist || 1.6);
   }
 
   yawLimit() {
@@ -712,7 +833,7 @@ export class Stage {
     const r = Math.hypot(v.xG, v.zG);
     if (r < 1.05) { v.xG *= 1.05 / r; v.zG *= 1.05 / r; }
     v.xG = Math.max(-1.6, Math.min(1.6, v.xG));
-    v.zG = Math.max(0.55, Math.min(3.2, v.zG));
+    v.zG = Math.max(this.pose ? this.pose.z - 0.3 : 0.55, Math.min(3.2, v.zG));
     const lim = this.yawLimit();
     v.yawG = Math.max(-lim, Math.min(lim, v.yawG));
     v.pitchG = Math.max(-0.6, Math.min(0.35, v.pitchG));
@@ -757,7 +878,7 @@ export class Stage {
     this.time += dt;
     const t = this.time;
     this.adaptQuality(dt);
-    for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat]) m.uniforms.time.value = t;
+    for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat, this.furnMat]) m.uniforms.time.value = t;
     const bu = this.bgMat.uniforms;
     bu.hasDecor.value += (this.decorWant - bu.hasDecor.value) * (1 - Math.exp(-dt * 3));
     if (bu.hasDecor.value < 0.002 && !this.decorWant) bu.hasDecor.value = 0;
@@ -840,7 +961,18 @@ export class Stage {
     r.setRenderTarget(this.rt);
     r.setClearColor(0x000000, 0);
     r.clear(true, true, true);
-    if (av) r.render(this.avScene, this.camera);
+    if (av) {
+      // behind a table or a counter: nothing of the character shows below its top
+      const P = this.pose;
+      if (P && P.clip > -50) {
+        this.clipPlane = this.clipPlane || new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        this.clipPlane.constant = -P.clip;
+        this.avScene.traverse((o) => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!m.clipping) { m.clipping = true; m.needsUpdate = true; } });
+        r.clippingPlanes = [this.clipPlane];
+      }
+      r.render(this.avScene, this.camera);
+      r.clippingPlanes = [];
+    }
     r.setRenderTarget(null);
     r.setClearColor(0x000000, 1);
     r.clear(true, true, true);
