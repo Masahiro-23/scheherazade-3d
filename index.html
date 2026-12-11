@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612111305">
+<link rel="stylesheet" href="style.css?v=202612111330">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -24,6 +24,9 @@
   </div>
   <div class="topBtns">
     <button class="scenesBtn" id="scenesBtn" aria-label="Scènes immersives"><span>🎭</span> Scènes</button>
+    <button class="icon ghost fpBtn" id="fpBtn" aria-pressed="false" aria-label="Je suis dans la pièce (vue à la première personne)" title="Je suis dans la pièce">
+      <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20.5c2.2 1 5 1.5 8 1.5s5.8-.5 8-1.5M17.5 19.6l2.5.9-1.2 2.3"/></svg>
+    </button>
     <button class="icon ghost" id="installBtn" hidden aria-label="Installer l’appli">
       <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
     </button>
@@ -146,7 +149,11 @@
         <div class="chips" id="tintChips"></div>
         <div class="row"><span>Effet hologramme (personnages 3D)</span><label class="switch"><input type="checkbox" id="holoToggle"><i></i></label></div>
         <div class="row"><span>Le personnage se déplace quand tu ne parles pas</span><label class="switch"><input type="checkbox" id="walkToggle"><i></i></label></div>
-        <div class="row"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
+        <h3>Je suis dans la pièce</h3>
+        <div class="row"><span>Vue à la première personne : tu regardes autour de toi, le personnage te regarde</span><label class="switch"><input type="checkbox" id="fpToggle"><i></i></label></div>
+        <div class="row"><span>Regarder en tournant le téléphone (gyroscope)</span><label class="switch"><input type="checkbox" id="gyroToggle"><i></i></label></div>
+        <p class="small muted">Souris : bouge-la pour tourner la tête, molette pour avancer. Doigt : fais glisser pour regarder, pince pour avancer. Double-tape : face à lui. Les décors de restaurants s’étendent tout autour de toi.</p>
+        <div class="row fpHide"><span>Cadrage</span><select id="framingSel"><option value="bust">Buste (visage)</option><option value="full">En pied</option></select></div>
         <h3>Décor</h3>
         <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
         <div class="grid decors" id="decorGrid"></div>
@@ -211,6 +218,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612111305" type="module"></script>
+<script src="app.js?v=202612111330" type="module"></script>
 </body>
 </html>
