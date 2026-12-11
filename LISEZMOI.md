@@ -42,7 +42,7 @@ Le bouton en forme d’œil te met **à la première personne** : tu es debout d
 
 ## 4. Scènes immersives (bouton 🎭 Scènes en haut)
 
-Le personnage joue un rôle dans une vraie situation, et tu as 4 missions à accomplir en parlant. Elles se cochent toutes seules, avec un bilan étoilé à la fin. Le panneau des missions montre seulement la prochaine : touche-le pour voir toutes les missions et les mots utiles.
+Le personnage joue un rôle dans une vraie situation, et tu as des missions à accomplir en parlant. **Leur nombre dépend de ton niveau** (choisi en haut de la liste des scènes) : A1 = 3 missions courtes et lentes, A2 = 4, B1 = 6, B2 = 9 avec un imprévu, C1 = 11 avec deux rebondissements, C2 = 13 à vitesse native. Elles se cochent toutes seules, avec un bilan étoilé à la fin. Le panneau des missions montre seulement la prochaine : touche-le pour voir toutes les missions et les mots utiles.
 
 Le personnage prend **la pose du lieu**, avec des meubles en hologramme : assis en face de toi à une table (entretien, café), derrière un comptoir (hôtel, aéroport, souk, bar à tapas, boulangerie, izakaya), assis sur des coussins autour d’une table basse (ryokan, désert), ou debout pour te servir pendant que tu es assis (restaurants).
 
@@ -51,6 +51,12 @@ Le personnage prend **la pose du lieu**, avec des meubles en hologramme : assis 
 - **Voyage au Japon** (suite) : au comptoir d’un izakaya à Osaka.
 - **Immersion au Maghreb** : négocier au souk de Marrakech, café à Tunis, marché d’Alger, déjeuner face à la mer à Alger, veillée dans le désert de Douz.
 - **Voyages autour du monde** : aéroport de Londres, tapas à Séville, Biergarten de Munich, raviolis à Pékin, trattoria en Toscane (italien), cantina à Mexico, palais à Jaipur, boulangerie à Paris (français).
+- **Vie quotidienne à l’étranger** : arrivée à l’hôtel, chez le médecin, marché couvert de Barcelone, valise perdue à l’aéroport, premier jour au bureau.
+- **Maghreb** (suite) : terrasse à Sidi Bou Saïd, balade à Chefchaouen, visite d’une kasbah, halte dans l’oasis de Taghit.
+- **Sénégal** (en français, avec quelques mots de wolof) : marché Sandaga à Dakar, le thiéboudiène chez Moussa, match de foot avec Malik (anglais).
+- **Contes et aventures (enfants)** : la forêt enchantée avec Pompon le lapin, le trésor de la grotte de cristal, le temple du feu, le roi lion Sultan, le thé chez Moka le chat, kung-fu avec Bambou le panda, histoire du soir avec Nyx, énigmes de Kitsu le renard, Garou le loup en Bavière, la lagune de Marine, le cerf-volant de Brise, le jardin d’Aurore. Et le Shinkansen avec Haruto, la fête des lanternes avec Lanlan.
+
+**Fond sonore** : chaque lieu a son ambiance (vagues, vent, grillons, feu de camp, oiseaux, brouhaha, pluie). Elle baisse toute seule pendant l’appel. Réglages > Décor > Fond sonore pour la couper ou changer le volume.
 
 Pendant l’appel : **corrections en direct** (ce que tu as dit → la bonne phrase), **mots nouveaux** ajoutés à ton carnet, et des boutons d’aide (💡 Indice, 🐢 Lentement, 🔁 Répète, 🇫🇷 Explique). L’onglet **Progrès** montre ta série de jours, tes minutes, ton carnet, et propose de réviser avec le personnage.
 
@@ -60,7 +66,7 @@ Les réglages sont rangés en 7 onglets avec une icône, tous visibles sur deux 
 
 Au premier lancement, une page **« Comment ça marche »** explique les boutons en une minute. Tu peux la revoir dans Réglages > Appli.
 
-- **Personnages** : 39 personnages en hologramme 3D. Filtre par pays avec les boutons du haut.
+- **Personnages** : 54 personnages, presque tous avec ton image (9 pays dont le Sénégal, plus les contes : Scheherazade, Samir, Salim, 6 animaux et 6 fées). Les animaux et les fées n’existent qu’en image. Filtre par pays avec les boutons du haut.
   - Contes : Scheherazade, Samir (barbu) et **Salim**, le prince au turban.
   - Pour chaque pays, un homme, une femme, un garçon et une fille :
     Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), Algérie (Rachid, Lynda, Idir, Thiziri), Chine (Wei, Mei, Xiaolong, Lanlan), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).

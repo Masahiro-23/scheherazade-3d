@@ -467,11 +467,15 @@ export class Avatar {
     // lip-sync
     // (visemes already follow the sound you hear, frame by frame; only a light smoothing here)
     const target = vis || { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    // the five vowel shapes never add up past 0.8: summed blend shapes tear a 3D mouth
+    let sum = 0;
     for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) {
       const tv = clamp(target[k] || 0, 0, 1);
       this.vis[k] = damp(this.vis[k], tv, tv > this.vis[k] ? 40 : 26, dt);
-      this.setExpr(k, this.vis[k] * (k === 'aa' ? 0.95 : 0.8));
+      sum += this.vis[k];
     }
+    const norm = sum > 0.8 ? 0.8 / sum : 1;
+    for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) this.setExpr(k, this.vis[k] * norm);
 
     // mood from what she says
     const txt = ctx.botTextTail || '';

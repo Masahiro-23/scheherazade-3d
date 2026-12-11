@@ -3,7 +3,9 @@ import { Stage } from './stage.js';
 import { loadAvatar } from './avatar.js';
 import { AudioEngine, b64FromBuffer } from './audio.js';
 import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample } from './live.js';
-import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt } from './scenarios.js';
+import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
+import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
+const sm = (sc) => missionsFor(sc, S.level);
 import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
 import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES, PIC_VARIANTS } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
@@ -23,7 +25,7 @@ const DEFAULTS = {
   key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv',
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
-  decor: 'nuit', decorDim: 60, match: false, country: 'all', tab: 'char',
+  decor: 'nuit', decorDim: 60, amb: true, ambVol: 35, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
   syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, tourDone: false,
 };
@@ -70,6 +72,11 @@ stage.setHolo(S.holo, S.keep / 100);
 stage.setFraming(S.framing);
 stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
 stage.setDecorDim(S.decorDim / 100);
+const amb = new Ambience();
+amb.on = S.amb !== false; amb.vol = (S.ambVol ?? 35) / 100;
+// browsers only allow sound after a tap
+addEventListener('pointerdown', () => amb.unlock(), { capture: true });
+document.addEventListener('visibilitychange', () => { if (amb.ctx) { if (document.hidden) amb.ctx.suspend(); else amb.ctx.resume(); } });
 applyDecor();
 applyLook();
 if (S.fp) stage.setFirstPerson(true);
@@ -78,7 +85,7 @@ function applyLook() {
   const L = { ...LOOK0, ...S.look };
   stage.setLook({ sat: L.sat / 100, contrast: L.contrast / 100, bright: L.bright / 100, glow: L.glow / 100 });
 }
-const usesPicture = (def) => !!(def && def.img && !S.as3d[def.id]);
+const usesPicture = (def) => !!(def && def.img && (def.no3d || !S.as3d[def.id]));
 // which of Hakim's pictures the character wears (several pictures = several outfits)
 function picId(def) {
   const v = PIC_VARIANTS[def.id];
@@ -95,6 +102,7 @@ const garmentHex = (def) => { const g = GARMENT_COLORS.find((c) => c[0] === S.co
 const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
   let d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
+  amb.play(ambienceFor(d.id));
   // your own hologram room, seen from inside: the empty hologram room all around you
   let pic = false; try { pic = usesPicture(currentChar()); } catch (_) {}
   if (d.id === 'nuit' && S.fp && pic) d = DECORS.find((x) => x.id === 'holo');
@@ -285,6 +293,7 @@ async function getModels() {
 let call = null;
 let review = false;
 async function startCall() {
+  amb.setDuck(0.4);
   if (inCall) return;
   if (!S.key) { openOnboard(); return; }
   inCall = true; window.__szInCall = true;
@@ -314,7 +323,7 @@ async function startCall() {
   const def = currentChar();
   const voice = S.voices[S.character] || def.voice;
   const scene = S.scene && SCENE_BY_ID[S.scene];
-  const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[S.lang] || LANGS.en).name }) : null;
+  const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[S.lang] || LANGS.en).name, level: S.level }) : null;
   const greet = review ? '(The review session starts now. Greet me in one short sentence and ask the first question.)' : scene ? '(I have just arrived in the scene. Open the scene now, in character.)' : '(The call has just started. Greet me now.)';
   call = { start: Date.now(), fixes: [], words: [], missions: new Set(), stars: 0, advice: '', turns: 0, scene: scene ? scene.id : null, review: !!review };
   session = new LiveSession({
@@ -394,6 +403,7 @@ function pushHistory(r, t) {
 }
 
 function endCall() {
+  amb.setDuck(1);
   const wasIn = inCall;
   inCall = false; window.__szInCall = false;
   if (wasIn && call) finishCall();
@@ -574,7 +584,7 @@ async function renderSettings() {
   for (const id of CHARACTER_ORDER) {
     const c = CHARACTERS[id];
     if (S.country !== 'all' && c.country !== S.country) continue;
-    const kind = c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme');
+    const kind = c.kind || (c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme'));
     grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
   }
   if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
@@ -624,12 +634,13 @@ async function renderSettings() {
     dg.appendChild(tile({ label, img, icon: '✦', pressed: S.decor === d.id, onClick: () => { if (S.decor === d.id) return; S.decor = d.id; save(); applyDecor(); if (usesPicture(currentChar())) loadCharacter(); renderSettings(); } }));
   }
   $('decorDim').value = S.decorDim;
+  $('ambToggle').checked = S.amb !== false; $('ambRange').value = S.ambVol ?? 35; $('ambKind').textContent = '(' + AMBIENCE_LABEL[ambienceFor(decorId())] + ')';
   const tc = $('tintChips'); tc.textContent = '';
   for (const t of TINTS) tc.appendChild(chip(t.label, S.tint === t.id, () => { S.tint = t.id; save(); stage.setTint(t.hex); renderSettings(); }, t.hex));
   $('holoToggle').checked = S.holo;
   const L = { ...LOOK0, ...S.look };
   $('satRange').value = L.sat; $('contrastRange').value = L.contrast; $('brightRange').value = L.bright; $('glowRange').value = L.glow;
-  $('as3dRow').hidden = !(def.img && def.base);
+  $('as3dRow').hidden = !(def.img && def.base && !def.no3d);
   $('as3dToggle').checked = !!S.as3d[def.id];
   $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D avec les tenues de tous les pays. Désactive pour revenir à son image.' : 'Pour lui mettre les tenues des autres pays (le personnage devient un modèle 3D)';
   $('decorNote').hidden = !pic;
@@ -709,6 +720,8 @@ for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel',
   });
 }
 $('matchToggle').addEventListener('change', (e) => { S.match = e.target.checked; save(); if (S.match) { matchLanguage(true); renderSettings(); } });
+$('ambToggle').addEventListener('change', (e) => { S.amb = e.target.checked; save(); amb.setOn(S.amb); amb.unlock(); });
+$('ambRange').addEventListener('input', (e) => { S.ambVol = +e.target.value; save(); amb.setVolume(S.ambVol / 100); });
 $('decorDim').addEventListener('input', (e) => { S.decorDim = +e.target.value; save(); stage.setDecorDim(S.decorDim / 100); });
 $('nameInput').addEventListener('change', (e) => { S.userName = e.target.value.trim() || 'Hakim'; save(); });
 $('voiceSel').addEventListener('change', (e) => { S.voices[S.character] = e.target.value; save(); restartIfInCall(); });
@@ -787,11 +800,11 @@ function onTool(name, a) {
   } else if (name === 'mission_done') {
     const sc = call.scene && SCENE_BY_ID[call.scene];
     const n = Math.round(+a.number);
-    if (!sc || !(n >= 1 && n <= sc.m.length) || call.missions.has(n)) return;
+    if (!sc || !(n >= 1 && n <= sm(sc).length) || call.missions.has(n)) return;
     call.missions.add(n);
     renderMissions();
     chime();
-    card(`✅ Mission accomplie : ${esc(sc.m[n - 1][0])}`, 'mission', 4500);
+    card(`✅ Mission accomplie : ${esc(sm(sc)[n - 1][0])}`, 'mission', 4500);
     if (stage.portrait) stage.portrait.anim.greet(); else if (stage.avatar) stage.avatar.playGesture('wave', false);
   } else if (name === 'scene_complete') {
     call.stars = Math.max(1, Math.min(5, Math.round(+a.stars || 3)));
@@ -807,16 +820,16 @@ function renderMissions() {
   $('sceneTitle').textContent = sc.title;
   const ol = $('missionList'); ol.textContent = '';
   const done = (i) => !!(call && call.scene === sc.id && call.missions.has(i + 1));
-  let next = sc.m.findIndex((_, i) => !done(i));
-  sc.m.forEach(([label], i) => {
+  let next = sm(sc).findIndex((_, i) => !done(i));
+  sm(sc).forEach(([label], i) => {
     const li = document.createElement('li');
     li.textContent = label;
     if (done(i)) li.classList.add('done');
     if (i === next) li.classList.add('next');
     ol.appendChild(li);
   });
-  const n = sc.m.filter((_, i) => done(i)).length;
-  const pr = document.createElement('span'); pr.className = 'prog'; pr.textContent = `${n}/${sc.m.length}`;
+  const n = sm(sc).filter((_, i) => done(i)).length;
+  const pr = document.createElement('span'); pr.className = 'prog'; pr.textContent = `${n}/${sm(sc).length}`;
   $('sceneTitle').appendChild(pr);
   $('sceneWords').textContent = 'Mots utiles :\n' + sc.words.join('\n');
 }
@@ -855,7 +868,18 @@ $('sceneQuit').addEventListener('click', quitScene);
 for (const id of ['sceneTitle', 'mMore', 'missionList']) $(id).addEventListener('click', () => $('missions').classList.toggle('open'));
 
 const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
+const LEVEL_NOTE = {
+  A1: 'A1 : 3 petites missions, phrases très courtes et lentes.',
+  A2: 'A2 : 4 missions simples du quotidien.',
+  B1: 'B1 : 6 missions, il faut faire des phrases complètes.',
+  B2: 'B2 : 9 missions avec un imprévu au milieu de la scène.',
+  C1: 'C1 : 11 missions, scène longue, deux rebondissements, il faut argumenter.',
+  C2: 'C2 : 13 missions, vitesse native, partenaire exigeant.',
+};
 function renderScenes() {
+  const lv = $('sceneLevel'); lv.textContent = '';
+  for (const l of LEVELS) lv.appendChild(chip(l, S.level === l, () => { S.level = l; save(); renderScenes(); restartIfInCall(); }));
+  $('sceneLevelNote').textContent = LEVEL_NOTE[S.level] || '';
   const box = $('sceneList'); box.textContent = '';
   for (const g of SCENE_GROUPS) {
     const sec = document.createElement('div'); sec.className = 'sgroup';
@@ -865,7 +889,7 @@ function renderScenes() {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'scard';
       const best = progress.best[sc.id];
-      b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + sc.char + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
+      b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + sc.char + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span><span class="defis">🎯 ${sm(sc).length} défis au niveau ${S.level}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
       b.addEventListener('click', () => startScene(sc.id));
       sec.appendChild(b);
     }
@@ -900,7 +924,7 @@ function finishCall() {
   progress.days[today()] = (progress.days[today()] || 0) + secs;
   const sc = c.scene && SCENE_BY_ID[c.scene];
   if (sc) {
-    const stars = c.stars || Math.max(1, Math.round((c.missions.size / sc.m.length) * 4));
+    const stars = c.stars || Math.max(1, Math.round((c.missions.size / sm(sc).length) * 4));
     c.stars = stars;
     progress.best[sc.id] = Math.max(progress.best[sc.id] || 0, stars);
   }
@@ -914,15 +938,15 @@ function showReport(c, secs) {
   let h = '<div class="rep">';
   if (sc) {
     h += `<p class="stars">${'★'.repeat(c.stars)}${'☆'.repeat(5 - c.stars)}</p>`;
-    h += `<p class="advice">${esc(c.advice || (c.missions.size === sc.m.length ? 'Bravo, toutes les missions sont accomplies !' : 'Continue, tu y es presque !'))}</p>`;
+    h += `<p class="advice">${esc(c.advice || (c.missions.size === sm(sc).length ? 'Bravo, toutes les missions sont accomplies !' : 'Continue, tu y es presque !'))}</p>`;
   }
   h += '</div><div class="stats">';
   h += `<div class="stat"><b>${mm}:${String(ss).padStart(2, '0')}</b><span>durée de l’appel</span></div>`;
   h += `<div class="stat"><b>${c.turns}</b><span>fois où tu as parlé</span></div>`;
-  if (sc) h += `<div class="stat"><b>${c.missions.size}/${sc.m.length}</b><span>missions accomplies</span></div>`;
+  if (sc) h += `<div class="stat"><b>${c.missions.size}/${sm(sc).length}</b><span>missions accomplies</span></div>`;
   h += `<div class="stat"><b>${c.words.length}</b><span>mots nouveaux</span></div>`;
   h += '</div>';
-  if (sc) h += '<h3>Missions</h3><div class="nb">' + sc.m.map(([l], i) => `<div class="item">${c.missions.has(i + 1) ? '✅' : '⬜'} ${esc(l)}</div>`).join('') + '</div>';
+  if (sc) h += '<h3>Missions</h3><div class="nb">' + sm(sc).map(([l], i) => `<div class="item">${c.missions.has(i + 1) ? '✅' : '⬜'} ${esc(l)}</div>`).join('') + '</div>';
   h += '<h3>Corrections</h3><div class="nb">' + (c.fixes.length ? c.fixes.map((f) => `<div class="item"><span class="was">${esc(f.said)}</span> → <b>${esc(f.correct)}</b>${f.tip ? `<small>${esc(f.tip)}</small>` : ''}</div>`).join('') : '<p class="empty">Aucune erreur notée. Bravo !</p>') + '</div>';
   if (c.words.length) h += '<h3>Nouveaux mots</h3><div class="nb">' + c.words.map((w) => `<div class="item"><b>${esc(w.word)}</b><small>${esc(w.meaning)}</small></div>`).join('') + '</div>';
   h += `<button class="btn primary" id="repAgain" type="button">${sc ? '🔁 Rejouer la scène' : '📞 Rappeler'}</button>`;
@@ -1045,7 +1069,7 @@ else if (!S.tourDone && !params.has('nokey') && !params.has('mockws')) setTimeou
 
 // test hooks (used by automated tests only)
 window.__sz = {
-  stage, audio, get session() { return session; }, S, startCall, endCall, sendTyped, toast,
+  stage, audio, amb, get session() { return session; }, S, startCall, endCall, sendTyped, toast,
   async show(id, outfit, decor) {
     S.character = id; if (outfit) S.outfits[id] = outfit; if (decor) { S.decor = decor; applyDecor(); }
     await loadCharacter();

@@ -192,7 +192,7 @@ const PORTRAIT_FRAG = `
 varying vec2 vUv;
 uniform sampler2D tImg; uniform vec2 imgSize; uniform float aspect; uniform vec3 view; uniform float time;
 uniform vec4 eyeL; uniform vec4 eyeR; uniform vec3 skinL; uniform vec3 skinR; uniform vec3 lash;
-uniform vec4 mouth; uniform vec3 mskin; uniform float om; uniform float blink; uniform float open; uniform float wide; uniform float talk;
+uniform vec4 mouth; uniform vec3 mskin; uniform float om; uniform float blink; uniform float open; uniform float wide; uniform float talk; uniform float shape;
 uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float breath; uniform float feetY;
 uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
 uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
@@ -241,49 +241,61 @@ void main(){
   bl /= 8.0; ha /= 8.0;
   eyeLid(col, p, eyeL, skinL);
   eyeLid(col, p, eyeR, skinR);
-  if (talk > 0.01 && om > 0.5) {
-    // picture drawn with an open smile: inside the drawn mouth only, the opening is squeezed up
-    // towards the upper lip as the voice gets quieter, and the freed space becomes skin.
-    // (no branches around the texture reads: they would leave thin seams on the GPU)
-    vec2 er = vec2(mouth.z * 1.14, mouth.w * 1.3 + 2.0);
-    float y0 = mouth.y - er.y;
-    float s = mix(1.0, mix(0.6, 1.1, clamp(open * 1.2, 0.0, 1.0)), talk);   // a drawn open smile never shuts: it breathes with the voice
-    float sx = mix(1.0, 0.9 + 0.1 * s + 0.06 * wide, talk);
-    vec2 q = vec2(mouth.x + (p.x - mouth.x) / sx, y0 + (p.y - y0) / s);
-    float inQ = 1.0 - smoothstep(0.86, 1.0, length((q - mouth.xy) / er));
-    // the freed space takes the colour of the skin just around the mouth, in the same direction
-    float dy = clamp((p.y - mouth.y) / er.y, -0.98, 0.98);
-    float hx = er.x * sqrt(1.0 - dy * dy) * 1.1 + 2.0;
-    float t = clamp((p.x - (mouth.x - hx)) / (2.0 * hx), 0.0, 1.0);
-    vec3 skin = mix(imgAt(vec2(mouth.x - hx, p.y), p), imgAt(vec2(mouth.x + hx, p.y), p), smoothstep(0.0, 1.0, t));
-    vec3 inner = mix(skin, imgAt(q, p), inQ);
-    float inP = 1.0 - smoothstep(0.75, 1.0, length((p - mouth.xy) / er));
-    col = mix(col, inner, inP);
-  } else if (talk > 0.01) {
-    // closed drawn mouth: the jaw drops a little (lower lip and chin slide down, the drawing is kept)
-    // and a small anime-style opening appears under the upper lip line
-    float hh = (mouth.z * 0.62 * open + 0.6) * talk;                 // opening height, in picture pixels
-    float hw = mouth.z * (0.58 + 0.22 * wide) * (0.8 + 0.2 * open);   // opening half-width
-    float y0 = mouth.y;                                               // the line between the lips
-    float fx = 1.0 - smoothstep(hw * 1.1, hw * 2.4, abs(p.x - mouth.x));
-    float below = p.y - y0;
-    float reach = hh + mouth.z * 1.6;
-    float fy = below <= 0.0 ? 0.0 : below < hh ? 1.0 : 1.0 - smoothstep(hh, reach, below);
-    float d = hh * fx * fy;
-    vec3 shifted = imgAt(p - vec2(0.0, d), p);
-    col = mix(col, shifted, step(0.001, d));
-    // the opening: half-ellipse hanging from the lip line
-    vec2 q = vec2((p.x - mouth.x) / hw, below / max(hh, 0.5));
-    float r = length(vec2(q.x, max(q.y, 0.0)));
-    float aa = 1.4 / max(hh, 1.0);
-    float inside = (1.0 - smoothstep(1.0 - aa, 1.0, r)) * smoothstep(-0.25, 0.0, q.y) * smoothstep(0.02, 0.12, open * talk);
-    vec3 dark = vec3(0.24, 0.05, 0.07);
-    vec3 tongue = vec3(0.80, 0.40, 0.42);
-    vec3 mc = mix(dark, tongue, smoothstep(0.5, 0.95, q.y) * (1.0 - smoothstep(0.55, 0.95, abs(q.x))) * smoothstep(0.35, 0.7, open));
-    mc = mix(mc, vec3(0.97, 0.96, 0.94), (1.0 - smoothstep(0.1, 0.26, q.y)) * step(0.0, q.y) * smoothstep(0.45, 0.8, open) * (1.0 - smoothstep(0.6, 0.9, abs(q.x))));
-    float rim = smoothstep(1.0 - aa * 2.5, 1.0 - aa, r) * (1.0 - smoothstep(1.0, 1.0 + aa, r)) * step(0.0, q.y);
-    col = mix(col, mc, inside);
-    col = mix(col, lash * 0.85, rim * inside * 0.7);
+  // Kuchi-paku mouth: clean drawn shapes swapped in, never a stretched picture
+  float sh = shape;
+  bool drawn = om > 0.5 ? sh < 1.5 : sh > 0.5;      // a drawn open smile is kept for the open shapes
+  if (drawn) {
+    float W = mouth.z, H = max(mouth.w, 5.0);
+    float y0 = mouth.y - (om > 0.5 ? H * 0.75 : 0.0);  // line between the lips (top of a drawn open smile)
+    float fw = max(fwidth(p.x), 0.35);
+    // 1. hide the drawn mouth under the skin around it (same row, left and right)
+    vec2 pr = om > 0.5 ? vec2(W * 1.2 + 3.0, max(H * 1.35, W * 0.7) + 3.0) : vec2(W * 1.18 + 3.0, H * 1.25 + 3.0);
+    vec2 pc = vec2(mouth.x, mouth.y);
+    float dyp = clamp((p.y - pc.y) / pr.y, -0.98, 0.98);
+    float dxp = clamp((p.x - pc.x) / pr.x, -0.98, 0.98);
+    float hx = pr.x * sqrt(1.0 - dyp * dyp) + 1.5;
+    float hy = pr.y * sqrt(1.0 - dxp * dxp) + 1.5;
+    // fill from the four edges of the patch, nearest edges weigh most (no streaks)
+    float wl = 1.0 / max(p.x - (pc.x - hx), 0.5), wr = 1.0 / max((pc.x + hx) - p.x, 0.5);
+    float wt = 0.3 / max(p.y - (pc.y - hy), 0.5), wb = 0.3 / max((pc.y + hy) - p.y, 0.5);
+    vec3 skin = (imgAt(vec2(pc.x - hx, p.y), p) * wl + imgAt(vec2(pc.x + hx, p.y), p) * wr
+               + imgAt(vec2(p.x, pc.y - hy), p) * wt + imgAt(vec2(p.x, pc.y + hy), p) * wb) / (wl + wr + wt + wb);
+    float inPatch = 1.0 - smoothstep(0.82, 1.0, length((p - pc) / pr));
+    col = mix(col, skin, inPatch);
+    // 2. the new shape, as a signed distance (picture pixels)
+    float rx, ry, cy, flatTop = 0.0;
+    if (sh < 0.5)      { rx = W * 0.92; ry = 1.0;        cy = y0; }                 // closed smile (only for drawn open smiles)
+    else if (sh < 1.5) { rx = W * 0.5;  ry = W * 0.2 + 1.0; cy = y0 + ry * 0.75; }
+    else if (sh < 2.5) { rx = W * 0.74; ry = W * 0.58 + 1.5; cy = y0; flatTop = 1.0; } // "A": D shape hanging from the lip line
+    else if (sh < 3.5) { rx = W * 0.36; ry = W * 0.42 + 1.5; cy = y0 + ry * 0.85; }  // "O"
+    else               { rx = W * 0.86; ry = W * 0.3 + 1.0;  cy = y0; flatTop = 1.0; } // "I": wide, teeth showing
+    vec2 q = vec2(p.x - mouth.x, p.y - cy);
+    float smile = 0.10 * W * (q.x / max(rx, 1.0)) * (q.x / max(rx, 1.0));        // corners lifted a little
+    float d;
+    if (flatTop > 0.5) {
+      vec2 e = vec2(q.x / rx, max(q.y + smile, 0.0) / ry);
+      float dl = (length(e) - 1.0) * min(rx, ry);
+      d = max(dl, -(q.y + smile));
+    } else if (sh < 0.5) {
+      float u = clamp(abs(q.x) / rx, 0.0, 1.0);
+      d = max(abs(q.y + smile * 1.6) - mix(1.1, 0.45, u * u), abs(q.x) - rx);
+    } else {
+      d = (length(vec2(q.x / rx, q.y / ry)) - 1.0) * min(rx, ry);
+    }
+    float inside = clamp(0.5 - d / fw, 0.0, 1.0);
+    float lw = max(1.15, fw * 0.9);
+    float line = clamp(0.5 - (abs(d) - lw * 0.5) / fw, 0.0, 1.0);
+    if (sh > 0.5) {
+      // inside: deep coral, a lighter tongue at the bottom, a clean white band of teeth for A and I
+      float vy = clamp((p.y - (cy - (flatTop > 0.5 ? 0.0 : ry))) / max(ry * (flatTop > 0.5 ? 1.0 : 2.0), 1.0), 0.0, 1.0);
+      vec3 mc = mix(vec3(0.36, 0.08, 0.11), vec3(0.86, 0.42, 0.44), smoothstep(0.55, 0.9, vy) * (1.0 - smoothstep(0.5, 0.95, abs(q.x) / rx)));
+      float teeth = (sh > 1.5 && sh < 2.5) ? 0.2 : (sh > 3.5 ? 0.55 : 0.0);
+      float tb = clamp(0.5 - (vy - teeth) * ry / fw, 0.0, 1.0) * step(0.01, teeth);
+      mc = mix(mc, vec3(0.98, 0.97, 0.95), tb);
+      col = mix(col, mc, inside);
+    }
+    if (sh < 0.5) col = mix(col, lash * 0.9, inside * 0.95);      // closed: one tapered ink line
+    else col = mix(col, lash * 0.9, line);
   }
   // clothes dyed in another colour: below the chin, on the character, where it is not skin
   if (garOn > 0.5) {
@@ -420,7 +432,7 @@ export class Stage {
       uniforms: {
         tImg: { value: null }, imgSize: { value: new THREE.Vector2(1, 1) }, aspect: { value: 1 }, view: { value: new THREE.Vector3() }, time: { value: 0 },
         eyeL: { value: new THREE.Vector4() }, eyeR: { value: new THREE.Vector4() }, skinL: { value: new THREE.Color() }, skinR: { value: new THREE.Color() }, lash: { value: new THREE.Color() },
-        mouth: { value: new THREE.Vector4() }, mskin: { value: new THREE.Color() }, om: { value: 0 }, blink: { value: 0 }, open: { value: 0 }, wide: { value: 0 }, talk: { value: 0 },
+        mouth: { value: new THREE.Vector4() }, mskin: { value: new THREE.Color() }, om: { value: 0 }, blink: { value: 0 }, open: { value: 0 }, wide: { value: 0 }, talk: { value: 0 }, shape: { value: 0 },
         headOff: { value: new THREE.Vector2() }, headC: { value: new THREE.Vector2() }, headR: { value: 100 }, breath: { value: 0 }, feetY: { value: 2000 },
         sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
         glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -907,7 +919,7 @@ export class Stage {
       if (p.cut) {
         a.update(avatarCtx);
         u.time.value = t;
-        u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk;
+        u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk; u.shape.value = a.shape || 0;
         u.headOff.value.set(a.head.x, a.head.y); u.breath.value = a.breath;
         u.glitch.value = this.glitchV * Math.min(1, this.look.glow * 1.5);
         u.flick.value = this.compMat.uniforms.flick.value;
@@ -917,7 +929,7 @@ export class Stage {
       const p = this.portrait, u = this.portMat.uniforms, a = p.anim;
       a.update(avatarCtx);
       u.time.value = t;
-      u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk;
+      u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk; u.shape.value = a.shape || 0;
       u.headOff.value.set(a.head.x, a.head.y); u.breath.value = a.breath;
       u.glitch.value = this.glitchV * Math.min(1, this.look.glow * 1.5);
       u.flick.value = this.compMat.uniforms.flick.value;

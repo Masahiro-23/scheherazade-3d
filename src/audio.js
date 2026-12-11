@@ -91,7 +91,7 @@ export class AudioEngine {
     this.vis = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, open: 0 };
     this.micLevel = 0;
     this.lastPush = 0;
-    this.lookahead = 0.02;            // open the mouth a hair before the sound, like animators do
+    this.lookahead = 0.035;           // open the mouth ~35 ms before the sound, like animators do
     this.frames = new Float32Array(RING * 6);
     this.pushed = 0;                  // samples (24 kHz) handed to the player
     this.carry = new Float32Array(FRAME);

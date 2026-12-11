@@ -531,7 +531,7 @@ const BASE = {
 };
 const PANEL_PATTERNS = ['vest', 'jacket', 'bodice', 'suspenders', 'kimono', 'gold', 'kabyle', 'tang'];
 
-export const SKINS = { light: null, fair: '#fff0e6', olive: '#f0d2b4', tan: '#e2b48e', brown: '#c99572', warm: '#f2cfb0' };
+export const SKINS = { light: null, fair: '#fff0e6', olive: '#f0d2b4', tan: '#e2b48e', brown: '#c99572', warm: '#f2cfb0', dark: '#9a6448' };
 
 function matsByPrefix(av, prefix) {
   return av.materials.filter((m) => m.name && m.name.startsWith(prefix) && !m.name.includes('Outline'));
