@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612122251">
+<link rel="stylesheet" href="style.css?v=202612122351">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -172,6 +172,11 @@
         <div class="chips" id="garChips"></div>
         <div class="row"><span>Autre couleur, au choix</span><input type="color" id="garPicker" value="#4cc9ff" aria-label="Choisir une couleur"></div>
         <p class="small muted">Seuls les vêtements changent de couleur : le visage, les mains et les cheveux restent comme sur l’image.</p>
+        <div id="hairBox">
+          <p class="small muted">Couleur des cheveux :</p>
+          <div class="chips" id="hairChips"></div>
+          <div class="row"><span>Autre couleur de cheveux</span><input type="color" id="hairPicker" value="#d9b25c" aria-label="Choisir la couleur des cheveux"></div>
+        </div>
       </div>
       <div class="pane" data-pane="scene" hidden>
         <div class="row"><span>Intensité des couleurs</span><input type="range" id="satRange" min="0" max="160" step="5"></div>
@@ -241,7 +246,7 @@
         <h3>Offres</h3>
         <div class="offers" id="offers">
           <div class="offer"><b>Gratuit</b><span class="price">0 €</span><ul><li>Conversations avec ta clé Google</li><li>Tous les personnages</li><li>Scènes niveaux A1 à B1</li></ul></div>
-          <div class="offer hot"><b>Premium</b><span class="price">9,99 € / mois</span><ul><li>Les 45 scènes et toutes les langues</li><li>Défis B2 à C2 (jusqu’à 13 missions, imprévus)</li><li>Contes pour enfants : animaux et fées</li><li>Coach de prononciation et bilans détaillés</li><li>Fonds sonores des lieux</li></ul><small>Offert pendant la période de lancement</small></div>
+          <div class="offer hot"><b>Premium</b><span class="price">9,99 € / mois</span><ul><li>Les 51 scènes et toutes les langues</li><li>Défis B2 à C2 (jusqu’à 15 missions, imprévus)</li><li>Contes pour enfants : animaux et fées</li><li>Coach de prononciation et bilans détaillés</li><li>Fonds sonores des lieux</li></ul><small>Offert pendant la période de lancement</small></div>
           <div class="offer"><b>Professionnel</b><span class="price">dès 49,99 € / mois</span><ul><li>Espace pédagogique</li><li>Suivi des élèves</li><li>Scènes métier sur mesure (hôtel, santé, aéroport)</li><li>Hologrammes aux couleurs de l’établissement</li></ul><small>Sur demande</small></div>
         </div>
         <h3>Appli</h3>
@@ -272,6 +277,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612122251" type="module"></script>
+<script src="app.js?v=202612122351" type="module"></script>
 </body>
 </html>
