@@ -6,6 +6,7 @@ export const SCENE_GROUPS = [
   { id: 'pro', label: 'Monde professionnel', icon: '💼' },
   { id: 'maghreb', label: 'Immersion au Maghreb', icon: '🌙' },
   { id: 'voyage', label: 'Voyages autour du monde', icon: '✈️' },
+  { id: 'italie', label: 'Dolce vita en Italie', icon: '🇮🇹' },
   { id: 'quotidien', label: 'Vie quotidienne à l’étranger', icon: '🏙️' },
   { id: 'afrique', label: 'Sénégal', icon: '🇸🇳' },
   { id: 'contes', label: 'Contes et aventures (enfants)', icon: '✨' },
@@ -88,21 +89,21 @@ export const SCENES = [
     id: 'mg-alger', pose: 'counter', group: 'maghreb', title: 'Au marché d’Alger', lang: 'dz', char: 'rachid', decor: 'marche', outfit: 'dz',
     role: 'a joking fruit and vegetable seller at a market in Algiers.',
     intro: 'Tu fais tes courses au marché d’Alger. Rachid vend des fruits et légumes.',
-    m: [['Saluer (salam, wach rak ?)', 'greets in Algerian Darija'],
+    m: [['Saluer à l’algéroise (salam, wesh rak ?)', 'greets in Algiers Darija (salam, wesh rak? labas?)'],
       ['Demander des fruits ou légumes', 'asks for some fruit or vegetables'],
       ['Dire la quantité (kilo, nos kilo)', 'says a quantity'],
       ['Demander le prix et remercier', 'asks the price (bchhal ?) and thanks (saha / y3aychek)']],
-    words: ['واش راك wach rak : comment ça va ?', 'نص كيلو nos kilo : un demi-kilo', 'صحّة saha : merci, bravo'],
+    words: ['وش راك wesh rak : comment ça va ?', 'نص كيلو nos kilo : un demi-kilo', 'صحّة saha : merci, bravo'],
   },
   {
     id: 'mg-terrasse', pose: 'serve', group: 'maghreb', title: 'Déjeuner face à la mer à Alger', lang: 'dz', char: 'rachid', decor: 'dz', outfit: 'dz',
     role: 'the warm, joking waiter of a restaurant terrace overlooking the sea in Algiers.',
     intro: 'Tu t’installes sur une terrasse face à la mer, à Alger. Rachid est le serveur.',
     m: [['Saluer et demander une table', 'greets and asks for a table'],
-      ['Demander ce qu’il y a à manger', 'asks what there is to eat (wach kayen ?)'],
+      ['Demander ce qu’il y a à manger', 'asks what there is to eat (wesh kayen ?)'],
       ['Commander un plat et un thé', 'orders a dish and a tea'],
       ['Dire que c’était bon et payer', 'says it was good (bnin) and asks to pay']],
-    words: ['واش كاين wach kayen : qu’est-ce qu’il y a ?', 'بنين bnin : délicieux', 'أتاي atay : thé'],
+    words: ['وش كاين wesh kayen : qu’est-ce qu’il y a ?', 'بنين bnin : délicieux', 'تاي tay : thé'],
   },
   {
     id: 'vo-aeroport', pose: 'counter', group: 'voyage', title: 'À l’aéroport de Londres', lang: 'en', char: 'charlotte', decor: 'aeroport',
@@ -145,7 +146,7 @@ export const SCENES = [
     words: ['你好 nǐ hǎo : bonjour', '饺子 jiǎozi : raviolis', '买单 mǎi dān : l’addition · 谢谢 xièxie : merci'],
   },
   {
-    id: 'vo-toscane', pose: 'serve', group: 'voyage', title: 'Dîner dans une trattoria en Toscane', lang: 'it', char: 'louis', decor: 'it',
+    id: 'vo-toscane', pose: 'serve', group: 'italie', title: 'Dîner dans une trattoria en Toscane', lang: 'it', char: 'louis', decor: 'it',
     role: 'Louis, a Frenchman who fell in love with Italy and now runs a small trattoria in Tuscany. You speak Italian with the learner (a few French words only if they are lost).',
     intro: 'Tu entres dans une trattoria en Toscane. Louis, le patron, t’accueille.',
     m: [['Saluer et demander une table', 'greets and asks for a table (un tavolo per uno)'],
@@ -303,7 +304,7 @@ export const SCENES = [
       ['Demander ce qu’on peut visiter', 'asks what there is to visit'],
       ['Remercier en algérien', 'thanks in Algerian (saha, yaatik saha)']],
     hard: [['Demander comment on cultive les palmiers', 'asks how the palm trees are grown or watered'], ['Organiser une balade dans les dunes', 'organises a walk in the dunes for tomorrow']],
-    words: ['Rani 3atchan : j’ai soif', 'Wach kayen ? : qu’est-ce qu’il y a ?', 'Saha : merci'],
+    words: ['Rani 3atchan : j’ai soif', 'Dork : maintenant', 'Wesh kayen ? : qu’est-ce qu’il y a ?', 'Saha : merci'],
   },
   // ---- Senegal (in French) ----
   {
@@ -495,6 +496,74 @@ export const SCENES = [
     hard: [['Résoudre une devinette de lanterne', 'solves a lantern riddle'], ['Dire ce que tu manges pendant les fêtes', 'says what they eat during festivals']],
     words: ['红色 hóngsè : rouge', '好漂亮 hǎo piàoliang : c’est très beau', '节日快乐 jiérì kuàilè : bonne fête'],
   },
+  // ---- Italie ----
+  {
+    id: 'it-caffe', pose: 'counter', group: 'italie', title: 'Un caffè au comptoir à Rome', lang: 'it', char: 'lucia', decor: 'piazza',
+    role: 'Lucia, the quick, chatty barista of a little bar on a piazza in Rome. Romans drink their coffee standing at the counter; you joke and talk fast.',
+    intro: 'Tu entres dans un petit bar sur une piazza de Rome. Lucia est derrière le comptoir.',
+    m: [['Saluer et commander un café', 'greets (buongiorno) and orders a coffee (un caffè / un cappuccino, per favore)'],
+      ['Demander quelque chose à manger', 'orders something to eat (un cornetto, un tramezzino)'],
+      ['Demander combien ça coûte', 'asks the price (quanto costa? / quant’è?)'],
+      ['Payer et dire au revoir', 'pays and says goodbye (grazie, arrivederci / ciao)']],
+    hard: [['Demander une adresse à visiter dans le quartier', 'asks for a place to visit nearby and understands the directions'], ['Parler de ce que tu as vu à Rome', 'tells what they saw or did in Rome, using the passato prossimo']],
+    words: ['un caffè, per favore : un café, s’il vous plaît', 'quant’è? : combien je vous dois ?', 'un cornetto : un croissant'],
+  },
+  {
+    id: 'it-mercato', pose: 'counter', group: 'italie', title: 'Au marché de Campo de’ Fiori', lang: 'it', char: 'louis', decor: 'marche',
+    role: 'Luigi (the learner may call you Louis), a loud, cheerful fruit and vegetable seller at the Campo de’ Fiori market in Rome, who loves to praise his tomatoes and to bargain.',
+    intro: 'Tu fais le marché à Campo de’ Fiori, à Rome. Le marchand vante ses produits.',
+    m: [['Saluer et dire ce que tu cherches', 'greets and says what they are looking for (cerco… / vorrei…)'],
+      ['Demander une quantité', 'asks for a quantity (un chilo di…, mezzo chilo, tre…)'],
+      ['Demander si c’est de saison ou local', 'asks if it is in season or local (è di stagione? viene da qui?)'],
+      ['Demander le prix total et payer', 'asks the total (quanto fa in tutto?) and pays']],
+    hard: [['Négocier un petit prix', 'bargains politely for a small discount (mi fa uno sconto?)'], ['Demander une recette avec ces produits', 'asks how to cook something with what they bought and reacts to the recipe']],
+    words: ['vorrei un chilo di pomodori : je voudrais un kilo de tomates', 'è di stagione? : c’est de saison ?', 'quanto fa in tutto? : ça fait combien en tout ?'],
+  },
+  {
+    id: 'it-firenze', pose: 'stand', group: 'italie', title: 'Visite guidée à Florence', lang: 'it', char: 'camille', decor: 'piazza',
+    role: 'Camilla (the learner may say Camille), a passionate tour guide in Florence who shows the city to the learner, tells short stories about the Duomo, the Ponte Vecchio and the Medici, and asks what they want to see.',
+    intro: 'Camille, guide à Florence, te fait visiter la ville.',
+    m: [['Te présenter et dire d’où tu viens', 'introduces themselves and says where they come from (mi chiamo…, sono francese)'],
+      ['Dire ce que tu veux voir', 'says what they want to visit (vorrei vedere…)'],
+      ['Poser une question sur un monument', 'asks a question about a monument (quando è stato costruito? chi…?)'],
+      ['Demander où manger un bon gelato', 'asks where to eat a good gelato or a typical dish']],
+    hard: [['Donner ton avis sur l’art ou l’architecture', 'gives and explains their opinion about art or architecture'], ['Organiser le programme de l’après-midi', 'plans the afternoon with the guide (prima…, poi…, alla fine…)']],
+    words: ['mi chiamo… : je m’appelle…', 'vorrei vedere il Duomo : je voudrais voir le Duomo', 'dove si mangia bene? : où est-ce qu’on mange bien ?'],
+  },
+  {
+    id: 'it-gelato', pose: 'counter', group: 'italie', title: 'La gelateria de Mia', lang: 'it', char: 'mia', decor: 'piazza',
+    role: 'Mia, a cheerful 8-year-old girl who helps her nonno at the family gelateria on a piazza in Naples. You talk like a happy child, love describing the flavours and ask the learner lots of questions.',
+    intro: 'Sur une piazza de Naples, Mia aide son grand-père à la gelateria. Choisis ta glace !',
+    m: [['Saluer Mia', 'greets Mia (ciao!)'],
+      ['Choisir deux parfums', 'chooses two flavours (fragola, cioccolato, pistacchio, limone…)'],
+      ['Choisir cono ou coppetta', 'says cone or cup (un cono / una coppetta)'],
+      ['Dire si c’est bon et remercier', 'says if it is good (è buonissimo!) and thanks']],
+    hard: [['Demander à Mia son parfum préféré', 'asks Mia her favourite flavour and why'], ['Raconter ta glace préférée en France', 'describes their favourite ice cream at home']],
+    words: ['un cono con fragola e limone : un cornet fraise et citron', 'una coppetta : un petit pot', 'è buonissimo! : c’est délicieux !'],
+  },
+  // ---- Alger ----
+  {
+    id: 'dz-taxi', pose: 'stand', group: 'maghreb', title: 'En taxi dans Alger', lang: 'dz', char: 'rachid', decor: 'dz', outfit: 'dz',
+    role: 'Rachid, a talkative Algiers taxi driver (a true Dziri, born in Bab El Oued) who drives the learner from the Grande Poste to Notre-Dame d’Afrique, comments the traffic, football (MCA, USMA) and life in Algiers, always in Algiers Darija.',
+    intro: 'Tu montes dans un taxi à la Grande Poste, à Alger. Rachid, le chauffeur, adore parler.',
+    m: [['Saluer à l’algéroise (wesh rak ?)', 'greets the Algiers way (salam, wesh rak? / labas?)'],
+      ['Dire où tu veux aller', 'says where they want to go (nheb nrouh l…)'],
+      ['Demander combien de temps ou le prix', 'asks how long or how much (chhal?)'],
+      ['Payer et remercier (yaatik saha)', 'pays and thanks the Algiers way (yaatik saha / saha)']],
+    hard: [['Parler de foot ou de la ville avec lui', 'chats about football or Algiers for a few turns'], ['Lui demander un bon coin pour manger', 'asks for a good place to eat (win nakoul mlih?) and understands the answer']],
+    words: ['وش راك wesh rak : ça va ?', 'نحب نروح لـ… nheb nrouh l… : je veux aller à…', 'يعطيك الصحة yaatik saha : merci (bon courage)', 'دُرك dork : maintenant'],
+  },
+  {
+    id: 'dz-casbah', pose: 'low', group: 'maghreb', title: 'Café dans la Casbah d’Alger', lang: 'dz', char: 'lynda', decor: 'terrasse',
+    role: 'Lynda, who grew up in the Casbah of Algiers, welcomes the learner in a little café of the Casbah, serves mint tea and qalb el louz, tells the history of the Casbah and speaks pure Algiers Darija (dziria) with a few French words, the way people in Algiers really talk.',
+    intro: 'Lynda t’invite dans un petit café de la Casbah d’Alger, avec thé et qalb el louz.',
+    m: [['Saluer et demander des nouvelles', 'greets and asks how she is (wesh raki? labas?)'],
+      ['Commander un thé ou un café', 'orders a tea or a coffee (jibli wahed el qahwa / wahed tay)'],
+      ['Dire que c’est bon (bnin !)', 'says it is delicious (bnin! / mlih bezzaf)'],
+      ['Poser une question sur la Casbah', 'asks something about the Casbah or its history']],
+    hard: [['Raconter ta journée à Alger', 'tells what they did today in Algiers, in the past'], ['Proposer de se revoir demain', 'suggests meeting again tomorrow (ghodwa) and agrees on a time']],
+    words: ['واش راكي wesh raki : ça va ? (à une femme)', 'بنين bnin : délicieux', 'بزّاف bezzaf : beaucoup', 'غدوة ghodwa : demain'],
+  },
 ];
 
 export const SCENE_BY_ID = Object.fromEntries(SCENES.map((s) => [s.id, s]));
@@ -523,13 +592,23 @@ export const HARD = {
   'vo-boulangerie': [['Demander ce qui vient de sortir du four', 'asks what just came out of the oven'], ['Commander un gâteau pour un anniversaire', 'orders a cake for a birthday']],
 };
 
-// General challenges, added to every scene as the level goes up.
+// General challenges, added to every scene as the level goes up (the higher the level, the more to tick).
 const GEN = {
+  A2: [
+    ['Dire ce que tu aimes ou n’aimes pas', 'says what they like or dislike (I like / I don’t like) in the scene'],
+    ['Poser une question simple au personnage', 'asks the character one simple question (where, what, how much, when)'],
+    ['Donner un chiffre ou une heure', 'says a number, a price or a time correctly'],
+    ['Dire merci et au revoir naturellement', 'thanks the character and says goodbye naturally'],
+  ],
   B1: [
     ['Poser une question personnelle et réagir', 'asks the character a personal question and reacts to the answer'],
     ['Justifier un choix (parce que…)', 'justifies a choice with a reason (because…)'],
     ['Raconter quelque chose au passé', 'tells something that happened, using a past tense correctly'],
     ['Dire une phrase de plus de 12 mots', 'says at least one long, correct sentence (12 words or more)'],
+    ['Parler de tes projets (futur)', 'talks about a plan or the future (I am going to / I will)'],
+    ['Décrire quelque chose en détail', 'describes a thing, a person or a place with at least three details'],
+    ['Exprimer un sentiment', 'says how they feel and why (happy, surprised, worried…)'],
+    ['Demander un conseil et le suivre', 'asks the character for advice and reacts to it'],
   ],
   B2: [
     ['Donner ton avis et l’argumenter', 'gives an opinion and supports it with arguments'],
@@ -537,6 +616,9 @@ const GEN = {
     ['Parler poliment au conditionnel', 'uses polite conditional forms (I would like, could you)'],
     ['Comparer deux options', 'compares two options (better than, as… as)'],
     ['Faire reformuler au lieu de rester bloqué', 'asks for clarification or rephrases instead of staying silent'],
+    ['Faire une hypothèse (si…)', 'makes a hypothesis with if (if I had…, I would…)'],
+    ['Exprimer un désaccord poliment', 'disagrees politely with something the character says'],
+    ['Proposer une solution', 'proposes a concrete solution to a problem in the scene'],
   ],
   C1: [
     ['Négocier et obtenir un petit avantage', 'negotiates and obtains something extra (a discount, an upgrade, a favour)'],
@@ -546,33 +628,53 @@ const GEN = {
     ['Faire de l’humour', 'makes a joke or a witty remark that fits the situation'],
     ['Résumer ce qui a été décidé à la fin', 'summarises what was agreed at the end'],
     ['Convaincre ton interlocuteur de changer d’avis', 'convinces the character to change their mind about something you disagree on'],
+    ['Parler d’un sujet de société lié à la scène', 'discusses a wider topic linked to the scene (culture, work, environment, tourism) for several turns'],
+  ],
+  C2: [
+    ['Changer de registre (familier ↔ soutenu)', 'switches register on purpose (casual then formal, or the reverse) and does it right'],
+    ['Utiliser l’ironie ou le second degré', 'uses irony or understatement that the character understands'],
+    ['Rebondir sur un rebondissement inattendu', 'reacts fluently to a sudden twist that you introduce, without hesitating long'],
+    ['Employer un proverbe ou une référence culturelle', 'uses a proverb or a cultural reference of the language naturally'],
+    ['Défendre un point de vue contre tes objections', 'defends a point of view against two of your objections in a row'],
+    ['Expliquer quelque chose de complexe simplement', 'explains something complex (a process, a rule, a feeling) clearly and precisely'],
   ],
 };
-const pick = (arr, n, seed) => {
-  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const out = []; for (let i = 0; i < Math.min(n, arr.length); i++) out.push(arr[(h + i * 3) % arr.length]);
-  return [...new Set(out)];
-};
-// How many missions at each level: A1 3 short ones … C1/C2 about 11-12.
+// a fixed shuffle per scene, so the same scene always shows the same challenges at a given level
+function pick(arr, n, seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 13), 1103515245) + 12345 >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, Math.min(n, a.length));
+}
+// How many missions to tick at each level: A1 4 · A2 5 · B1 8 · B2 10 · C1 12 · C2 15.
+export const MISSION_COUNT = { A1: 4, A2: 5, B1: 8, B2: 10, C1: 12, C2: 15 };
 export function missionsFor(scene, level) {
   const m = scene.m, hard = scene.hard || HARD[scene.id] || [], id = scene.id;
-  switch (level) {
-    case 'A1': return m.slice(0, 3);
-    case 'A2': return m;
-    case 'B1': return [...m, ...hard.slice(0, 1), ...pick(GEN.B1, 1, id)];
-    case 'B2': return [...m, ...hard.slice(0, 2), ...pick(GEN.B1, 1, id), ...pick(GEN.B2, 2, id)];
-    case 'C1': return [...m, ...hard, ...pick(GEN.B2, 2, id), ...pick(GEN.C1, 3, id)];
-    default: return [...m, ...hard, ...pick(GEN.B2, 2, id), ...pick(GEN.C1, 4, id), ...pick(GEN.B1, 1, id)];
-  }
+  const plan = {
+    A1: [[m, 4]],
+    A2: [[m, 4], [pick(GEN.A2, 4, id), 1]],
+    B1: [[m, 4], [hard, 1], [pick(GEN.B1, 8, id), 3]],
+    B2: [[m, 4], [hard, 2], [pick(GEN.B1, 8, id), 2], [pick(GEN.B2, 8, id), 2]],
+    C1: [[m, 4], [hard, 2], [pick(GEN.B1, 8, id), 1], [pick(GEN.B2, 8, id), 2], [pick(GEN.C1, 8, id), 3]],
+    C2: [[m, 4], [hard, 2], [pick(GEN.B1, 8, id), 1], [pick(GEN.B2, 8, id), 2], [pick(GEN.C1, 8, id), 3], [pick(GEN.C2, 6, id), 3]],
+  }[level] || [[m, 4]];
+  const out = [];
+  for (const [list, n] of plan) out.push(...list.slice(0, n));
+  // a scene with fewer missions of its own is filled up with challenges of its level
+  const want = MISSION_COUNT[level] || 4;
+  const fill = { A1: GEN.A2, A2: GEN.A2, B1: GEN.B1, B2: GEN.B2, C1: GEN.C1, C2: GEN.C2 }[level] || GEN.A2;
+  for (const g of pick(fill, fill.length, id + 'f')) { if (out.length >= want) break; if (!out.includes(g)) out.push(g); }
+  return out.slice(0, want);
 }
 export function levelStyle(level) {
   return {
-    A1: 'LEVEL A1: very short, slow sentences (8 words max), simple words, offer two choices when you ask something, celebrate every success. Keep the scene short.',
-    A2: 'LEVEL A2: short, clear sentences, everyday words, one question at a time. Help a little when needed.',
-    B1: 'LEVEL B1: natural sentences at a moderate pace. Ask open questions and expect full sentences, not single words.',
-    B2: 'LEVEL B2: speak naturally, at normal speed. Bring a small unexpected problem into the scene halfway through. Do not accept one-word answers: ask why, how, what if.',
-    C1: 'LEVEL C1: speak like a native at full speed, with idioms and humour. The scene is long and rich: bring two complications one after the other, disagree politely at least once, and expect detailed, nuanced answers.',
-    C2: 'LEVEL C2: native speed and register, irony, idioms, fast twists. Be a demanding partner: push back, change your mind, test their precision.',
+    A1: 'LEVEL A1: very short, slow sentences (8 words max), simple words, offer two choices when you ask something, celebrate every success. The scene lasts about 8 to 10 exchanges.',
+    A2: 'LEVEL A2: short, clear sentences, everyday words, one question at a time. Help a little when needed. The scene lasts about 12 exchanges: after the first missions, add one small new step to the situation.',
+    B1: 'LEVEL B1: natural sentences at a moderate pace. Ask open questions and expect full sentences, not single words. The scene is a real conversation of about 20 exchanges, in two parts: once the first missions are done, move the story on (a new person arrives, you go somewhere else, a small problem appears).',
+    B2: 'LEVEL B2: speak naturally, at normal speed. The scene lasts about 25 exchanges in two or three parts. Bring a small unexpected problem halfway through. Do not accept one-word answers: ask why, how, what if.',
+    C1: 'LEVEL C1: speak like a native at full speed, with idioms and humour. The scene is long and rich (30 exchanges or more, three parts): bring two complications one after the other, disagree politely at least once, open a discussion on a wider topic linked to the place, and expect detailed, nuanced answers.',
+    C2: 'LEVEL C2: native speed and register, irony, idioms, fast twists. A long, demanding scene (35 exchanges or more): push back, change your mind, test their precision, switch register, and keep the conversation going deep until every mission is done.',
   }[level] || '';
 }
 
@@ -587,6 +689,7 @@ export function scenePrompt(scene, s) {
     'Never list the missions aloud. Create the situations that let the learner accomplish them (ask, offer, react).',
     'Each time the learner clearly accomplishes a mission, call the function mission_done with its number, without mentioning it.',
     'If the learner is stuck for a while, give a tiny hint inside the scene (or a short French whisper if they are really lost).',
+    'Never close the scene before ALL missions are done: if some are left, keep the story going and create the situations for them.',
     'When all missions are done, close the scene warmly in character in one or two sentences, then call scene_complete with a score from 1 to 5 stars and one short encouraging sentence in French about what to improve.',
     `Start the call by opening the scene in character with one short sentence in ${s.langName}, as if the learner just arrived.`,
   ];

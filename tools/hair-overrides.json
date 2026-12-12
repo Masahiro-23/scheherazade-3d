@@ -1,0 +1,23 @@
+{
+ "javier": {
+  "hat": 0.85
+ },
+ "lukas": {
+  "hat": 0.95
+ },
+ "charlotte": {
+  "T": 22,
+  "hat": 0.6
+ },
+ "nyx": {
+  "T": 9,
+  "chest": 1.25
+ },
+ "givre": {
+  "T": 11,
+  "wide": 1.5
+ },
+ "aurore": {
+  "T": 30
+ }
+}

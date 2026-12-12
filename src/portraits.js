@@ -164,23 +164,26 @@ export class PortraitAnim {
     this.blink = bt < 0.06 ? bt / 0.06 : bt < 0.18 ? 1 - (bt - 0.06) / 0.12 : 0;
     // mouth from the sound you hear
     const v = ctx.visemes || {};
-    const o = clamp(Math.max(v.aa || 0, (v.oh || 0) * 0.85, (v.ou || 0) * 0.55, (v.ih || 0) * 0.55, (v.ee || 0) * 0.5), 0, 1);
+    const o = clamp(v.open || Math.max(v.aa || 0, v.oh || 0, v.ou || 0, v.ih || 0, v.ee || 0), 0, 1);
     const w = clamp((v.ee || 0) + (v.ih || 0) * 0.6 - (v.ou || 0) * 0.8 - (v.oh || 0) * 0.4, -1, 1);
     this.open = damp(this.open, o, o > this.open ? 40 : 26, dt);
     this.wide = damp(this.wide, w, 20, dt);
     this.talk = damp(this.talk, ctx.speaking ? 1 : 0, ctx.speaking ? 14 : 3, dt);
-    // Kuchi-paku, like in anime: a few clean mouth shapes, each held at least ~90 ms (11 images/s)
+    // Kuchi-paku, like in anime: a few clean mouth shapes, each held a short while (no flicker)
     // 0 closed (the picture itself) · 1 slightly open · 2 open "A/E" · 3 round "O/U" · 4 wide "I"
     let want = 0;
-    if (ctx.speaking && o > 0.1) {
-      const round = (v.ou || 0) + (v.oh || 0) * 0.8, flat = (v.ee || 0) + (v.ih || 0) * 0.8, a = v.aa || 0;
-      if (o < 0.34) want = 1;
-      else if (round > a * 0.9 && round > flat) want = 3;
-      else if (flat > a * 1.05 && o < 0.75) want = 4;
-      else want = 2;
+    if (ctx.speaking && o > 0.12) {
+      const sum = (v.aa || 0) + (v.ih || 0) + (v.ou || 0) + (v.ee || 0) + (v.oh || 0) + 1e-6;
+      const a = (v.aa || 0) / sum, round = ((v.ou || 0) + (v.oh || 0)) / sum, flat = ((v.ee || 0) + (v.ih || 0) * 0.9) / sum;
+      if (o < 0.3) want = round > 0.5 ? 3 : 1;
+      else if (round > 0.45 && round >= a) want = 3;
+      else if (flat > 0.5 && a < 0.35) want = 4;
+      else want = o < 0.45 && a < 0.4 ? 1 : 2;
     }
     this.shapeHold = (this.shapeHold || 0) - dt;
-    if (want !== this.shape && this.shapeHold <= 0) { this.shape = want; this.shapeHold = 0.09; }
+    // lips close at once for m, b, p and between words (only a very short hold), other shapes hold ~80 ms
+    const closing = want === 0 && this.shape !== 0 && this.shapeHold < 0.04;
+    if (want !== this.shape && (this.shapeHold <= 0 || closing)) { this.shape = want; this.shapeHold = want === 0 ? 0.05 : 0.08; }
     if (this.shape === undefined) this.shape = 0;
     // head: idle sway, nods while listening, livelier while talking, hello tilt
     const sp = ctx.speaking ? 1 : 0;

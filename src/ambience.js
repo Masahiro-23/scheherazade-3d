@@ -3,20 +3,36 @@
 // (first launch offline), the older sounds made on the fly are used instead.
 // Also plays the three small interface sounds (hologram appears, mission done, microphone opens).
 
-const KIND_BY_DECOR = {
-  nuit: 'mer-nuit', holo: 'holo', tn: 'mer-nuit', dz: 'mer-nuit', terrasse: 'mer-nuit', ma: 'souk', souk: 'souk', marche: 'souk',
-  desert: 'desert', oasis: 'desert', kasbah: 'desert', chaouen: 'souk', fr: 'cafe', boulangerie: 'cafe', gb: 'pluie',
-  de: 'cafe', jp: 'kyoto', tokyo: 'ville', izakaya: 'cafe', ryokan: 'kyoto', cn: 'cafe', es: 'cafe', tapas: 'cafe',
-  piazza: 'cafe', it: 'cafe', mx: 'cafe', in: 'souk', aeroport: 'hall', hotel: 'hall', bureau: 'hall', medecin: 'hall',
-  foret: 'foret', grotte: 'grotte', temple: 'feu',
-};
+// Every décor has its own loop (amb-<décor>.mp3, real field recordings mixed by tools/ambiences.py),
+// plus a few sounds of that place played now and then (a temple bell, the call to prayer, a crossing signal…).
+const OWN = ['tokyo', 'jp', 'ryokan', 'izakaya', 'tn', 'terrasse', 'dz', 'ma', 'souk', 'marche', 'chaouen', 'kasbah', 'desert', 'oasis',
+  'fr', 'boulangerie', 'gb', 'de', 'cn', 'es', 'tapas', 'piazza', 'it', 'mx', 'in', 'aeroport', 'hotel', 'bureau', 'medecin', 'foret', 'grotte', 'temple'];
 export const AMBIENCE_LABEL = {
-  'mer-nuit': 'vagues et grillons', holo: 'salle d’hologramme', souk: 'souk animé', desert: 'vent du désert et feu de camp',
-  cafe: 'terrasse de café', pluie: 'pluie fine', kyoto: 'carillons et oiseaux', ville: 'ville le soir', hall: 'grand hall',
-  foret: 'forêt enchantée', grotte: 'grotte et gouttes d’eau', feu: 'braseros et lave',
+  'mer-nuit': 'vagues et grillons', holo: 'salle d’hologramme',
+  tokyo: 'carrefour de Roppongi, pachinko et signal sonore du passage piéton', jp: 'cigales d’un sanctuaire, cloche de temple et fūrin',
+  ryokan: 'suikinkutsu du jardin, grillons et fūrin', izakaya: 'izakaya bondé de Tokyo', tn: 'vagues de Sidi Bou Saïd, café et mouettes, appel à la prière au loin',
+  terrasse: 'café tunisien la nuit, grillons, dés et dominos', dz: 'marché d’Alger, joueurs de dominos, ville et mouettes',
+  ma: 'place Jemaa el-Fna, tambours et étals', souk: 'souk de Fès, monnaie et voix, un âne de temps en temps', marche: 'marché couvert',
+  chaouen: 'ruelle de la médina, fontaine et enfants', kasbah: 'hirondelles et tourterelles de la kasbah', desert: 'vent du Sahara et feu de camp',
+  oasis: 'ruisseau, grenouilles et oiseaux de l’oasis', fr: 'rue de Paris et terrasse de café, un accordéon passe', boulangerie: 'boulangerie, pétrin et clochette de la porte',
+  gb: 'rue de Londres, Big Ben sonne', de: 'Biergarten et fanfare bavaroise', cn: 'voix chinoises, pipa et thé versé', es: 'rue espagnole, guitare flamenca',
+  tapas: 'bar à tapas et marché de Barcelone', piazza: 'piazza italienne, Vespa et cloches', it: 'trattoria animée', mx: 'mariachis et vendeur mexicain',
+  in: 'oiseaux de Delhi, paon et gong du temple', aeroport: 'terminal d’aéroport et annonces', hotel: 'hall d’hôtel et sonnette de réception',
+  bureau: 'open space', medecin: 'salle d’attente', foret: 'ruisseau et oiseaux de la forêt', grotte: 'gouttes d’eau dans la grotte', temple: 'feu au fond de la caverne',
 };
-const SYNTH_KIND = { 'mer-nuit': 'sea', holo: 'room', souk: 'murmur', desert: 'wind', cafe: 'murmur', pluie: 'rain', kyoto: 'birds', ville: 'rain', hall: 'room', foret: 'birds', grotte: 'cave', feu: 'fire' };
-export const ambienceFor = (decorId) => KIND_BY_DECOR[decorId] || 'mer-nuit';
+// one-shots: [file, min s, max s between two plays]
+const SPOTS = {
+  tokyo: [['crossing-jp', 25, 55], ['annonce-gare-jp', 70, 140]], jp: [['cloche-temple', 40, 90], ['furin', 20, 50]], ryokan: [['furin', 30, 70]],
+  izakaya: [['arigato', 30, 80]], tn: [['mouettes', 25, 60], ['adhan', 240, 480]], terrasse: [['des', 20, 45], ['domino', 40, 90]],
+  dz: [['mouettes-alger', 30, 70], ['adhan-loin', 200, 420]], ma: [['adhan-loin', 240, 480]], souk: [['ane', 40, 100]], chaouen: [['adhan-loin', 240, 480]],
+  kasbah: [['ane', 90, 180]], fr: [['accordeon', 60, 140]], boulangerie: [['clochette-porte', 25, 60], ['sac-papier', 30, 70]], gb: [['big-ben', 120, 300]],
+  cn: [['the-verse', 30, 70]], es: [['flamenco', 40, 90]], tapas: [['flamenco', 90, 180]], piazza: [['vespa', 30, 70], ['cloches-italie', 120, 300]],
+  mx: [['vendeur-mx', 40, 90]], in: [['paon', 25, 60], ['gong', 90, 200]], hotel: [['sonnette-hotel', 30, 70]],
+};
+const SYNTH_KIND = { 'mer-nuit': 'sea', holo: 'room', tn: 'sea', dz: 'sea', terrasse: 'night', ma: 'murmur', souk: 'murmur', marche: 'murmur', chaouen: 'birds',
+  kasbah: 'wind', desert: 'wind', oasis: 'birds', foret: 'birds', grotte: 'cave', temple: 'fire', gb: 'rain', jp: 'birds', ryokan: 'birds' };
+export const ambienceFor = (decorId) => (OWN.includes(decorId) ? decorId : decorId === 'holo' ? 'holo' : 'mer-nuit');
+const fileOf = (kind) => (OWN.includes(kind) ? 'amb-' + kind : kind);
 
 const BASE = new URL('sounds/', document.baseURI).href;
 const SV = typeof __ASSETS__ !== 'undefined' ? __ASSETS__ : {};
@@ -26,7 +42,7 @@ const FADE = 2.5; // seconds of crossfade between two copies of a loop
 export class Ambience {
   constructor() {
     this.ctx = null; this.kind = null; this.vol = 0.3; this.on = true; this.duck = 1; this.sfxOn = true;
-    this.buffers = new Map(); this.loop = null; this.synth = null; this.token = 0;
+    this.buffers = new Map(); this.loop = null; this.synth = null; this.token = 0; this.spotTimers = [];
   }
   async unlock() {
     if (!this.ctx) {
@@ -65,10 +81,37 @@ export class Ambience {
     if (!this.ctx) return; // starts after the first tap
     const my = ++this.token;
     this.stopLoop();
-    this.load(kind).then((buf) => { if (my === this.token) this.startLoop(buf); })
+    for (const k of [...this.buffers.keys()]) if (k.startsWith('amb-') && k !== fileOf(kind)) this.buffers.delete(k);
+    this.load(fileOf(kind)).then((buf) => { if (my === this.token) { this.startLoop(buf); this.startSpots(kind, my); } })
       .catch(() => { if (my === this.token) this.startSynth(kind); });
   }
+  // the sounds of the place that come now and then, each from a random side
+  startSpots(kind, my) {
+    for (const [name, lo, hi] of SPOTS[kind] || []) {
+      const next = (first) => {
+        const wait = first ? lo * (0.25 + Math.random() * 0.5) : lo + Math.random() * (hi - lo);
+        const t = setTimeout(() => {
+          if (my !== this.token) return;
+          if (this.ctx.state === 'running' && this.on) {
+            this.load('spot-' + name).then((buf) => {
+              if (my !== this.token || !this.loop) return;
+              const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+              s.buffer = buf; g.gain.value = 0.55 + Math.random() * 0.3;
+              let out = g;
+              if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.random() * 1.4 - 0.7; g.connect(p); out = p; }
+              s.connect(g); out.connect(this.loop.bus); s.start();
+            }).catch(() => {});
+          }
+          next(false);
+        }, wait * 1000);
+        this.spotTimers.push(t);
+      };
+      next(true);
+    }
+  }
   stopLoop() {
+    for (const t of this.spotTimers) clearTimeout(t);
+    this.spotTimers = [];
     if (this.loop) {
       const { bus, timer, srcs } = this.loop; this.loop = null;
       clearTimeout(timer);

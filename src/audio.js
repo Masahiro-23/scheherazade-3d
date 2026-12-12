@@ -50,6 +50,18 @@ function fft(r, m) {
   }
 }
 
+// Vowel prototypes (F1, F2 in Hz, a voice between female and male): the mouth shape of each vowel
+const VOWELS = [
+  // [F1, F2, aa, ih, ou, ee, oh]
+  [800, 1450, 1, 0, 0, 0, 0],      // a
+  [560, 1950, 0.3, 0, 0, 0.8, 0],  // e / è
+  [340, 2350, 0, 0.5, 0, 0.7, 0],  // i
+  [560, 1000, 0.15, 0, 0, 0, 1],   // o
+  [360, 850, 0, 0, 1, 0, 0.3],     // ou / u
+  [480, 1550, 0.4, 0.4, 0, 0, 0],  // neutral "euh"
+];
+let refDb = -30;                    // loudness of her recent voice: the mouth opens relative to it
+
 // One 20 ms frame of voice -> mouth shape [open, aa, ih, ou, ee, oh]
 function analyseFrame(x, out, o) {
   let e = 0;
@@ -57,22 +69,37 @@ function analyseFrame(x, out, o) {
   for (let i = FRAME; i < NFFT; i++) { re[i] = 0; im[i] = 0; }
   const rms = Math.sqrt(e / FRAME);
   const db = 20 * Math.log10(rms + 1e-6);
-  let open = (db + 44) / 26;          // -44 dB closed .. -18 dB wide open
+  // automatic level: a quiet voice opens the mouth as much as a loud one
+  refDb = db > refDb ? refDb + (db - refDb) * 0.3 : Math.max(-42, refDb - 0.04);
+  let open = (db - (refDb - 22)) / 19;
+  if (db < -52) open = 0;
   open = open < 0 ? 0 : open > 1 ? 1 : open;
   if (open > 0) {
     fft(re, im);
     const hz = 24000 / NFFT;
-    let b1 = 0, b2 = 0, b3 = 0, b4 = 0;
+    // energy in bands, and the two first formants as power-weighted centroids
+    let lo = 0, mid = 0, hi = 0, s1 = 0, w1 = 0, s2 = 0, w2 = 0;
     for (let k = 4; k < NFFT / 2; k++) {
-      const f = k * hz, mag = Math.hypot(re[k], im[k]);
-      if (f < 700) b1 += mag; else if (f < 1800) b2 += mag; else if (f < 4000) b3 += mag; else if (f < 9000) b4 += mag * 0.7;
+      const f = k * hz, p = re[k] * re[k] + im[k] * im[k];
+      if (f < 1000) { lo += p; if (f > 220) { s1 += f * p; w1 += p; } }
+      else if (f < 3000) { mid += p; s2 += f * p; w2 += p; }
+      else if (f < 9000) hi += p;
+      if (f >= 800 && f < 1000) { s2 += f * p * 0.5; w2 += p * 0.5; }
     }
-    const sum = b1 + b2 + b3 + b4 + 1e-9;
-    const r1 = b1 / sum, r2 = b2 / sum, r3 = b3 / sum, r4 = b4 / sum;
-    const waa = r2 * 1.3 + 0.25, woh = r1 * 0.9, wou = Math.max(0, r1 - 0.5) * 2.2, wee = r3 * 1.4, wih = r3 * 0.5 + r4 * 0.9;
-    const fric = r4 > 0.35 ? 0.5 : 1;   // s, f, ch: teeth almost closed
-    const k2 = (open * fric) / (waa + woh + wou + wee + wih);
-    out[o] = open * fric; out[o + 1] = waa * k2 * 1.25; out[o + 2] = wih * k2; out[o + 3] = wou * k2; out[o + 4] = wee * k2; out[o + 5] = woh * k2;
+    const tot = lo + mid + hi + 1e-12;
+    const F1 = w1 > 0 ? s1 / w1 : 500, F2 = w2 > 0 ? s2 / w2 : 1500;
+    const fric = hi / tot;                       // s, f, ch, z: teeth almost closed
+    const nasal = lo / tot > 0.93 && F1 < 330;   // m, n: lips together, a hum
+    let aa = 0, ih = 0, ou = 0, ee = 0, oh = 0, wsum = 1e-9;
+    for (const P of VOWELS) {
+      const d1 = (F1 - P[0]) / 170, d2 = (F2 - P[1]) / 380;
+      const w = Math.exp(-(d1 * d1 + d2 * d2));
+      aa += P[2] * w; ih += P[3] * w; ou += P[4] * w; ee += P[5] * w; oh += P[6] * w; wsum += w;
+    }
+    let k = 1 / wsum;
+    if (fric > 0.45) { open *= 0.45; k *= 0.6; ih += 0.6 * wsum; }
+    if (nasal) open *= 0.25;
+    out[o] = open; out[o + 1] = aa * k * open; out[o + 2] = ih * k * open; out[o + 3] = ou * k * open; out[o + 4] = ee * k * open; out[o + 5] = oh * k * open;
   } else {
     for (let i = 0; i < 6; i++) out[o + i] = 0;
   }

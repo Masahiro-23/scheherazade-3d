@@ -5,13 +5,32 @@ export const LANGS = {
   es: { label: 'Espagnol', name: 'Spanish (Spain)', hello: 'Hola' },
   ar: { label: 'Arabe littéraire', name: 'Modern Standard Arabic (fusha)', hello: 'Marhaban' },
   ma: { label: 'Darija marocaine', name: 'Moroccan Darija (Moroccan Arabic dialect as spoken in Casablanca/Rabat, NOT Modern Standard Arabic)', hello: 'Salam' },
-  dz: { label: 'Darija algérienne', name: 'Algerian Darija (Algerian Arabic dialect as spoken in Algiers, with its usual French loanwords, NOT Modern Standard Arabic)', hello: 'Salam' },
+  dz: { label: 'Darija algérienne (algérois)', name: 'Algerian Darija as spoken in Algiers (dziria / l’algérois, the Arabic of Algiers, with its usual French words; NOT Moroccan Darija, NOT Modern Standard Arabic)', hello: 'Wesh rak' },
   tn: { label: 'Tunisien', name: 'Tunisian Derja (Tunisian Arabic dialect as spoken in Tunis, NOT Modern Standard Arabic)', hello: 'Aslema' },
   fr: { label: 'Français', name: 'French', hello: 'Bonjour' },
   it: { label: 'Italien', name: 'Italian', hello: 'Ciao' },
   de: { label: 'Allemand', name: 'German', hello: 'Hallo' },
   zh: { label: 'Chinois (mandarin)', name: 'Mandarin Chinese (standard Putonghua)', hello: 'Nǐ hǎo' },
   ja: { label: 'Japonais', name: 'Japanese (standard Tokyo Japanese, polite desu/masu form)', hello: 'Konnichiwa' },
+};
+
+// What makes each Maghrebi dialect sound like itself (the learner must hear the difference at once).
+export const DIALECT = {
+  dz: [
+    '- DIALECT: you speak like a real person from Algiers (a Dziri / Algéroise), with the Algiers accent and rhythm. It must sound clearly Algerian, never Moroccan.',
+    '- Use the Algiers words: wesh (what / hey), wesh rak? wesh raki? labas? (how are you), rani / rak / rahi / rahou (I am / you are / she is / he is, e.g. "rani mlih"), dork or dorka (now), chhal (how much), win (where), waqtach (when), kifach (how), 3lach (why), chkoun (who), nheb / t7ebb (I want / you want), rouh (go), aya! (come on), mlih (good), bezzaf (a lot), chwiya (a little), bnin (delicious), chbab (beautiful), sahbi / khouya / khti, yaatik saha / saha (thanks, well done), ma3lich, makach (there is none), manich / mahich (I am not / she is not), barka (enough), ghodwa (tomorrow), el bareh (yesterday), ta3 / ta3i / ta3ek (of / mine / yours).',
+    '- Mix in the French words people in Algiers really use: normal, déjà, ça va, c’est bon, d’accord, la voiture, le bus, le marché, la fac, le boulot, tellement, franchement, bien sûr, kho (bro), and expressions like "c’est bon, ma3lich", "normal, sahbi".',
+    '- NEVER use the Moroccan markers: no daba (say dork), no bghit / bghiti (say nheb / t7ebb), no dyal (say ta3), no ka- / ta- verb prefix (say "nrouh", not "kanmchi"), no fin (say win), no imta (say waqtach), no mzyan (say mlih), no zwin (say chbab), no wakha (say d’accord / saha / mlih), no safi (say barka / khlas), no 3afak (say allah ykhellik / s’il te plaît).',
+    '- When you give a word or an example, give the Algiers form, and if the learner uses a Moroccan word, answer naturally with the Algiers word (e.g. they say "daba", you reuse "dork").',
+  ],
+  ma: [
+    '- DIALECT: you speak like a real Moroccan from Casablanca or Rabat, clearly Moroccan, never Algerian: daba (now), bghit (I want), dyal (of), ka- verb prefix (kanmchi, kayn), fin (where), imta (when), mzyan / zwin, wakha, safi, 3afak, bzaf, chwiya, labas?, kidayr / kidayra?, chnou / ach (what), bslama.',
+    '- Do not use Algerian markers (wesh in the sense of "what", dork, ta3, rani / rak, nheb, makach, yaatik saha).',
+  ],
+  tn: [
+    '- DIALECT: you speak like a real Tunisian from Tunis: chnowa (what), chnia7welek / labes? (how are you), taw (now), n7eb (I want), mte3 (of), win (where), waqtech (when), barcha (a lot), chwaya, behi (good / ok), yesser, ya3tik essa7a, 3aychek (thanks), sahbi, famma / mafamech (there is / there isn’t), ena / enti / houwa, with the French words people in Tunis use (normal, déjà, ça va).',
+    '- Never use Moroccan (daba, bghit, dyal, wakha) or Algerian-only (dork, ta3, makach, bezzaf) markers.',
+  ],
 };
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -62,7 +81,7 @@ export function styleRules(s) {
     out.push('- When the learner makes a mistake, recast it naturally and briefly explain the ones that matter. Praise real progress in a few words.');
     if (s.lang === 'ja' || s.lang === 'zh') out.push('- The learner cannot read this script: speak slowly and say each new word very clearly' + (s.lang === 'zh' ? ' with its tones.' : '.'));
   }
-  if (s.lang === 'ma' || s.lang === 'tn' || s.lang === 'dz') out.push(`- Use real everyday ${lang} words and pronunciation, the way people actually speak, not Modern Standard Arabic.`);
+  if (s.lang === 'ma' || s.lang === 'tn' || s.lang === 'dz') out.push(`- Use real everyday ${lang} words and pronunciation, the way people actually speak, not Modern Standard Arabic.`, ...(DIALECT[s.lang] || []));
   return out;
 }
 

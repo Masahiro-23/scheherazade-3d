@@ -196,7 +196,7 @@ uniform vec4 mouth; uniform vec3 mskin; uniform float om; uniform float blink; u
 uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float breath; uniform float feetY;
 uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
 uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
-uniform float garOn; uniform vec3 garHSV; uniform float chinY; uniform sampler2D tMask; uniform vec4 maskRect; uniform float hasMask;
+uniform float garOn; uniform vec3 garHSV; uniform float hairOn; uniform vec3 hairCol; uniform float hairLum; uniform sampler2D tHair; uniform vec4 hairRect; uniform float hasHair; uniform float chinY; uniform sampler2D tMask; uniform vec4 maskRect; uniform float hasMask;
 uniform float clipY; varying float vWorldY;
 float h1(float x){ return fract(sin(x) * 43758.5453); }
 vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
@@ -297,16 +297,31 @@ void main(){
     if (sh < 0.5) col = mix(col, lash * 0.9, inside * 0.95);      // closed: one tapered ink line
     else col = mix(col, lash * 0.9, line);
   }
+  // where the hair is (mask made by tools/hairmasks.py): never dyed with the clothes, dyed on its own
+  float hm = 0.0;
+  if (hasHair > 0.5) {
+    vec2 hu = vec2((p.x - hairRect.x) / hairRect.z, 1.0 - (p.y - hairRect.y) / hairRect.w);
+    if (hu.x > 0.0 && hu.y > 0.0 && hu.x < 1.0 && hu.y < 1.0) hm = texture2D(tHair, hu).r;
+  }
   // clothes dyed in another colour: below the chin, on the character, where it is not skin
   if (garOn > 0.5) {
     float onChar = bb > 0.5 ? alpha : hasMask > 0.5 ? texture2D(tMask, vec2((p.x - maskRect.x) / maskRect.z, 1.0 - (p.y - maskRect.y) / maskRect.w)).a : 0.0;
     if (p.x < maskRect.x || p.y < maskRect.y || p.x > maskRect.x + maskRect.z || p.y > maskRect.y + maskRect.w) onChar *= bb;
     float m = onChar * smoothstep(chinY, chinY + 30.0, p.y);
     float ds = min(min(distance(col, skinL), distance(col, mskin)), min(distance(col, skinL * 0.8), distance(col, skinL * 0.62)));
-    m *= smoothstep(0.06, 0.15, ds);
+    m *= smoothstep(0.06, 0.15, ds) * (1.0 - smoothstep(0.05, 0.5, hm));
     vec3 hv = rgb2hsv(col);
     vec3 dyed = hsv2rgb(vec3(garHSV.x, garHSV.y * mix(0.75, 1.0, hv.y), clamp(hv.z * garHSV.z / 0.82, 0.0, 1.0)));
     col = mix(col, dyed, m * 0.93);
+  }
+  if (hairOn > 0.5 && hm > 0.01) {
+    // keep the drawing's shading: each pixel keeps its brightness relative to the hair's average
+    float hl = dot(col, vec3(0.299, 0.587, 0.114));
+    float r = hl / max(hairLum, 0.04);
+    vec3 dyedH = hairCol * mix(r, 1.0, 0.25);
+    dyedH += max(r - 1.0, 0.0) * 0.35;                 // highlights stay bright
+    float ds2 = min(distance(col, skinL), distance(col, mskin));
+    col = mix(col, clamp(dyedH, 0.0, 1.0), hm * 0.92 * smoothstep(0.04, 0.12, ds2));
   }
   // colour controls
   float l = dot(col, vec3(0.299, 0.587, 0.114));
@@ -436,7 +451,7 @@ export class Stage {
         headOff: { value: new THREE.Vector2() }, headC: { value: new THREE.Vector2() }, headR: { value: 100 }, breath: { value: 0 }, feetY: { value: 2000 },
         sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
         glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-        garOn: { value: 0 }, garHSV: { value: new THREE.Vector3() }, chinY: { value: 0 }, tMask: { value: null }, maskRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasMask: { value: 0 },
+        garOn: { value: 0 }, garHSV: { value: new THREE.Vector3() }, hairOn: { value: 0 }, hairCol: { value: new THREE.Color() }, hairLum: { value: 0.4 }, tHair: { value: null }, hairRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasHair: { value: 0 }, chinY: { value: 0 }, tMask: { value: null }, maskRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasMask: { value: 0 },
         clipY: { value: -100 },
       },
     });
@@ -547,6 +562,9 @@ export class Stage {
     if (u.tMask.value && u.tMask.value !== p.mask) u.tMask.value.dispose();
     u.tMask.value = p.mask || null; u.hasMask.value = p.mask ? 1 : 0;
     u.maskRect.value.fromArray(p.maskRect || (cut ? cut.crop : [0, 0, W, H]));
+    if (u.tHair.value && u.tHair.value !== p.hair) u.tHair.value.dispose();
+    u.tHair.value = p.hair || null; u.hasHair.value = p.hair ? 1 : 0;
+    if (p.hairInfo) { u.hairRect.value.fromArray(p.hairInfo.rect); u.hairLum.value = p.hairInfo.lum; }
     this.applyPose();
     this.updateFraming(true);
   }
@@ -556,6 +574,14 @@ export class Stage {
     const u = this.portMat.uniforms;
     u.garOn.value = hex ? 1 : 0;
     if (hex) { const c = new THREE.Color(); c.setStyle(hex, THREE.LinearSRGBColorSpace); const hsv = {}; c.getHSL(hsv); const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); u.garHSV.value.set(hsv.h, mx > 0 ? (mx - mn) / mx : 0, mx); }
+  }
+
+  // hair colour: null = original, otherwise a CSS colour
+  setHair(hex) {
+    const u = this.portMat.uniforms;
+    u.hairOn.value = hex ? 1 : 0;
+    if (hex) u.hairCol.value.setStyle(hex, THREE.LinearSRGBColorSpace);
+    if (this.avatar && this.avatar.setHairColor) this.avatar.setHairColor(hex);
   }
 
   // look = { sat, contrast, bright, glow } (0..2), for both the pictures and the 3D characters

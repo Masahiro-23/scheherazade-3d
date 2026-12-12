@@ -1,6 +1,6 @@
 // Offline cache: the app opens instantly, the 3D characters are downloaded only once.
-const VERSION = 'sz3d-202612122251';
-const SHELL = ['./', 'index.html', 'app.js?v=202612122251', 'style.css?v=202612122251', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
+const VERSION = 'sz3d-202612122351';
+const SHELL = ['./', 'index.html', 'app.js?v=202612122351', 'style.css?v=202612122351', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

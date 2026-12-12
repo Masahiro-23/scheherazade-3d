@@ -97,8 +97,12 @@ def tone(dur, f, decay, partials=((1, 1),), attack=0.002, glide=None):
     na = max(1, N(attack)); y[:na] *= np.linspace(0, 1, na)
     return y
 
+# Since 2026-12-12 the décors use real recordings (tools/ambiences.py); only these synthetic loops are still used.
+KEEP = {'mer-nuit', 'holo', 'feu'}
+
 def finish(name, y, lufs=-20):
     """Seamless loop + loudness + mp3."""
+    if name not in KEEP: return
     n = N(L); x = N(X)
     loop = y[:, :n].copy()
     w = np.sin(np.linspace(0, np.pi / 2, x)) ** 2

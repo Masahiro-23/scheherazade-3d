@@ -15,7 +15,7 @@ export const COUNTRIES = {
 };
 
 // Which country goes with each language (for "outfit matching the language")
-export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', dz: 'dz', ja: 'jp', de: 'de', zh: 'cn', ar: null };
+export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', dz: 'dz', ja: 'jp', de: 'de', zh: 'cn', it: 'it', ar: null };
 
 const F_FILE = 'models/scheherazade.vrm';
 const M_FILE = 'models/samir.vrm';

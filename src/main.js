@@ -12,6 +12,7 @@ import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.j
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
 import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
+import { HAIR } from './hair.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@ const DEFAULTS = {
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, tourDone: false,
+  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -117,6 +118,14 @@ const GARMENT_COLORS = [
 ];
 const garmentHex = (def) => { const v = S.colors[def.id]; if (/^#[0-9a-f]{6}$/i.test(v || '')) return v; const g = GARMENT_COLORS.find((c) => c[0] === v); return g ? g[2] : null; };
 
+// hair colours, chosen on their own (the clothes colour never touches the hair)
+const HAIR_COLORS = [
+  ['orig', 'D’origine', null], ['noir', 'Noir', '#16120f'], ['brun', 'Brun', '#3b2416'], ['chatain', 'Châtain', '#6b4428'],
+  ['auburn', 'Auburn', '#8a3a1c'], ['roux', 'Roux', '#c8561e'], ['blond', 'Blond', '#d9b25c'], ['platine', 'Blond platine', '#eee2bf'],
+  ['gris', 'Gris argent', '#b9bcc4'], ['bleu', 'Bleu', '#3f7fe0'], ['rose', 'Rose', '#f07ab4'], ['violet', 'Violet', '#8a52d8'], ['vert', 'Vert', '#2fae7a'],
+];
+const hairHex = (def) => { const v = (S.hairs || {})[def.id]; if (/^#[0-9a-f]{6}$/i.test(v || '')) return v; const g = HAIR_COLORS.find((c) => c[0] === v); return g ? g[2] : null; };
+
 const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
   let d = DECORS.find((x) => x.id === S.decor) || DECORS[0];
@@ -172,14 +181,16 @@ async function loadCharacter() {
       // dyed clothes on the whole picture: the cut-out tells where the character is
       let mask = null;
       if (!cut && garmentHex(def) && CUTOUTS[pid]) mask = await new THREE.TextureLoader().loadAsync(asset(file.replace('.webp', '-cut.webp'))).catch(() => null);
-      if (token !== loadToken) { tex.dispose(); return; }
+      const hairInfo = HAIR[pid] || null;
+      const hair = hairInfo ? await new THREE.TextureLoader().loadAsync(asset('portraits/' + pid + '-hair.webp')).catch(() => null) : null;
+      if (token !== loadToken) { tex.dispose(); if (hair) hair.dispose(); return; }
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.anisotropy = 4;
       const data = { ...PORTRAITS[pid], headTop: CUTOUTS[pid] ? CUTOUTS[pid].top : null };
       const anim = new PortraitAnim(data);
-      stage.setGarment(garmentHex(def));
-      stage.setPortrait({ tex, data, anim, cut, mask, maskRect: CUTOUTS[pid] ? CUTOUTS[pid].crop : null, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
+      stage.setGarment(garmentHex(def)); stage.setHair(hair ? hairHex(def) : null);
+      stage.setPortrait({ tex, data, anim, cut, mask, hair, hairInfo, maskRect: CUTOUTS[pid] ? CUTOUTS[pid].crop : null, height: def.age === 'child' ? 1.25 : def.base === 'f' ? 1.64 : 1.74 });
       $('charName').textContent = def.name;
       if (!inCall) setStatus(def.base === 'm' ? 'Prêt' : 'Prête', '');
       document.title = def.name;
@@ -239,7 +250,7 @@ function applyOutfit() {
   const id = outfitId(def);
   const o = outfitsFor(def).find((x) => x.id === id);
   const color = garmentHex(def);
-  if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: def.hair }, COSTUMES[id] ? id : 'none', color);
+  if (def.base) applyCostume(av, { base: def.base, skin: def.skin, hair: hairHex(def) || def.hair }, COSTUMES[id] ? id : 'none', color);
   else clearCostume(av);
   if (o && o.parts) av.applyOutfit(color ? { parts: { ...o.parts, [Object.keys(o.parts)[0]]: color } } : o);
   else if (color && !COSTUMES[id]) av.applyOutfit({ parts: def.base === 'm' || (!def.base && false) ? { huku_bake: color, wear: color } : { Tops: color } });
@@ -659,6 +670,14 @@ async function renderSettings() {
   const custom = /^#/.test(S.colors[def.id] || '');
   if (custom) gc.appendChild(chip('Ma couleur', true, () => {}, S.colors[def.id]));
   $('garPicker').value = custom ? S.colors[def.id] : '#4cc9ff';
+  // hair colour
+  const hc = $('hairChips'); hc.textContent = '';
+  const hasHair = !pic || HAIR[picId(def)];
+  $('hairBox').hidden = !hasHair || !def.base && !pic;
+  for (const [cid, label, hex] of HAIR_COLORS) hc.appendChild(chip(label, ((S.hairs || {})[def.id] || 'orig') === cid, () => setHairColor(cid), hex || undefined));
+  const hcustom = /^#/.test((S.hairs || {})[def.id] || '');
+  if (hcustom) hc.appendChild(chip('Ma couleur', true, () => {}, S.hairs[def.id]));
+  $('hairPicker').value = hcustom ? S.hairs[def.id] : '#d9b25c';
   $('matchToggle').checked = S.match;
   // scenery
   const dg = $('decorGrid'); dg.textContent = '';
@@ -726,6 +745,17 @@ $('garPicker').addEventListener('input', (e) => {
   if (usesPicture(def) && (stage.portrait?.cut || stage.portMat.uniforms.hasMask.value)) stage.setGarment(e.target.value);
 });
 $('garPicker').addEventListener('change', (e) => setGarment(e.target.value));
+function setHairColor(cid) {
+  const def = currentChar();
+  S.hairs = S.hairs || {}; S.hairs[def.id] = cid; save(); renderSettings();
+  if (usesPicture(def)) stage.setHair(stage.portMat.uniforms.hasHair.value ? hairHex(def) : null);
+  else applyOutfit();
+}
+$('hairPicker').addEventListener('input', (e) => {
+  const def = currentChar(); S.hairs = S.hairs || {}; S.hairs[def.id] = e.target.value; save();
+  if (usesPicture(def)) stage.setHair(e.target.value);
+});
+$('hairPicker').addEventListener('change', (e) => setHairColor(e.target.value));
 let restartTimer;
 function restartIfInCall() {
   if (!inCall) return;
