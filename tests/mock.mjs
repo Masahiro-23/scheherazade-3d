@@ -1,6 +1,7 @@
 // Fake Gemini Live server for end-to-end tests.
 import { WebSocketServer } from 'ws';
 import http from 'node:http';
+import fs from 'node:fs';
 const log = (...a) => console.log('[mock]', ...a);
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -46,6 +47,7 @@ wss.on('connection', (ws, req) => {
     const msg = JSON.parse(data.toString());
     if (msg.setup) {
       setup = msg.setup;
+      fs.writeFileSync('/tmp/mock-setup-' + id + '.txt', setup.systemInstruction.parts[0].text);
       log('setup', id, JSON.stringify({ model: setup.model, voice: setup.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName, hasRealtimeCfg: !!setup.realtimeInputConfig, handle: setup.sessionResumption?.handle || null, promptStart: setup.systemInstruction.parts[0].text.slice(0, 60) }));
       if (setup.model.includes('9.0') && id === 1) { ws.close(1008, 'models/gemini-9.0-live is not found for API version v1beta, or is not supported for bidiGenerateContent.'); return; }
       send({ setupComplete: {} });

@@ -2,12 +2,12 @@
 import { Stage } from './stage.js';
 import { loadAvatar } from './avatar.js';
 import { AudioEngine, b64FromBuffer } from './audio.js';
-import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample } from './live.js';
+import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample, summarize } from './live.js';
 import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
 import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
 const sm = (sc) => missionsFor(sc, S.level);
-import { buildSystemPrompt, LANGS, LEVELS, MODES } from './prompts.js';
-import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES, PIC_VARIANTS } from './characters.js';
+import { buildSystemPrompt, LANGS, LEVELS, MODES, STYLES, styleOf, memoryBlock, openingNote } from './prompts.js';
+import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
@@ -15,6 +15,7 @@ import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
+const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
 // every picture URL carries a fingerprint of its content: a changed picture is downloaded again, an unchanged one stays cached
 const ASSET_V = typeof __ASSETS__ !== 'undefined' ? __ASSETS__ : {};
 const asset = (p) => (p && ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p);
@@ -22,7 +23,7 @@ const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev
 
 // ---------------- settings ----------------
 const DEFAULTS = {
-  key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv',
+  key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv', style: 'classic', frHelp: true, memory: true,
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', tab: 'char',
@@ -31,12 +32,32 @@ const DEFAULTS = {
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
-try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sz3d') || '{}') }; } catch (_) {}
+try {
+  const raw = JSON.parse(localStorage.getItem('sz3d') || '{}');
+  // before the two styles existed, any lesson type other than free chat meant "teacher"
+  if (!raw.style && raw.mode && raw.mode !== 'conv') raw.style = 'prof';
+  S = { ...DEFAULTS, ...raw };
+} catch (_) {}
 const save = () => { try { localStorage.setItem('sz3d', JSON.stringify(S)); } catch (_) {} };
 
-let history = [];
-try { history = JSON.parse(localStorage.getItem('sz3d-history') || '[]'); } catch (_) {}
-const saveHistory = () => { try { localStorage.setItem('sz3d-history', JSON.stringify(history.slice(-40))); } catch (_) {} };
+// What each character remembers of your conversations: last exchanges + a short summary of older ones.
+let convs = {};
+try { convs = JSON.parse(localStorage.getItem('sz3d-conv') || '{}') || {}; } catch (_) {}
+try {
+  // the old shared history becomes the memory of the character you were talking to
+  const old = JSON.parse(localStorage.getItem('sz3d-history') || 'null');
+  if (Array.isArray(old) && old.length) {
+    const id = JSON.parse(localStorage.getItem('sz3d') || '{}').character || 'scheherazade';
+    if (!convs[id]) convs[id] = { turns: old.filter((h) => h && h.t && !/^\(/.test(h.t)).slice(-40), summary: '', lastAt: old[old.length - 1].at || Date.now() };
+    localStorage.removeItem('sz3d-history');
+    localStorage.setItem('sz3d-conv', JSON.stringify(convs));
+  }
+} catch (_) {}
+const saveConvs = () => {
+  for (const id of Object.keys(convs)) if (convs[id].turns.length > 60) convs[id].turns = convs[id].turns.slice(-60);
+  try { localStorage.setItem('sz3d-conv', JSON.stringify(convs)); } catch (_) {}
+};
+const convOf = (id) => (convs[id] = convs[id] || { turns: [], summary: '', lastAt: 0 });
 
 // learner's notebook (words + corrections) and progress (days, minutes, best scores)
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch (_) { return d; } };
@@ -87,17 +108,14 @@ function applyLook() {
 }
 const usesPicture = (def) => !!(def && def.img && (def.no3d || !S.as3d[def.id]));
 // which of Hakim's pictures the character wears (several pictures = several outfits)
-function picId(def) {
-  const v = PIC_VARIANTS[def.id];
-  return v && v.some(([id]) => id === S.picVar[def.id]) ? S.picVar[def.id] : def.id;
-}
-// clothes colours ('orig' = as drawn / as designed)
+function picId(def) { return def.id; }
+// clothes colours ('orig' = as drawn / as designed, or any '#rrggbb' from the colour picker)
 const GARMENT_COLORS = [
   ['orig', 'D’origine', null], ['bleu', 'Bleu nuit', '#1f3f9a'], ['ciel', 'Bleu ciel', '#5fb2ee'], ['vert', 'Émeraude', '#16956b'],
   ['rouge', 'Rouge', '#c4161c'], ['bordeaux', 'Bordeaux', '#7a1430'], ['rose', 'Rose', '#e86aa0'], ['violet', 'Violet', '#7445c4'],
   ['or', 'Or', '#d9a83a'], ['blanc', 'Blanc', '#f4f1ea'], ['noir', 'Noir', '#1c1c22'],
 ];
-const garmentHex = (def) => { const g = GARMENT_COLORS.find((c) => c[0] === S.colors[def.id]); return g ? g[2] : null; };
+const garmentHex = (def) => { const v = S.colors[def.id]; if (/^#[0-9a-f]{6}$/i.test(v || '')) return v; const g = GARMENT_COLORS.find((c) => c[0] === v); return g ? g[2] : null; };
 
 const decorId = () => (DECORS.find((x) => x.id === S.decor) || DECORS[0]).id;
 function applyDecor() {
@@ -272,11 +290,6 @@ function showLines() {
   $('meLine').textContent = meLine;
 }
 
-function memoryText() {
-  const lines = history.slice(-14).map((h) => (h.r === 'u' ? 'Learner: ' : 'You: ') + h.t.slice(0, 180));
-  return lines.join('\n');
-}
-
 async function getModels() {
   const fresh = S.models && Date.now() - S.modelsAt < 3 * 864e5;
   if (fresh) return S.models;
@@ -294,7 +307,26 @@ async function getModels() {
 
 let call = null;
 let review = false;
-async function startCall() {
+// what was said since the last saved exchange (kept apart from the subtitles, which can be cleared or cut)
+let turnU = '', turnB = '', userFresh = true, botFresh = true;
+const remembering = () => !!(call && !call.scene && !call.review && S.memory !== false);
+function pushHistory(r, t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim();
+  if (!t || !remembering()) return;
+  const conv = convOf(call.char);
+  const last = conv.turns[conv.turns.length - 1];
+  if (last && last.r === r && last.t === t) return;
+  conv.turns.push({ r, t: t.slice(0, 400), at: Date.now(), lang: S.lang });
+  conv.lastAt = Date.now();
+  saveConvs();
+}
+function commitTurn(cut) {
+  if (turnU.trim()) { pushHistory('u', turnU); if (call) call.turns++; }
+  if (turnB.trim()) pushHistory('b', turnB.trim() + (cut && !/[.!?…]$/.test(turnB.trim()) ? '…' : ''));
+  turnU = ''; turnB = '';
+}
+
+async function startCall(opts = {}) {
   if (inCall) return;
   if (!S.key) { openOnboard(); return; }
   inCall = true; window.__szInCall = true;
@@ -308,7 +340,7 @@ async function startCall() {
     toast('Le son ne peut pas démarrer : ' + e.message, true);
     return;
   }
-  micBip();
+  if (!opts.reason) micBip();
   let micOk = true;
   try {
     await audio.startMic();
@@ -325,11 +357,17 @@ async function startCall() {
   const voice = S.voices[S.character] || def.voice;
   const scene = S.scene && SCENE_BY_ID[S.scene];
   const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[S.lang] || LANGS.en).name, level: S.level }) : null;
-  const greet = review ? '(The review session starts now. Greet me in one short sentence and ask the first question.)' : scene ? '(I have just arrived in the scene. Open the scene now, in character.)' : '(The call has just started. Greet me now.)';
-  call = { start: Date.now(), fixes: [], words: [], missions: new Set(), stars: 0, advice: '', turns: 0, scene: scene ? scene.id : null, review: !!review };
+  const mem = !extraPrompt && S.memory !== false ? convOf(def.id || S.character) : null;
+  const greet = review ? '[App: The review session starts now. Greet me in one short sentence and ask the first question.]'
+    : scene ? (opts.reason ? '[App: The connection was refreshed. Continue the scene where it was, in character, without starting it again.]' : '[App: I have just arrived in the scene. Open the scene now, in character.]')
+    : openingNote(S, mem, opts.reason);
+  const k = opts.keep || {};
+  call = { start: k.start || Date.now(), fixes: k.fixes || [], words: k.words || [], missions: k.missions || new Set(), stars: 0, advice: '', turns: k.turns || 0, scene: scene ? scene.id : null, review: !!review, char: def.id || S.character };
+  turnU = ''; turnB = ''; userFresh = true; botFresh = true;
+  if (!opts.reason) { botLine = ''; meLine = ''; showLines(); }
   session = new LiveSession({
     key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence,
-    system: buildSystemPrompt(S, def, extraPrompt ? '' : memoryText(), extraPrompt),
+    system: buildSystemPrompt(S, def, mem ? memoryBlock(mem) : '', extraPrompt),
     on: {
       status: (st) => {
         if (st === 'connecting') setStatus('Connexion…', 'wait');
@@ -341,10 +379,9 @@ async function startCall() {
         if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
         if (!session.greeted) {
           session.greeted = true;
-          if (stage.portrait) stage.portrait.anim.greet();
-          else if (stage.avatar) stage.avatar.playGesture('wave', false);
-          session.sendText(pendingText || greet);
-          if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); }
+          if (!opts.reason) { if (stage.portrait) stage.portrait.anim.greet(); else if (stage.avatar) stage.avatar.playGesture('wave', false); }
+          if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); call.turns++; session.sendText(pendingText); }
+          else session.sendText(greet);
           pendingText = null;
         }
         updateMicGate();
@@ -352,6 +389,7 @@ async function startCall() {
       audio: (b64) => {
         if (dropAudio) return;
         lastBotAudioAt = performance.now();
+        userFresh = true;
         audio.play(b64);
         speaking = true;
         setStatus(currentChar().base === 'm' ? 'Il parle' : 'Elle parle', 'talk');
@@ -359,27 +397,33 @@ async function startCall() {
       interrupted: () => {
         audio.flush();
         speaking = false;
-        botLine += botLine && !/[.!?…]\s*$/.test(botLine) ? '…' : '';
+        if (botLine && !/[.!?…]\s*$/.test(botLine)) botLine += '…';
+        commitTurn(true);
+        botFresh = true; userFresh = true;
         showLines();
         setStatus('Je t’écoute', 'live');
       },
       userText: (t) => {
-        if (lastUserAt < lastBotAudioAt || performance.now() - lastUserAt > 6000) meLine = '';
+        if (userFresh) { meLine = ''; userFresh = false; }
+        // a new thing said by the learner: what she said before is a finished turn
+        if (turnB.trim()) commitTurn(true);
         meLine = (meLine + t).replace(/\s+/g, ' ').trimStart();
+        turnU += t;
+        botFresh = true;
         lastUserAt = performance.now();
         showLines();
       },
       botText: (t) => {
-        if (lastBotAudioAt < lastUserAt || !botLine.length || botDone) { botLine = ''; botDone = false; }
+        if (dropAudio) return;
+        if (botFresh) { botLine = ''; botFresh = false; }
         botLine = (botLine + t).replace(/\s+/g, ' ').trimStart();
+        turnB += t;
         showLines();
       },
       turnComplete: () => {
         dropAudio = false;
-        if (meLine.trim()) pushHistory('u', meLine.trim());
-        if (botLine.trim()) pushHistory('b', botLine.trim());
-        botDone = true;
-        if (meLine.trim()) call.turns++;
+        commitTurn(false);
+        botFresh = true; userFresh = true;
         if (call.closing) setTimeout(() => { if (inCall && call.closing && !audio.playing) endCall(); }, 2500);
         setTimeout(() => { if (inCall && !audio.playing) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live'); }, 300);
       },
@@ -394,31 +438,47 @@ async function startCall() {
   session.connect();
   requestWakeLock();
 }
-let botDone = false;
 
-function pushHistory(r, t) {
-  const last = history[history.length - 1];
-  if (last && last.r === r && last.t === t) return;
-  history.push({ r, t, at: Date.now() });
-  saveHistory();
+// After a call, older exchanges are folded into a short written memory, so she remembers weeks of calls.
+async function compactMemory(id) {
+  const conv = convs[id];
+  if (!conv || conv.turns.length <= 36 || compactMemory.busy || !S.key) return;
+  compactMemory.busy = true;
+  try {
+    const older = conv.turns.slice(0, conv.turns.length - 20);
+    const name = (CHARACTERS[id] || currentChar()).name;
+    const sum = await summarize(S.key, conv.summary, older, name);
+    if (sum) {
+      const cut = older[older.length - 1].at;
+      conv.summary = sum;
+      conv.turns = conv.turns.filter((t) => t.at > cut);
+      saveConvs();
+    }
+  } finally { compactMemory.busy = false; }
 }
 
-function endCall() {
+function endCall(opts = {}) {
   const wasIn = inCall;
   inCall = false; window.__szInCall = false;
-  if (wasIn && call) finishCall();
-  review = false;
+  if (wasIn && call) {
+    commitTurn(true);
+    if (remembering() && call.turns) convOf(call.char).lastAt = Date.now();
+    saveConvs();
+    if (!opts.silent) { finishCall(); compactMemory(call.char); }
+  }
+  if (!opts.silent) review = false;
   document.body.classList.remove('incall');
   if (session) { session.close(); session = null; }
   audio.flush();
   audio.stopMic();
   speaking = false;
+  dropAudio = false;
+  if (opts.silent) return;
   if (audio.ready) audio.beep(440, 120, 0.06);
   setStatus(currentChar().base === 'm' ? 'Prêt' : 'Prête', '');
   setHint('Touche le bouton vert pour l’appeler');
   releaseWakeLock();
 }
-
 async function requestWakeLock() {
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
 }
@@ -462,10 +522,12 @@ $('typebar').addEventListener('submit', (e) => {
 function sendTyped(t) {
   if (session && session.ready) {
     audio.flush();
-    meLine = t; showLines();
+    commitTurn(true);
+    meLine = t; userFresh = false; botFresh = true; showLines();
     lastUserAt = performance.now();
     session.sendText(t);
     pushHistory('u', t);
+    call.turns++;
   } else {
     pendingText = t;
     if (!inCall) startCall();
@@ -561,10 +623,9 @@ function matchLanguage(apply) {
   const c = LANG_COUNTRY[S.lang];
   if (!c) return;
   const def = currentChar();
-  if (def.base && COSTUMES[c] && COSTUMES[c][def.base]) S.outfits[S.character] = c;
   if (DECORS.some((d) => d.id === c)) S.decor = c;
   save();
-  if (apply) { applyOutfit(); applyDecor(); if (usesPicture(def)) loadCharacter(); }
+  if (apply) { applyDecor(); if (usesPicture(def)) loadCharacter(); }
 }
 function showTab(name) {
   S.tab = name; save();
@@ -589,43 +650,15 @@ async function renderSettings() {
     grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
   }
   if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
-  // outfits: only what this character can really wear
   const def = currentChar();
   const pic = usesPicture(def);
-  $('outfitFor').textContent = pic
-    ? 'Tenues de ' + def.name + ' (ses images d’hologramme) :'
-    : 'Tenues de ' + def.name + ' :';
-  const og = $('outfitGrid'); og.textContent = '';
-  const og2 = $('outfitGrid2'); og2.textContent = '';
-  const cur = outfitId(def);
-  if (def.img) {
-    // Hakim's pictures: each one is an outfit
-    const pv = PIC_VARIANTS[def.id] || [[def.id, 'Son image']];
-    for (const [vid, label] of pv) {
-      og.appendChild(tile({ label: pv.length > 1 ? label : 'Son image', sub: pic ? undefined : 'Image', img: asset('thumbs/' + vid + '.webp'), pressed: pic && picId(def) === vid, onClick: () => { S.as3d[def.id] = false; S.picVar[def.id] = vid; save(); renderSettings(); loadCharacter(); } }));
-    }
-  }
-  let others = 0;
-  if (!pic) {
-    const native = def.country;
-    for (const o of outfitsFor(def)) {
-      const extra = o.costume && o.id !== native;
-      if (extra) others++;
-      (extra ? og2 : og).appendChild(tile({ label: o.label, icon: o.icon || '●', color: o.color, pressed: cur === o.id, onClick: () => {
-        S.outfits[def.id] = o.id; save(); applyOutfit(); renderSettings();
-      } }));
-    }
-  }
-  $('moreOutfits').hidden = !others;
-  $('moreOutfitsLabel').textContent = 'Tenues d’autres pays (' + others + ')';
-  if (others && outfitsFor(def).some((o) => o.costume && o.id !== def.country && o.id === cur)) $('moreOutfits').open = true;
+  $('outfitFor').textContent = 'Couleur de la tenue de ' + def.name + ' :';
   // clothes colour
   const gc = $('garChips'); gc.textContent = '';
-  for (const [cid, label, hex] of GARMENT_COLORS) gc.appendChild(chip(label, (S.colors[def.id] || 'orig') === cid, () => {
-    S.colors[def.id] = cid; save(); renderSettings();
-    if (usesPicture(def)) { if (hex && !stage.portrait?.cut && !stage.portMat.uniforms.hasMask.value) loadCharacter(); else stage.setGarment(hex); }
-    else applyOutfit();
-  }, hex || undefined));
+  for (const [cid, label, hex] of GARMENT_COLORS) gc.appendChild(chip(label, (S.colors[def.id] || 'orig') === cid, () => setGarment(cid), hex || undefined));
+  const custom = /^#/.test(S.colors[def.id] || '');
+  if (custom) gc.appendChild(chip('Ma couleur', true, () => {}, S.colors[def.id]));
+  $('garPicker').value = custom ? S.colors[def.id] : '#4cc9ff';
   $('matchToggle').checked = S.match;
   // scenery
   const dg = $('decorGrid'); dg.textContent = '';
@@ -643,7 +676,7 @@ async function renderSettings() {
   $('satRange').value = L.sat; $('contrastRange').value = L.contrast; $('brightRange').value = L.bright; $('glowRange').value = L.glow;
   $('as3dRow').hidden = !(def.img && def.base && !def.no3d);
   $('as3dToggle').checked = !!S.as3d[def.id];
-  $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D avec les tenues de tous les pays. Désactive pour revenir à son image.' : 'Pour lui mettre les tenues des autres pays (le personnage devient un modèle 3D)';
+  $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D animé. Désactive pour revenir à son image.' : 'Le personnage devient un modèle 3D animé au lieu de son image';
   $('decorNote').hidden = !pic;
   $('walkToggle').checked = S.walk;
   $('fpToggle').checked = S.fp;
@@ -651,7 +684,25 @@ async function renderSettings() {
   $('framingSel').value = S.framing;
   fillSelect($('langSel'), Object.entries(LANGS).map(([k, v]) => [k, v.label]), S.lang);
   fillSelect($('levelSel'), LEVELS.map((l) => [l, l]), S.level);
-  fillSelect($('modeSel'), Object.entries(MODES).map(([k, v]) => [k, v.label]), S.mode);
+  fillSelect($('modeSel'), Object.entries(MODES).map(([k, v]) => [k, v.label]), S.mode in MODES ? S.mode : 'conv');
+  const sc2 = $('styleCards'); sc2.textContent = '';
+  for (const [id, st] of Object.entries(STYLES)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'styleCard';
+    b.setAttribute('aria-pressed', styleOf(S) === id ? 'true' : 'false');
+    b.innerHTML = `<b>${st.icon} ${esc(st.label)}</b><small>${esc(st.note)}</small>`;
+    b.addEventListener('click', () => setStyle(id));
+    sc2.appendChild(b);
+  }
+  $('profOpts').hidden = styleOf(S) !== 'prof';
+  $('frHelpToggle').checked = S.frHelp !== false;
+  $('memoryToggle').checked = S.memory !== false;
+  const cv = convs[def.id || S.character];
+  const nT = cv ? cv.turns.length : 0;
+  $('memInfo').textContent = S.memory === false ? 'Désactivé : chaque appel repart de zéro.' : nT || (cv && cv.summary) ? `${def.name} se souvient de ${cv.summary ? 'vos anciens appels et de ' : ''}${nT} échanges.` : `${def.name} ne te connaît pas encore.`;
+  $('forgetChar').textContent = 'Faire oublier nos conversations à ' + def.name;
+  $('forgetChar').disabled = !nT && !(cv && cv.summary);
+  renderLangChip();
   $('nameInput').value = S.userName;
   const voice = S.voices[S.character] || def.voice;
   fillSelect($('voiceSel'), VOICES.map(([n, g, d]) => [n, `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
@@ -662,11 +713,32 @@ async function renderSettings() {
   renderProgress();
   showTab(S.tab || 'char');
 }
+function setGarment(cid) {
+  const def = currentChar();
+  S.colors[def.id] = cid; save(); renderSettings();
+  const hex = garmentHex(def);
+  if (usesPicture(def)) { if (hex && !stage.portrait?.cut && !stage.portMat.uniforms.hasMask.value) loadCharacter(); else stage.setGarment(hex); }
+  else applyOutfit();
+}
+$('garPicker').addEventListener('input', (e) => {
+  // live preview while the finger moves on the colour wheel
+  const def = currentChar(); S.colors[def.id] = e.target.value; save();
+  if (usesPicture(def) && (stage.portrait?.cut || stage.portMat.uniforms.hasMask.value)) stage.setGarment(e.target.value);
+});
+$('garPicker').addEventListener('change', (e) => setGarment(e.target.value));
 let restartTimer;
 function restartIfInCall() {
   if (!inCall) return;
   clearTimeout(restartTimer);
-  restartTimer = setTimeout(() => { if (inCall) { endCall(); setTimeout(startCall, 300); toast('Nouveaux réglages appliqués.'); } }, 900);
+  // same conversation, new settings: she reconnects and goes on where she was (no report, no new greeting)
+  restartTimer = setTimeout(() => {
+    if (!inCall) return;
+    const sameChar = call && call.char === (currentChar().id || S.character);
+    const keep = call && sameChar ? { start: call.start, fixes: call.fixes, words: call.words, turns: call.turns, missions: call.scene === S.scene ? call.missions : new Set() } : null;
+    endCall({ silent: true });
+    setTimeout(() => startCall({ reason: sameChar ? 'settings' : null, keep }), 250);
+    toast(sameChar ? 'C’est changé, la conversation continue.' : 'Nouvel appel avec ' + currentChar().name + '.');
+  }, 1200);
 }
 $('settingsBtn').addEventListener('click', () => { renderSettings(); $('settings').hidden = false; });
 $('closeSettings').addEventListener('click', () => { $('settings').hidden = true; });
@@ -713,13 +785,46 @@ $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
 
 $('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
-for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel', 'mode']]) {
-  $(id).addEventListener('change', (e) => {
-    S[key] = e.target.value; save();
-    if (key === 'lang' && S.match) { matchLanguage(true); renderSettings(); }
-    restartIfInCall();
-  });
+$('langSel').addEventListener('change', (e) => setLang(e.target.value));
+for (const [id, key] of [['levelSel', 'level'], ['modeSel', 'mode']]) {
+  $(id).addEventListener('change', (e) => { S[key] = e.target.value; save(); restartIfInCall(); });
 }
+$('frHelpToggle').addEventListener('change', (e) => { S.frHelp = e.target.checked; save(); renderLangChip(); restartIfInCall(); });
+function setLang(l) {
+  if (S.lang === l || !LANGS[l]) return;
+  S.lang = l; save();
+  if (S.match) matchLanguage(true);
+  renderSettings(); renderLangPop();
+  restartIfInCall();
+}
+function setStyle(id) {
+  if (styleOf(S) === id) return;
+  S.style = id; save();
+  renderSettings(); renderLangPop();
+  restartIfInCall();
+}
+// ---------------- quick language chip (also during the call) ----------------
+function renderLangChip() {
+  const st = STYLES[styleOf(S)];
+  $('langChip').textContent = `${LANG_FLAG[S.lang] || '🌐'} ${(LANGS[S.lang] || LANGS.en).label} · ${st.icon} ${styleOf(S) === 'prof' ? 'Prof' : 'Classique'} ▾`;
+}
+function renderLangPop() {
+  const ll = $('lpLangs'); ll.textContent = '';
+  for (const [k, v] of Object.entries(LANGS)) ll.appendChild(chip(`${LANG_FLAG[k] || ''} ${v.label}`, S.lang === k, () => { setLang(k); }));
+  const ls = $('lpStyles'); ls.textContent = '';
+  for (const [id, st] of Object.entries(STYLES)) ls.appendChild(chip(`${st.icon} ${st.label}`, styleOf(S) === id, () => setStyle(id)));
+  if (styleOf(S) === 'prof') ls.appendChild(chip('🇫🇷 Traduire les mots importants', S.frHelp !== false, () => { S.frHelp = S.frHelp === false; save(); renderLangPop(); renderSettings(); restartIfInCall(); }));
+  $('lpNote').textContent = STYLES[styleOf(S)].note;
+  renderLangChip();
+}
+$('langChip').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = $('langPop');
+  if (pop.hidden) { renderLangPop(); pop.hidden = false; } else pop.hidden = true;
+});
+$('langPop').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => { $('langPop').hidden = true; });
+$('lpMore').addEventListener('click', () => { $('langPop').hidden = true; renderSettings(); showTab('lesson'); $('settings').hidden = false; });
 $('matchToggle').addEventListener('change', (e) => { S.match = e.target.checked; save(); if (S.match) { matchLanguage(true); renderSettings(); } });
 $('ambToggle').addEventListener('change', (e) => { S.amb = e.target.checked; save(); amb.setOn(S.amb); amb.unlock(); });
 $('ambRange').addEventListener('input', (e) => { S.ambVol = +e.target.value; save(); amb.setVolume(S.ambVol / 100); });
@@ -739,7 +844,9 @@ $('closeTour').addEventListener('click', closeTour);
 $('tour').addEventListener('click', (e) => { if (e.target === $('tour')) closeTour(); });
 $('tourBtn').addEventListener('click', () => { $('settings').hidden = true; openTour(); });
 $('changeKey').addEventListener('click', () => { $('settings').hidden = true; $('keyInput').value = ''; openOnboard(); });
-$('clearMemory').addEventListener('click', () => { history = []; saveHistory(); toast('Mémoire effacée.'); });
+$('clearMemory').addEventListener('click', () => { convs = {}; saveConvs(); renderSettings(); toast('Tous les personnages ont oublié vos conversations.'); });
+$('forgetChar').addEventListener('click', () => { const def = currentChar(); delete convs[def.id || S.character]; saveConvs(); renderSettings(); toast(def.name + ' a oublié vos conversations.'); });
+$('memoryToggle').addEventListener('change', (e) => { S.memory = e.target.checked; save(); restartIfInCall(); });
 $('importChar').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
@@ -858,6 +965,8 @@ function startScene(id) {
   if (sc.decor && DECORS.some((d) => d.id === sc.decor)) S.decor = sc.decor;
   save();
   $('scenes').hidden = true;
+  $('langPop').hidden = true;
+  renderLangChip();
   call = null;
   renderMissions();
   applyDecor();
@@ -874,7 +983,6 @@ function quitScene() {
 $('sceneQuit').addEventListener('click', quitScene);
 for (const id of ['sceneTitle', 'mMore', 'missionList']) $(id).addEventListener('click', () => $('missions').classList.toggle('open'));
 
-const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
 const LEVEL_NOTE = {
   A1: 'A1 : 3 petites missions, phrases très courtes et lentes.',
   A2: 'A2 : 4 missions simples du quotidien.',
@@ -909,10 +1017,10 @@ $('scenes').addEventListener('click', (e) => { if (e.target === $('scenes')) $('
 
 // quick help during the call
 const QUICK = {
-  hint: '(I am stuck. Give me a small hint to help me answer, staying in the situation.)',
-  slow: '(Please speak more slowly with simpler words from now on, and say your last sentence again slowly.)',
-  repeat: '(Please repeat your last sentence, slowly.)',
-  fr: '(I did not understand. Explain your last sentence very briefly in French, then continue as before.)',
+  hint: '[App: The learner pressed "hint": they are stuck. Give a small hint to help them answer, staying in the conversation.]',
+  slow: '[App: The learner pressed "slower": from now on speak more slowly with simpler words, and say your last sentence again slowly.]',
+  repeat: '[App: The learner pressed "repeat": say your last sentence again, slowly, with the same words.]',
+  fr: '[App: The learner pressed "explain in French": explain your last sentence very briefly in French, then go back to the lesson language and continue as before.]',
 };
 for (const b of document.querySelectorAll('#quick button')) {
   b.addEventListener('click', () => {

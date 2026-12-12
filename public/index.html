@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612122238">
+<link rel="stylesheet" href="style.css?v=202612122251">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -21,6 +21,7 @@
   <div class="brand">
     <span class="name" id="charName">Scheherazade</span>
     <span class="pill" id="status"><i></i><span id="statusText">Prête</span></span>
+    <button class="langChip" id="langChip" type="button" aria-haspopup="true" aria-label="Changer la langue"></button>
   </div>
   <div class="topBtns">
     <button class="scenesBtn" id="scenesBtn" aria-label="Scènes immersives"><span>🎭</span> Scènes</button>
@@ -44,6 +45,15 @@
   <p class="mWords" id="sceneWords"></p>
   <button class="mMore" id="mMore" type="button"></button>
 </aside>
+
+<div class="langPop" id="langPop" hidden role="dialog" aria-label="Langue et façon de parler">
+  <p class="lpT">Il te parle en…</p>
+  <div class="chips" id="lpLangs"></div>
+  <p class="lpT">Façon de parler</p>
+  <div class="chips" id="lpStyles"></div>
+  <p class="small muted" id="lpNote"></p>
+  <button class="lpMore" id="lpMore" type="button">Tous les réglages du cours ›</button>
+</div>
 
 <div class="cards" id="cards" aria-live="polite"></div>
 
@@ -107,7 +117,9 @@
         <li><span class="ti">💡</span><div><b>Pendant l’appel</b>Indice, Lentement, Répète, Explique en français : un seul toucher.</div></li>
         <li><span class="ti">🎭</span><div><b>Scènes</b>Un petit jeu de rôle (restaurant, aéroport, marché…). Les missions se cochent toutes seules quand tu les réussis.</div></li>
         <li><span class="ti">👁</span><div><b>L’œil : entrer dans la pièce</b>Tu es face au personnage. Fais glisser le doigt pour regarder autour de toi.</div></li>
-        <li><span class="ti">⚙️</span><div><b>Réglages</b>Choisir le personnage, sa tenue, le décor, la langue et le niveau. Tout se garde tout seul.</div></li>
+        <li><span class="ti">🇬🇧</span><div><b>La langue, en un toucher</b>Le petit drapeau sous son nom : change la langue ou passe en « Mode prof », même pendant l’appel.</div></li>
+        <li><span class="ti">🧠</span><div><b>Il se souvient de toi</b>Raccroche et rappelle : il reprend la conversation là où vous en étiez.</div></li>
+        <li><span class="ti">⚙️</span><div><b>Réglages</b>Tout le reste : personnage, couleur de tenue, décor, niveau, voix, hologramme. Tout se garde tout seul.</div></li>
       </ul>
       <button class="btn primary" id="tourOk" type="button">C’est parti</button>
     </div>
@@ -151,19 +163,15 @@
         <p class="small muted">Choisis avec qui tu veux parler. Filtre par pays :</p>
         <div class="chips scrollx" id="countryChips"></div>
         <div class="grid" id="charGrid"></div>
+        <div class="row" id="as3dRow"><span>Version 3D<br><small class="muted" id="as3dNote">Le personnage devient un modèle 3D animé au lieu de son image</small></span><label class="switch"><input type="checkbox" id="as3dToggle"><i></i></label></div>
         <label class="btn file">Importer mon personnage (.vrm ou .glb)<input type="file" id="importChar" accept=".vrm,.glb,model/gltf-binary,application/octet-stream" hidden></label>
         <p class="small muted">Pour un avatar qui te ressemble : crée-le gratuitement avec VRoid Studio ou MetaPerson Creator (à partir d’un selfie), puis importe le fichier ici.</p>
       </div>
       <div class="pane" data-pane="outfit" hidden>
         <p class="small muted" id="outfitFor"></p>
-        <div class="grid outfits" id="outfitGrid"></div>
-        <details class="more" id="moreOutfits"><summary id="moreOutfitsLabel">Tenues d’autres pays</summary><div class="grid outfits" id="outfitGrid2"></div></details>
-        <div class="row" id="as3dRow"><span>Version 3D<br><small class="muted" id="as3dNote">Pour lui mettre les tenues des autres pays (le personnage devient un modèle 3D)</small></span><label class="switch"><input type="checkbox" id="as3dToggle"><i></i></label></div>
-        <h3>Couleur des vêtements</h3>
         <div class="chips" id="garChips"></div>
-        <p class="small muted">Teint les vêtements sans toucher au visage, aux mains ni aux cheveux.</p>
-        <div class="row"><span>Tenue et décor assortis à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
-        <p class="small muted">Exemple : si tu choisis le japonais, le décor du Japon s’affiche (et la tenue japonaise pour un personnage 3D).</p>
+        <div class="row"><span>Autre couleur, au choix</span><input type="color" id="garPicker" value="#4cc9ff" aria-label="Choisir une couleur"></div>
+        <p class="small muted">Seuls les vêtements changent de couleur : le visage, les mains et les cheveux restent comme sur l’image.</p>
       </div>
       <div class="pane" data-pane="scene" hidden>
         <div class="row"><span>Intensité des couleurs</span><input type="range" id="satRange" min="0" max="160" step="5"></div>
@@ -181,6 +189,8 @@
         <p class="small muted" id="decorNote" hidden>« Salle d’origine » : le personnage reste exactement dans ton image. Avec un paysage, il est détouré et posé sur le projecteur, devant le décor.</p>
         <div class="grid decors" id="decorGrid"></div>
         <div class="row"><span>Luminosité du décor</span><input type="range" id="decorDim" min="20" max="100" step="5"></div>
+        <div class="row"><span>Décor assorti à la langue du cours</span><label class="switch"><input type="checkbox" id="matchToggle"><i></i></label></div>
+        <p class="small muted">Exemple : si tu choisis le japonais, le décor du Japon s’affiche.</p>
         <h3>🔊 Fond sonore</h3>
         <div class="row"><span>Bruit d’ambiance du lieu <small class="muted" id="ambKind"></small></span><label class="switch"><input type="checkbox" id="ambToggle"><i></i></label></div>
         <div class="row"><span>Volume de l’ambiance</span><input type="range" id="ambRange" min="5" max="100" step="5"></div>
@@ -195,8 +205,18 @@
       <div class="pane" data-pane="lesson" hidden>
         <div class="row"><span>Langue</span><select id="langSel"></select></div>
         <div class="row"><span>Niveau</span><select id="levelSel"></select></div>
-        <div class="row"><span>Type de séance</span><select id="modeSel"></select></div>
+        <h3>Façon de parler</h3>
+        <div class="styleCards" id="styleCards"></div>
+        <div id="profOpts">
+          <div class="row"><span>Traduire en français les mots importants<br><small class="muted">Exemple : « a bakery, une boulangerie »</small></span><label class="switch"><input type="checkbox" id="frHelpToggle"><i></i></label></div>
+          <div class="row"><span>Ce que fait le prof</span><select id="modeSel"></select></div>
+        </div>
+        <p class="small muted">Dans les deux cas, tu peux toujours lui dire « réponds-moi en français » ou « parle-moi en darija ».</p>
         <div class="row"><span>Ton prénom</span><input id="nameInput" type="text" maxlength="30"></div>
+        <h3>🧠 Mémoire</h3>
+        <div class="row"><span>Se souvenir de nos conversations<br><small class="muted" id="memInfo"></small></span><label class="switch"><input type="checkbox" id="memoryToggle"><i></i></label></div>
+        <p class="small muted">Quand tu rappelles, le personnage reprend la discussion là où vous l’aviez laissée, comme une vraie personne. Chaque personnage a sa propre mémoire.</p>
+        <button class="btn" id="forgetChar" type="button">Faire oublier nos conversations</button>
         <h3>Voix et conversation</h3>
         <div class="row"><span>Voix</span><select id="voiceSel"></select></div>
         <button class="btn" id="voiceTry" type="button">▶ Écouter cette voix</button>
@@ -227,7 +247,7 @@
         <h3>Appli</h3>
         <button class="btn" id="installBtn2" type="button" hidden>Installer l’appli sur l’écran d’accueil</button>
         <button class="btn" id="changeKey" type="button">Changer ma clé Google</button>
-        <button class="btn" id="clearMemory" type="button">Effacer la mémoire des leçons</button>
+        <button class="btn" id="clearMemory" type="button">Effacer la mémoire de tous les personnages</button>
         <p class="small muted" id="credits"></p>
         <p class="small muted" id="diag"></p>
       </div>
@@ -252,6 +272,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612122238" type="module"></script>
+<script src="app.js?v=202612122251" type="module"></script>
 </body>
 </html>

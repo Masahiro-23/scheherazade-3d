@@ -323,3 +323,40 @@ export async function ttsSample(key, voice, text) {
   }
   throw new Error(last || 'indisponible');
 }
+
+// Short written memory of older conversations (text model, same free key). Best effort: null on any failure.
+let textModels = null;
+export async function summarize(key, oldSummary, turns, charName) {
+  if (!textModels) {
+    textModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    try {
+      const res = await fetch(`${apiBase}/models?pageSize=1000&key=${encodeURIComponent(key)}`);
+      if (res.ok) {
+        const found = ((await res.json()).models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map((m) => m.name.replace(/^models\//, ''))
+          .filter((n) => /flash/.test(n) && !/live|tts|image|audio|thinking|exp|embed/i.test(n));
+        found.sort((a, b) => versionScore(b) - versionScore(a) || (/lite/.test(a) - /lite/.test(b)) || (/preview/.test(a) - /preview/.test(b)));
+        if (found.length) textModels = found.slice(0, 3);
+      }
+    } catch (_) {}
+  }
+  const convo = turns.map((t) => (t.r === 'u' ? 'Learner: ' : charName + ': ') + t.t).join('\n');
+  const prompt = `You keep the memory of ${charName}, a language teacher, about one learner.\n` +
+    `Previous memory:\n${oldSummary || '(none)'}\n\nNew conversation lines:\n${convo}\n\n` +
+    'Write the updated memory in English, at most 120 words, plain text, no lists: facts about the learner (life, tastes, plans, family, work), topics already discussed, words or mistakes they worked on, and where the conversation stopped. Keep older facts that still matter.';
+  for (const model of textModels) {
+    try {
+      const res = await fetch(`${apiBase}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 400 } }),
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+      const txt = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(' ').replace(/\s+/g, ' ').trim();
+      if (txt) return txt.slice(0, 1200);
+    } catch (_) {}
+  }
+  return null;
+}

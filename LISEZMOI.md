@@ -30,6 +30,14 @@ Les autres boutons :
 - **Micro** (à droite) : couper ton micro sans raccrocher.
 - **Glisser le doigt** sur elle : la faire tourner en 3D.
 - **Toucher deux fois** l'écran : passer du buste au corps entier.
+- **Le petit drapeau sous son nom** (ex. « 🇬🇧 Anglais · 💬 Classique ») : change la langue ou la façon de parler en un toucher, même pendant l'appel. La conversation continue sans recommencer.
+
+Deux façons de parler :
+
+- **💬 Discussion classique** : il ne parle que la langue choisie, comme un ami natif. Si tu ne comprends pas, il redit plus simplement, toujours dans la langue. Tu peux quand même lui demander « réponds-moi en français » ou « parle-moi en darija ».
+- **🎓 Mode prof** : il te corrige et, si l'option **« Traduire en français les mots importants »** est activée, il donne le sens en français d'un ou deux mots clés (« a bakery, une boulangerie »).
+
+**Il se souvient de toi** : raccroche et rappelle, il reprend la discussion là où vous en étiez (« Ah, te revoilà ! »). Chaque personnage a sa propre mémoire. Pour les longues histoires, l'appli écrit un petit résumé des anciens appels. Tout reste sur ton téléphone. Réglages > Cours > Mémoire pour l'activer, la couper ou faire oublier un personnage.
 
 ## 3. Je suis dans la pièce (bouton 👁 en haut)
 
@@ -71,16 +79,12 @@ Au premier lancement, une page **« Comment ça marche »** explique les boutons
   - Pour chaque pays, un homme, une femme, un garçon et une fille :
     Tunisie (Hédi, Amira, Youssef, Ons), Maroc (Karim, Zineb, Ilyas, Salma), Algérie (Rachid, Lynda, Idir, Thiziri), Chine (Wei, Mei, Xiaolong, Lanlan), France (Louis, Camille, Hugo, Léa), Angleterre (Oliver, Charlotte, Harry, Lily), Allemagne (Lukas, Greta, Felix, Mia), Japon (**Yukito**, Sakura, Haruto, Hina), Espagne (Javier, Lucía, Pablo, Carmen).
   - Les enfants sont plus petits, parlent comme des enfants et ont leur propre voix.
-  - **Tes images d'hologramme** : Salim, Lucía, Yukito, Sakura, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas, Greta et les enfants Youssef, Ons, Ilyas, Salma, Idir, Thiziri, Xiaolong et Lanlan sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Version 3D » (onglet Tenue) remet leur version 3D si tu veux.
-- **Tenue** : on ne te propose que ce que le personnage choisi peut vraiment porter.
-  - Pour tes hologrammes : tes différentes images (Hédi, Louis, Yukito, Sakura, Javier et Karim en ont deux) et la couleur des vêtements. Pour lui mettre la tenue d'un autre pays, active « Version 3D » : il devient un modèle 3D.
-  - Pour les personnages 3D : sa tenue de son pays, la tenue de prince des contes (garçons), ses habits de tous les jours, et un volet **« Tenues d'autres pays »** (chéchia, djellaba, caftan, béret, kimono, dirndl, flamenco…).
-  - **Couleur des vêtements** : 11 couleurs qui teintent les vêtements sans toucher au visage, aux mains ni aux cheveux.
-  - **Tenue et décor assortis à la langue** : changer de langue met le décor du pays (et la tenue pour un personnage 3D).
-- **Décor** : « Salle d'origine » (la salle de ton image, telle quelle), paysages holographiques et restaurants, luminosité du décor, **vue à la première personne** (👁), gyroscope et cadrage.
+  - **Tes images d'hologramme** : Salim, Lucía, Yukito, Sakura, Louis, Karim, Hédi, Javier, Amira, Camille, Oliver, Charlotte, Lukas, Greta et les enfants Youssef, Ons, Ilyas, Salma, Idir, Thiziri, Xiaolong et Lanlan sont affichés exactement comme tes images, mais vivants : ils clignent des yeux, bougent la bouche quand ils parlent, respirent, bougent la tête et scintillent. L'interrupteur « Version 3D » (onglet Personnage) remet leur version 3D si tu veux.
+- **Tenue** : les personnages ont déjà leur tenue sur leur image. Tu choisis seulement **la couleur des vêtements** : 11 couleurs toutes prêtes ou **n'importe quelle couleur** avec la roue des couleurs. Le visage, les mains et les cheveux ne changent pas.
+- **Décor** : « Salle d'origine » (la salle de ton image, telle quelle), **décor assorti à la langue**, paysages holographiques et restaurants, luminosité du décor, **vue à la première personne** (👁), gyroscope et cadrage.
 - **Hologramme** : curseurs **Intensité des couleurs**, **Contraste**, **Luminosité** et **Lueur et scintillement** (bouton pour revenir aux réglages d'origine), couleur de la lueur, effet hologramme, déplacements.
-- **Cours** : langue (anglais, espagnol, italien, allemand, japonais, chinois mandarin, arabe littéraire, darija marocaine, darija algérienne, tunisien, français), type de séance (dont **coach de prononciation**), bouton **▶ Écouter cette voix**, réglage **Synchro bouche et voix** (utile avec un casque Bluetooth), niveau A1 à C2, type de séance, ton prénom, voix (30 voix Google), coupure de parole, temps de réflexion.
-- **Appli** : « Comment ça marche », installer, changer la clé Google, effacer la mémoire des leçons.
+- **Cours** : langue (anglais, espagnol, italien, allemand, japonais, chinois mandarin, arabe littéraire, darija marocaine, darija algérienne, tunisien, français), **façon de parler** (Discussion classique ou Mode prof, avec traductions en français et ce que fait le prof : conversation guidée, mini-leçon, jeu de rôle, **coach de prononciation**, correction stricte), **mémoire des conversations**, bouton **▶ Écouter cette voix**, réglage **Synchro bouche et voix** (utile avec un casque Bluetooth), niveau A1 à C2, ton prénom, voix (30 voix Google), coupure de parole, temps de réflexion.
+- **Appli** : « Comment ça marche », installer, changer la clé Google, effacer la mémoire de tous les personnages.
 
 Au début de chaque appel, le personnage te fait un signe de la main.
 
