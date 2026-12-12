@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612112208">
+<link rel="stylesheet" href="style.css?v=202612122238">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -184,7 +184,8 @@
         <h3>🔊 Fond sonore</h3>
         <div class="row"><span>Bruit d’ambiance du lieu <small class="muted" id="ambKind"></small></span><label class="switch"><input type="checkbox" id="ambToggle"><i></i></label></div>
         <div class="row"><span>Volume de l’ambiance</span><input type="range" id="ambRange" min="5" max="100" step="5"></div>
-        <p class="small muted">Il baisse tout seul pendant que vous parlez.</p>
+        <div class="row"><span>Petits sons (apparition, mission réussie, micro)</span><label class="switch"><input type="checkbox" id="sfxToggle"><i></i></label></div>
+        <p class="small muted">Pendant un appel, l’ambiance baisse quand elle parle et se coupe presque quand le micro t’écoute.</p>
         <h3>👁 Je suis dans la pièce</h3>
         <div class="row"><span>Vue à la première personne : tu regardes autour de toi, le personnage te regarde</span><label class="switch"><input type="checkbox" id="fpToggle"><i></i></label></div>
         <div class="row"><span>Regarder en tournant le téléphone (gyroscope)</span><label class="switch"><input type="checkbox" id="gyroToggle"><i></i></label></div>
@@ -251,6 +252,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612112208" type="module"></script>
+<script src="app.js?v=202612122238" type="module"></script>
 </body>
 </html>
