@@ -9,7 +9,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'sz3d-models').map((k) => caches.delete(k))))
     // pictures saved by older versions without a fingerprint could be out of date: forget them
-    .then(() => caches.open('sz3d-models')).then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => /\/(thumbs|portraits|decors)\//.test(r.url) && !/[?&]v=/.test(r.url)).map((r) => c.delete(r)))))
+    .then(() => caches.open('sz3d-models')).then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => /\/(thumbs|portraits|decors|sounds)\//.test(r.url) && !/[?&]v=/.test(r.url)).map((r) => c.delete(r)))))
     .then(() => self.clients.claim()));
 });
 
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Google API calls go straight to the network
-  if (/\.(vrm|glb)$/.test(url.pathname) || /\/(thumbs|portraits|decors)\//.test(url.pathname)) {
+  if (/\.(vrm|glb)$/.test(url.pathname) || /\/(thumbs|portraits|decors|sounds)\//.test(url.pathname)) {
     // characters, portraits and scenery: cache first, they never change for a given name
     e.respondWith(caches.open('sz3d-models').then(async (c) => {
       const hit = await c.match(req) || await caches.match(req);

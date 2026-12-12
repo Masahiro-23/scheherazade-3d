@@ -1,19 +1,129 @@
-// Background sounds made on the fly with Web Audio (no files to download):
-// sea waves, desert wind, night crickets, fire, forest birds and stream, café murmur, room tone.
+// Background sounds of each décor: recorded-quality loops in public/sounds (made by tools/sounds.py),
+// played with Web Audio and crossfaded so the loop never clicks. If a loop cannot be downloaded
+// (first launch offline), the older sounds made on the fly are used instead.
+// Also plays the three small interface sounds (hologram appears, mission done, microphone opens).
 
 const KIND_BY_DECOR = {
-  nuit: 'night', holo: 'room', tn: 'sea', dz: 'sea', terrasse: 'night', ma: 'murmur', souk: 'murmur', marche: 'murmur',
-  desert: 'fire', oasis: 'wind', kasbah: 'wind', chaouen: 'birds', fr: 'murmur', boulangerie: 'murmur', gb: 'rain',
-  de: 'birds', jp: 'birds', tokyo: 'rain', izakaya: 'murmur', ryokan: 'night', cn: 'murmur', es: 'murmur', tapas: 'murmur',
-  piazza: 'murmur', it: 'murmur', mx: 'murmur', in: 'night', aeroport: 'room', hotel: 'room', bureau: 'room', medecin: 'room',
-  foret: 'birds', grotte: 'cave', temple: 'fire',
+  nuit: 'mer-nuit', holo: 'holo', tn: 'mer-nuit', dz: 'mer-nuit', terrasse: 'mer-nuit', ma: 'souk', souk: 'souk', marche: 'souk',
+  desert: 'desert', oasis: 'desert', kasbah: 'desert', chaouen: 'souk', fr: 'cafe', boulangerie: 'cafe', gb: 'pluie',
+  de: 'cafe', jp: 'kyoto', tokyo: 'ville', izakaya: 'cafe', ryokan: 'kyoto', cn: 'cafe', es: 'cafe', tapas: 'cafe',
+  piazza: 'cafe', it: 'cafe', mx: 'cafe', in: 'souk', aeroport: 'hall', hotel: 'hall', bureau: 'hall', medecin: 'hall',
+  foret: 'foret', grotte: 'grotte', temple: 'feu',
 };
 export const AMBIENCE_LABEL = {
-  sea: 'vagues', wind: 'vent', night: 'grillons', fire: 'feu de camp', birds: 'oiseaux', murmur: 'brouhaha', room: 'salle calme', rain: 'pluie', cave: 'gouttes d’eau',
+  'mer-nuit': 'vagues et grillons', holo: 'salle d’hologramme', souk: 'souk animé', desert: 'vent du désert et feu de camp',
+  cafe: 'terrasse de café', pluie: 'pluie fine', kyoto: 'carillons et oiseaux', ville: 'ville le soir', hall: 'grand hall',
+  foret: 'forêt enchantée', grotte: 'grotte et gouttes d’eau', feu: 'braseros et lave',
 };
-export const ambienceFor = (decorId) => KIND_BY_DECOR[decorId] || 'night';
+const SYNTH_KIND = { 'mer-nuit': 'sea', holo: 'room', souk: 'murmur', desert: 'wind', cafe: 'murmur', pluie: 'rain', kyoto: 'birds', ville: 'rain', hall: 'room', foret: 'birds', grotte: 'cave', feu: 'fire' };
+export const ambienceFor = (decorId) => KIND_BY_DECOR[decorId] || 'mer-nuit';
+
+const BASE = new URL('sounds/', document.baseURI).href;
+const SV = typeof __ASSETS__ !== 'undefined' ? __ASSETS__ : {};
+const soundUrl = (name) => BASE + name + '.mp3' + (SV['sounds/' + name + '.mp3'] ? '?v=' + SV['sounds/' + name + '.mp3'] : '');
+const FADE = 2.5; // seconds of crossfade between two copies of a loop
 
 export class Ambience {
+  constructor() {
+    this.ctx = null; this.kind = null; this.vol = 0.3; this.on = true; this.duck = 1; this.sfxOn = true;
+    this.buffers = new Map(); this.loop = null; this.synth = null; this.token = 0;
+  }
+  async unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0; this.master.connect(this.ctx.destination);
+      this.fx = this.ctx.createGain(); this.fx.gain.value = 0.55; this.fx.connect(this.ctx.destination);
+      const k = this.kind; this.kind = null; if (k) this.play(k);
+      for (const n of ['sfx-holo', 'sfx-mission', 'sfx-micro']) this.load(n).catch(() => {});
+    }
+    if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => {});
+    this.level();
+  }
+  setVolume(v) { this.vol = v; this.level(); }
+  setOn(on) { this.on = on; this.level(); }
+  setDuck(d) { if (Math.abs(d - this.duck) < 0.01) return; this.duck = d; this.level(); }
+  level() {
+    if (!this.master) return;
+    const t = this.ctx.currentTime, g = this.on ? this.vol * this.duck * 1.2 : 0;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(g, t, 0.35);
+  }
+  load(name) {
+    if (!this.buffers.has(name)) {
+      const p = fetch(soundUrl(name)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => new Promise((ok, ko) => this.ctx.decodeAudioData(b, ok, ko)));
+      p.catch(() => this.buffers.delete(name));
+      this.buffers.set(name, p);
+    }
+    return this.buffers.get(name);
+  }
+  play(kind) {
+    if (kind === this.kind) return;
+    this.kind = kind;
+    if (!this.ctx) return; // starts after the first tap
+    const my = ++this.token;
+    this.stopLoop();
+    this.load(kind).then((buf) => { if (my === this.token) this.startLoop(buf); })
+      .catch(() => { if (my === this.token) this.startSynth(kind); });
+  }
+  stopLoop() {
+    if (this.loop) {
+      const { bus, timer, srcs } = this.loop; this.loop = null;
+      clearTimeout(timer);
+      bus.gain.cancelScheduledValues(this.ctx.currentTime);
+      bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
+      setTimeout(() => { for (const s of srcs) { try { s.stop(); } catch (_) {} } bus.disconnect(); }, 2500);
+    }
+    if (this.synth) { this.synth.stopAll(); this.synth = null; }
+  }
+  startSynth(kind) {
+    this.synth = new SynthAmbience();
+    this.synth.ctx = this.ctx; this.synth.master = this.master; this.synth.on = true;
+    const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    this.synth.noiseBuf = b;
+    this.synth.play(SYNTH_KIND[kind] || 'room');
+  }
+  startLoop(buf) {
+    const c = this.ctx, bus = c.createGain();
+    bus.gain.value = 0; bus.gain.setTargetAtTime(1, c.currentTime, 0.8); bus.connect(this.master);
+    const L = this.loop = { bus, srcs: [], timer: 0 };
+    const dur = buf.duration;
+    // copies overlap by FADE seconds with equal-power fades: no gap, no click, whatever the file format
+    const curveIn = new Float32Array(64).map((_, i) => Math.sin((i / 63) * Math.PI / 2));
+    const curveOut = curveIn.slice().reverse();
+    // returns when the next copy must start
+    const one = (at, offset, fadeIn) => {
+      const len = dur - offset;
+      const s = c.createBufferSource(); s.buffer = buf;
+      const g = c.createGain(); s.connect(g); g.connect(bus);
+      if (fadeIn) g.gain.setValueCurveAtTime(curveIn, at, FADE); else g.gain.setValueAtTime(1, at);
+      g.gain.setValueCurveAtTime(curveOut, at + len - FADE, FADE - 0.02);
+      s.start(at, offset); s.stop(at + len);
+      s.onended = () => { L.srcs = L.srcs.filter((x) => x !== s); try { g.disconnect(); } catch (_) {} };
+      L.srcs.push(s);
+      return at + len - FADE;
+    };
+    // the first copy starts at a random point, so two décors with the same sound never sound identical
+    let next = one(c.currentTime + 0.05, Math.random() * (dur - 3 * FADE), false);
+    const tick = () => {
+      if (this.loop !== L) return;
+      while (next < c.currentTime + 8) next = one(next, 0, true);
+      L.timer = setTimeout(tick, 2000);
+    };
+    tick();
+  }
+  sfx(name) {
+    if (!this.ctx || !this.sfxOn || this.ctx.state !== 'running') return;
+    this.load(name).then((buf) => {
+      const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.fx); s.start();
+    }).catch(() => {});
+  }
+}
+
+class SynthAmbience {
   constructor() { this.ctx = null; this.kind = null; this.vol = 0.35; this.on = true; this.duck = 1; this.nodes = []; this.timers = []; }
   async unlock() {
     if (!this.ctx) {

@@ -25,7 +25,7 @@ const DEFAULTS = {
   key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv',
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
   walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
-  decor: 'nuit', decorDim: 60, amb: true, ambVol: 35, match: false, country: 'all', tab: 'char',
+  decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
   syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, tourDone: false,
 };
@@ -73,7 +73,7 @@ stage.setFraming(S.framing);
 stage.onFraming = (f) => { S.framing = f; save(); $('framingSel').value = f; };
 stage.setDecorDim(S.decorDim / 100);
 const amb = new Ambience();
-amb.on = S.amb !== false; amb.vol = (S.ambVol ?? 35) / 100;
+amb.on = S.amb !== false; amb.vol = (S.ambVol ?? 30) / 100; amb.sfxOn = S.sfx !== false;
 // browsers only allow sound after a tap
 addEventListener('pointerdown', () => amb.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => { if (amb.ctx) { if (document.hidden) amb.ctx.suspend(); else amb.ctx.resume(); } });
@@ -167,6 +167,7 @@ async function loadCharacter() {
       document.title = def.name;
       $('credits').textContent = 'Image d’hologramme de Hakim · Scheherazade 3D v' + VERSION;
       $('loading').classList.add('done');
+      amb.sfx('sfx-holo');
       anim.greet();
       return;
     }
@@ -185,6 +186,7 @@ async function loadCharacter() {
     document.title = def.name;
     $('credits').textContent = def.credit + ' · Scheherazade 3D v' + VERSION;
     $('loading').classList.add('done');
+    amb.sfx('sfx-holo');
     av.playGesture('wave', false);
   } catch (e) {
     console.error(e);
@@ -293,7 +295,6 @@ async function getModels() {
 let call = null;
 let review = false;
 async function startCall() {
-  amb.setDuck(0.4);
   if (inCall) return;
   if (!S.key) { openOnboard(); return; }
   inCall = true; window.__szInCall = true;
@@ -307,7 +308,7 @@ async function startCall() {
     toast('Le son ne peut pas démarrer : ' + e.message, true);
     return;
   }
-  audio.beep(660, 90, 0.08);
+  micBip();
   let micOk = true;
   try {
     await audio.startMic();
@@ -403,7 +404,6 @@ function pushHistory(r, t) {
 }
 
 function endCall() {
-  amb.setDuck(1);
   const wasIn = inCall;
   inCall = false; window.__szInCall = false;
   if (wasIn && call) finishCall();
@@ -441,6 +441,7 @@ $('muteBtn').addEventListener('click', () => {
   $('muteBtn').setAttribute('aria-label', muted ? 'Rallumer mon micro' : 'Couper mon micro');
   updateMicGate();
   if (session && muted) session.audioStreamEnd();
+  if (inCall && !muted) micBip();
   if (inCall) setStatus(muted ? 'Micro coupé' : 'Je t’écoute', 'live');
 });
 $('keyboardBtn').addEventListener('click', () => {
@@ -634,7 +635,7 @@ async function renderSettings() {
     dg.appendChild(tile({ label, img, icon: '✦', pressed: S.decor === d.id, onClick: () => { if (S.decor === d.id) return; S.decor = d.id; save(); applyDecor(); if (usesPicture(currentChar())) loadCharacter(); renderSettings(); } }));
   }
   $('decorDim').value = S.decorDim;
-  $('ambToggle').checked = S.amb !== false; $('ambRange').value = S.ambVol ?? 35; $('ambKind').textContent = '(' + AMBIENCE_LABEL[ambienceFor(decorId())] + ')';
+  $('ambToggle').checked = S.amb !== false; $('ambRange').value = S.ambVol ?? 30; $('sfxToggle').checked = S.sfx !== false; $('ambKind').textContent = '(' + AMBIENCE_LABEL[ambienceFor(decorId())] + ')';
   const tc = $('tintChips'); tc.textContent = '';
   for (const t of TINTS) tc.appendChild(chip(t.label, S.tint === t.id, () => { S.tint = t.id; save(); stage.setTint(t.hex); renderSettings(); }, t.hex));
   $('holoToggle').checked = S.holo;
@@ -722,6 +723,7 @@ for (const [id, key] of [['langSel', 'lang'], ['levelSel', 'level'], ['modeSel',
 $('matchToggle').addEventListener('change', (e) => { S.match = e.target.checked; save(); if (S.match) { matchLanguage(true); renderSettings(); } });
 $('ambToggle').addEventListener('change', (e) => { S.amb = e.target.checked; save(); amb.setOn(S.amb); amb.unlock(); });
 $('ambRange').addEventListener('input', (e) => { S.ambVol = +e.target.value; save(); amb.setVolume(S.ambVol / 100); });
+$('sfxToggle').addEventListener('change', (e) => { S.sfx = e.target.checked; save(); amb.sfxOn = S.sfx; amb.unlock().then(() => amb.sfx('sfx-mission')); });
 $('decorDim').addEventListener('input', (e) => { S.decorDim = +e.target.value; save(); stage.setDecorDim(S.decorDim / 100); });
 $('nameInput').addEventListener('change', (e) => { S.userName = e.target.value.trim() || 'Hakim'; save(); });
 $('voiceSel').addEventListener('change', (e) => { S.voices[S.character] = e.target.value; save(); restartIfInCall(); });
@@ -782,8 +784,13 @@ function card(html, cls, ms = 7000) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, ms);
 }
 function chime() {
+  if (amb.ctx && amb.ctx.state === 'running') { amb.sfx('sfx-mission'); return; }
   if (!audio.ready) return;
   audio.beep(880, 110, 0.06); setTimeout(() => audio.beep(1320, 160, 0.06), 110);
+}
+function micBip() {
+  if (amb.ctx && amb.ctx.state === 'running') amb.sfx('sfx-micro');
+  else if (S.sfx !== false) audio.beep(660, 90, 0.08);
 }
 
 function onTool(name, a) {
@@ -1050,6 +1057,8 @@ function frame(now) {
   const vis = audio.visemes();
   const isSpeaking = audio.playing || (speaking && now - lastBotAudioAt < 300);
   const userTalking = inCall && !isSpeaking && now < userTalkUntil;
+  // background sound: normal outside a call, low under her voice, almost off while the mic listens (clean speech recognition)
+  amb.setDuck(!inCall ? 1 : isSpeaking ? 0.35 : muted ? 0.6 : 0.08);
   const thinking = inCall && !isSpeaking && lastUserAt > lastBotAudioAt && now - lastUserAt < 5000 && now > userTalkUntil;
   stage.render(dt, { dt, speaking: isSpeaking, visemes: vis, userTalking, thinking, botTextTail: botLine.slice(-60) });
   requestAnimationFrame(frame);

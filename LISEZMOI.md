@@ -56,7 +56,7 @@ Le personnage prend **la pose du lieu**, avec des meubles en hologramme : assis 
 - **Sénégal** (en français, avec quelques mots de wolof) : marché Sandaga à Dakar, le thiéboudiène chez Moussa, match de foot avec Malik (anglais).
 - **Contes et aventures (enfants)** : la forêt enchantée avec Pompon le lapin, le trésor de la grotte de cristal, le temple du feu, le roi lion Sultan, le thé chez Moka le chat, kung-fu avec Bambou le panda, histoire du soir avec Nyx, énigmes de Kitsu le renard, Garou le loup en Bavière, la lagune de Marine, le cerf-volant de Brise, le jardin d’Aurore. Et le Shinkansen avec Haruto, la fête des lanternes avec Lanlan.
 
-**Fond sonore** : chaque lieu a son ambiance (vagues, vent, grillons, feu de camp, oiseaux, brouhaha, pluie). Elle baisse toute seule pendant l’appel. Réglages > Décor > Fond sonore pour la couper ou changer le volume.
+**Fond sonore** : chaque lieu a sa vraie boucle d’ambiance (12 en tout : vagues et grillons, vent du désert et feu de camp, souk, terrasse de café, Kyoto, Tokyo le soir, pluie de Londres, grand hall, forêt enchantée, grotte, braseros, salle d’hologramme). Pendant l’appel elle baisse quand le personnage parle et se coupe presque quand le micro t’écoute. Trois petits sons : apparition de l’hologramme, mission réussie, micro ouvert. Réglages > Décor > Fond sonore pour tout régler. Les sons sont fabriqués par `tools/sounds.py` (aucun droit d’auteur à payer).
 
 Pendant l’appel : **corrections en direct** (ce que tu as dit → la bonne phrase), **mots nouveaux** ajoutés à ton carnet, et des boutons d’aide (💡 Indice, 🐢 Lentement, 🔁 Répète, 🇫🇷 Explique). L’onglet **Progrès** montre ta série de jours, tes minutes, ton carnet, et propose de réviser avec le personnage.
 
