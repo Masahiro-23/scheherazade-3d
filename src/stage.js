@@ -74,17 +74,58 @@ const POSES = {
   serve: { furn: 'near', clip: -100, eye: 1.2, z: 1.55 },
 };
 
+// Real furniture for the scenes (wood, brass, tiles, cloth, ceramic), lit like the scenery: opaque, solid, no hologram.
 const FURN_FRAG = `
-varying vec2 vUv; varying vec3 vN; varying vec3 vW; uniform vec3 tint; uniform float time; uniform float op;
+varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vL;
+uniform vec3 base; uniform vec3 base2; uniform float kind; uniform float shine; uniform float light;
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * n2(p); p *= 2.03; a *= 0.5; } return v; }
 void main(){
+  vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 an = abs(n);
+  // coordinates on the surface, whatever its orientation
+  vec2 q = an.y > 0.5 ? vL.xz : an.x > 0.5 ? vL.zy : vL.xy;
+  vec3 col = base;
+  if (kind < 0.5) {            // wood: long grain + rings + planks
+    vec2 g = an.y > 0.5 ? vL.xz : an.x > 0.5 ? vec2(vL.y, vL.z) : vec2(vL.x, vL.y);
+    float grain = fbm(vec2(g.x * 2.0, g.y * 38.0));
+    float rings = 0.5 + 0.5 * sin((g.y * 28.0 + grain * 6.0));
+    float plank = smoothstep(0.0, 0.012, abs(fract(g.y * 5.0) - 0.5) - 0.488);
+    col = mix(base2, base, 0.35 + 0.45 * rings * grain + 0.2 * grain);
+    col *= 1.0 - 0.25 * plank;
+  } else if (kind < 1.5) {     // brass / copper, hammered and engraved
+    float r = length(vL.xz);
+    float eng = smoothstep(0.45, 0.55, 0.5 + 0.5 * sin(r * 90.0 + 6.0 * sin(atan(vL.z, vL.x) * 8.0)));
+    col = mix(base, base2, 0.25 * eng + 0.25 * fbm(q * 30.0));
+  } else if (kind < 2.5) {     // zellige tiles
+    vec2 t = q * 9.0; vec2 c = floor(t), f = fract(t);
+    float k = h2(c);
+    vec3 tile = k < 0.33 ? base : k < 0.66 ? base2 : vec3(0.92, 0.9, 0.84);
+    float joint = step(min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), 0.06);
+    col = mix(tile * (0.85 + 0.3 * n2(t * 3.0)), vec3(0.85, 0.82, 0.76), joint);
+  } else if (kind < 3.5) {     // woven cloth
+    float w = 0.5 + 0.25 * sin(q.x * 260.0) + 0.25 * sin(q.y * 260.0);
+    float stripe = step(0.5, fract(q.x * 3.0));
+    col = mix(base, base2, stripe * 0.6) * (0.85 + 0.15 * w);
+  } else {                     // glazed ceramic / glass
+    col = base;
+  }
+  // light: a soft key from the upper left, a warm sky above, the floor bounce below
+  vec3 L = normalize(vec3(-0.45, 0.85, 0.55));
+  float dif = max(dot(n, L), 0.0);
+  float sky = 0.5 + 0.5 * n.y;
   vec3 v = normalize(cameraPosition - vW);
-  float fr = pow(1.0 - abs(dot(normalize(vN), v)), 2.0);
-  vec2 fw = fwidth(vUv) * 1.6;
-  float edge = max(smoothstep(fw.x, 0.0, min(vUv.x, 1.0 - vUv.x)), smoothstep(fw.y, 0.0, min(vUv.y, 1.0 - vUv.y)));
-  float scan = 0.5 + 0.5 * sin(vW.y * 160.0 - time * 3.0);
-  vec3 col = vec3(0.02, 0.05, 0.11) + tint * (0.12 + 0.4 * fr + 0.06 * scan) + tint * edge * 1.3;
-  float a = op * (0.55 + 0.45 * fr) + edge * 0.7;
-  gl_FragColor = vec4(col * min(a, 1.0), min(a, 1.0));
+  float spec = pow(max(dot(reflect(-L, n), v), 0.0), mix(8.0, 60.0, shine)) * shine;
+  float ao = mix(0.55, 1.0, smoothstep(0.0, 0.35, vW.y));
+  vec3 lit = col * (0.32 + 0.55 * dif + 0.28 * sky) * ao + vec3(1.0, 0.95, 0.85) * spec * 0.6;
+  if (kind > 0.5 && kind < 1.5) {  // metal: coloured reflections of a warm room, bright rim
+    float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float env = 0.55 + 0.45 * sin(dot(reflect(-v, n), vec3(3.0, 5.0, 2.0)));
+    lit = col * (0.25 + 0.6 * dif) * ao + base * (0.45 * env + 1.2 * spec + 0.6 * fr);
+  }
+  gl_FragColor = vec4(lit * light, 1.0);
 }`;
 
 const PAD_FRAG = `
@@ -468,12 +509,17 @@ export class Stage {
     this.billboard.renderOrder = 1;
     this.bgScene.add(this.billboard);
     this.beam.renderOrder = 2; this.parts.renderOrder = 3;
-    // holographic furniture for the scenes (seen) + its depth only in the 3D characters' layer (hides their legs)
-    this.furnMat = new THREE.ShaderMaterial({
-      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main(){ vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: FURN_FRAG, uniforms: { tint: { value: this.tint }, time: { value: 0 }, op: { value: 0.3 } },
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    });
+    // real furniture for the scenes (seen) + its depth only in the 3D characters' layer (hides their legs)
+    const furnVert = `varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vL; void main(){ vUv = uv; vL = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+    const fm = (kind, a, b, shine = 0.1) => new THREE.ShaderMaterial({ vertexShader: furnVert, fragmentShader: FURN_FRAG,
+      side: THREE.DoubleSide, uniforms: { base: { value: new THREE.Color(a) }, base2: { value: new THREE.Color(b) }, kind: { value: kind }, shine: { value: shine }, light: { value: 1 }, time: { value: 0 } } });
+    this.mats = {
+      wood: fm(0, '#8a5a34', '#5a3519', 0.15), dark: fm(0, '#5a3720', '#2e1a0c', 0.25), light: fm(0, '#c99a66', '#9a6c40', 0.12),
+      brass: fm(1, '#e0b04a', '#9a6e22', 0.8), zellige: fm(2, '#1f6f8b', '#2f8a5a', 0.4), cloth: fm(3, '#9b2335', '#d9a23a', 0.02),
+      cloth2: fm(3, '#21477a', '#c9b27a', 0.02), linen: fm(3, '#efe7d6', '#e3d6bd', 0.02), ceramic: fm(4, '#f4f1ea', '#f4f1ea', 0.7),
+      glass: fm(4, '#a9d8c0', '#a9d8c0', 0.95), marble: fm(4, '#d9d2c5', '#d9d2c5', 0.5), green: fm(4, '#3e7d3a', '#3e7d3a', 0.2), tea: fm(4, '#8a4a12', '#8a4a12', 0.9),
+    };
+    this.furnMat = this.mats.wood; // kept for the time uniform
     this.furn = new THREE.Group(); this.furn.renderOrder = 4; this.furn.visible = false;
     this.bgScene.add(this.furn);
     this.occMat = new THREE.MeshBasicMaterial({ colorWrite: false });
@@ -527,6 +573,8 @@ export class Stage {
     const u = this.portMat.uniforms;
     if (this.portrait && this.portrait.tex !== (p && p.tex)) this.portrait.tex.dispose();
     this.portrait = p;
+    this.wander = null; this.billboard.rotation.z = 0; this.billboard.position.z = 0;
+    for (const o of [this.pad, this.beam, this.parts, this.base]) if (o) o.position.x = 0;
     if (!p) { this.billboard.visible = false; this.figure = null; return; }
     if (this.avatar) { this.avatar.dispose(); this.avatar = null; }
     const d = p.data, W = 1752, H = 2336;
@@ -541,7 +589,7 @@ export class Stage {
       this.billboard.scale.set(cut.crop[2] * s, cut.crop[3] * s, 1);
       this.billboard.position.set((cut.crop[0] + cut.crop[2] / 2 - cx) * s, (cut.feet - (cut.crop[1] + cut.crop[3])) * s + 0.01, 0);
       const topY = (cut.feet - cut.top) * s, hipY = topY * 0.52;
-      this.figure = { topY, hipY, topY0: topY, hipY0: hipY, baseY: this.billboard.position.y };
+      this.figure = { topY, hipY, topY0: topY, hipY0: hipY, baseY: this.billboard.position.y, x0: this.billboard.position.x, y0: this.billboard.position.y };
     } else {
       u.texRect.value.set(0, 0, W, H);
       this.figure = null;
@@ -594,7 +642,7 @@ export class Stage {
     c.contrast.value = this.look.contrast; c.bright.value = this.look.bright; c.glowAmt.value = 0.3 + this.look.glow * 1.2;
   }
 
-  setDecorDim(v) { this.bgMat.uniforms.dim.value = v; }
+  setDecorDim(v) { this.bgMat.uniforms.dim.value = v; for (const m of Object.values(this.mats || {})) m.uniforms.light.value = 0.55 + 0.6 * v; }
 
   setTint(hex) { this.tint.set(hex); if (this.avatar) this.avatar.setRim(this.tint, this.holo ? 0.9 : 0.25); }
 
@@ -706,16 +754,59 @@ export class Stage {
     const P = this.pose;
     this.furn.visible = this.occ.visible = !!P;
     if (!P) return;
-    const box = (w, h, d, x, y, z, occ = true) => {
-      const geo = new THREE.BoxGeometry(w, h, d); geo.translate(x, y, z);
-      const m = new THREE.Mesh(geo, this.furnMat); m.renderOrder = 4; m.frustumCulled = false; this.furn.add(m);
+    const M = this.mats;
+    const add = (geo, mat, occ) => {
+      const m = new THREE.Mesh(geo, mat); m.renderOrder = 4; m.frustumCulled = false; this.furn.add(m);
       if (occ) { const o = new THREE.Mesh(geo.clone(), this.occMat); o.renderOrder = -1; this.occ.add(o); }
     };
-    if (P.furn === 'counter') { box(1.7, 1.0, 0.5, 0, 0.5, 0.48); box(1.8, 0.04, 0.62, 0, 1.02, 0.48, false); }
-    if (P.furn === 'table') { box(1.15, 0.035, 0.8, 0, 0.74, 0.52); box(0.08, 0.72, 0.08, 0, 0.36, 0.52); box(0.45, 0.015, 0.45, 0, 0.008, 0.52, false); }
-    if (P.furn === 'low') { box(1.2, 0.04, 0.72, 0, 0.33, 0.5); box(0.06, 0.31, 0.06, -0.52, 0.155, 0.2, false); box(0.06, 0.31, 0.06, 0.52, 0.155, 0.2, false); box(0.06, 0.31, 0.06, -0.52, 0.155, 0.8, false); box(0.06, 0.31, 0.06, 0.52, 0.155, 0.8, false); box(0.62, 0.08, 0.62, 0, 0.04, -0.05, false); }
-    if (P.chair) { box(0.5, 0.05, 0.48, 0, 0.45, -0.02, false); box(0.5, 0.55, 0.04, 0, 0.75, -0.26, false); }
-    if (P.furn === 'near') { box(0.95, 0.035, 0.6, 0, 0.74, 0.92, false); }
+    const box = (w, h, d, x, y, z, mat = M.wood, occ = true) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); add(g, mat, occ); };
+    const cyl = (r1, r2, h, x, y, z, mat, seg = 24, occ = false) => { const g = new THREE.CylinderGeometry(r1, r2, h, seg); g.translate(x, y, z); add(g, mat, occ); };
+    const lathe = (pts, x, y, z, mat) => { const g = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 24); g.computeVertexNormals(); g.translate(x, y, z); add(g, mat, false); };
+    const cup = (x, y, z, s = 1) => { cyl(0.07 * s, 0.07 * s, 0.006, x, y + 0.003, z, M.ceramic); lathe([[0, 0], [0.03 * s, 0], [0.04 * s, 0.05 * s], [0.042 * s, 0.07 * s], [0.038 * s, 0.07 * s], [0.035 * s, 0.05 * s], [0, 0.008]], x, y + 0.006, z, M.ceramic); };
+    const teaGlass = (x, y, z) => { lathe([[0, 0], [0.024, 0], [0.028, 0.03], [0.026, 0.08], [0.023, 0.08], [0.023, 0.03], [0, 0.005]], x, y, z, M.glass); cyl(0.022, 0.024, 0.05, x, y + 0.025, z, M.tea, 16); };
+    const teapot = (x, y, z) => {
+      lathe([[0, 0], [0.06, 0], [0.075, 0.04], [0.07, 0.08], [0.04, 0.11], [0.03, 0.13], [0.035, 0.15], [0.012, 0.19], [0, 0.2]], x, y, z, M.brass);
+      const sp = new THREE.CylinderGeometry(0.008, 0.016, 0.13, 8); sp.rotateZ(-0.9); sp.translate(x + 0.1, y + 0.1, z); add(sp, M.brass, false);
+    };
+    const plant = (x, y, z) => { lathe([[0, 0], [0.05, 0], [0.06, 0.1], [0.055, 0.1], [0, 0.09]], x, y, z, M.ceramic); for (let i = 0; i < 6; i++) { const l = new THREE.SphereGeometry(0.035, 8, 6); l.scale(1, 1.8, 0.4); l.rotateZ((i - 2.5) * 0.35); l.translate(x + (i - 2.5) * 0.018, y + 0.16 + (i % 2) * 0.03, z); add(l, M.green, false); } };
+    if (P.furn === 'counter') {
+      // a bar counter: panelled wooden front, polished top, kick plate; a cup and a plant on it
+      box(1.7, 0.92, 0.5, 0, 0.5, 0.48, M.wood);
+      box(1.72, 0.08, 0.52, 0, 0.04, 0.5, M.dark, false);
+      for (let i = -3; i <= 3; i++) box(0.02, 0.7, 0.01, i * 0.24, 0.5, 0.735, M.dark, false);
+      box(1.86, 0.05, 0.64, 0, 0.985, 0.48, M.marble, false);
+      cup(0.35, 1.01, 0.55); plant(-0.6, 1.01, 0.42);
+    }
+    if (P.furn === 'table') {
+      // a wooden table with a linen runner, two cups and a small vase
+      box(1.15, 0.045, 0.8, 0, 0.74, 0.52, M.wood);
+      for (const [x, z] of [[-0.5, 0.18], [0.5, 0.18], [-0.5, 0.86], [0.5, 0.86]]) box(0.05, 0.72, 0.05, x, 0.36, z, M.dark, x > 0 ? false : true);
+      box(0.3, 0.004, 0.8, 0, 0.765, 0.52, M.linen, false);
+      cup(-0.25, 0.763, 0.7); cup(0.22, 0.763, 0.36, 0.9);
+      lathe([[0, 0], [0.03, 0], [0.04, 0.05], [0.015, 0.12], [0.02, 0.14], [0, 0.14]], 0.02, 0.763, 0.5, M.glass);
+      for (let i = 0; i < 3; i++) { const f = new THREE.SphereGeometry(0.025, 8, 6); f.translate(0.02 + (i - 1) * 0.03, 0.92 + (i % 2) * 0.02, 0.5); add(f, M.cloth, false); }
+    }
+    if (P.furn === 'low') {
+      // a Moroccan low table: round engraved brass tray on a carved wooden base, mint tea, cushions
+      cyl(0.62, 0.62, 0.025, 0, 0.335, 0.5, M.brass, 48, true);
+      cyl(0.63, 0.63, 0.03, 0, 0.35, 0.5, M.brass, 48);
+      cyl(0.44, 0.5, 0.31, 0, 0.16, 0.5, M.dark, 8, true);
+      teapot(-0.05, 0.36, 0.5);
+      teaGlass(0.22, 0.36, 0.62); teaGlass(-0.25, 0.36, 0.68); teaGlass(0.15, 0.36, 0.3);
+      // her cushion, and the pouf at your side
+      const c = new THREE.CylinderGeometry(0.34, 0.36, 0.12, 24); c.translate(0, 0.06, -0.05); add(c, M.cloth, false);
+      box(1.4, 0.01, 1.2, 0, 0.005, 0.3, M.cloth2, false);
+    }
+    if (P.chair) {
+      box(0.46, 0.05, 0.44, 0, 0.45, -0.02, M.wood, false);
+      for (const [x, z] of [[-0.2, 0.17], [0.2, 0.17], [-0.2, -0.21], [0.2, -0.21]]) box(0.04, 0.45, 0.04, x, 0.225, z, M.dark, false);
+      box(0.46, 0.5, 0.04, 0, 0.72, -0.24, M.wood, false);
+    }
+    if (P.furn === 'near') {
+      // your own table in first person: a plate and a cup in front of you
+      box(0.95, 0.045, 0.6, 0, 0.74, 0.92, M.wood, false);
+      cyl(0.13, 0.11, 0.015, 0, 0.77, 0.95, M.ceramic, 32); cup(0.3, 0.763, 0.85);
+    }
     // the floor hides what sinks below it
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), this.occMat); fl.renderOrder = -1; this.occ.add(fl);
   }
@@ -732,7 +823,7 @@ export class Stage {
     u.clipY.value = P && this.portrait && this.portrait.cut ? P.clip : -100;
     if (this.portrait && this.portrait.cut && this.figure) {
       const drop = P && P.seat != null ? Math.max(0, this.figure.hipY0 - P.seat) : 0;
-      this.billboard.position.y = this.figure.baseY - drop;
+      this.billboard.position.y = this.figure.y0 = this.figure.baseY - drop;
       this.figure.topY = this.figure.topY0 - drop; this.figure.hipY = this.figure.hipY0 - drop;
     }
     // the 'near' table is the viewer's own table: only in first person
@@ -925,7 +1016,7 @@ export class Stage {
     this.time += dt;
     const t = this.time;
     this.adaptQuality(dt);
-    for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat, this.furnMat]) m.uniforms.time.value = t;
+    for (const m of [this.bgMat, this.pad.material, this.beam.material, this.partMat, this.compMat]) m.uniforms.time.value = t;
     const bu = this.bgMat.uniforms;
     bu.hasDecor.value += (this.decorWant - bu.hasDecor.value) * (1 - Math.exp(-dt * 3));
     if (bu.hasDecor.value < 0.002 && !this.decorWant) bu.hasDecor.value = 0;
@@ -944,6 +1035,7 @@ export class Stage {
       const p = this.portrait, u = this.portMat.uniforms, a = p.anim;
       if (p.cut) {
         a.update(avatarCtx);
+        this.moveFigure(dt, a, avatarCtx);
         u.time.value = t;
         u.blink.value = a.blink; u.open.value = a.open; u.wide.value = a.wide; u.talk.value = a.talk; u.shape.value = a.shape || 0;
         u.headOff.value.set(a.head.x, a.head.y); u.breath.value = a.breath;
@@ -976,7 +1068,7 @@ export class Stage {
       avatarCtx.camera = this.camera;
       if (!this.dragging && !this.fp) av.userYaw *= Math.exp(-dt * 0.8);
       av.update(avatarCtx);
-      this.pad.position.x = 0; // pad stays; she walks on it
+      for (const o of [this.pad, this.beam, this.parts, this.base]) o.position.x = 0; // pad stays; she walks on it
     }
 
     if (this.fp) this.updateView(dt);
@@ -984,11 +1076,49 @@ export class Stage {
     this.renderLayers(av);
   }
 
+  // the picture walks left and right on its own (stand, serve, behind a counter), with steps,
+  // leans into the walk and keeps its body language; the projector light goes with it
+  setCanWander(on) { this.canWander = !!on; }
+
+  moveFigure(dt, a, ctx) {
+    const f = this.figure, bb = this.billboard;
+    if (!f) return;
+    const W = this.wander || (this.wander = { x: 0, v: 0, goal: 0, wait: 3, step: 0 });
+    const P = this.pose;
+    // how far she may go: less in a close-up so she never leaves the screen (the camera follows half of it)
+    const cam = this.camera, hw = (this.camGoal.dist || 1.6) * Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
+    const range = Math.min(!P || P.furn === 'near' ? 0.6 : P.furn === 'counter' ? 0.4 : 0, hw * 0.9);
+    const can = this.canWander !== false && range > 0;
+    W.wait -= dt;
+    if (!can) W.goal = 0;
+    else if (W.wait < 0 && !ctx.speaking && !ctx.userTalking) {
+      // a new spot: far enough from here to be a real walk, sometimes back to the centre
+      let g = Math.random() < 0.3 ? 0 : (Math.random() * 2 - 1) * range;
+      if (Math.abs(g - W.x) < range * 0.45) g = W.x > 0 ? -range * (0.5 + Math.random() * 0.5) : range * (0.5 + Math.random() * 0.5);
+      W.goal = g; W.wait = 6 + Math.random() * 9;
+    } else if (ctx.speaking && Math.abs(W.goal - W.x) > 0.05 && Math.random() < dt * 0.6) W.goal = W.x + Math.sign(W.goal - W.x) * 0.05; // stops to talk
+    const d = W.goal - W.x;
+    const want = Math.max(-0.5, Math.min(0.5, d * 2.5));
+    W.v += (want - W.v) * (1 - Math.exp(-dt * 3.5));
+    if (Math.abs(d) < 0.004 && Math.abs(W.v) < 0.01) W.v = 0;
+    W.x += W.v * dt;
+    const speed = Math.min(1, Math.abs(W.v) / 0.3);
+    W.step += dt * 5.5 * speed;
+    const B = a.body || { tilt: 0, bob: 0, lean: 0 };
+    const stepBob = Math.abs(Math.sin(W.step * Math.PI)) * 0.03 * speed;
+    const stepRock = Math.sin(W.step * Math.PI) * 0.025 * speed;
+    bb.position.x = f.x0 + W.x;
+    bb.position.y = f.y0 + B.bob * 0.06 + stepBob;
+    bb.position.z = B.lean;
+    bb.rotation.z = B.tilt + stepRock - W.v * 0.06;
+    for (const o of [this.pad, this.beam, this.parts, this.base]) if (o) o.position.x = W.x;
+  }
+
   followCam(dt, av) {
     const t = this.time;
     // camera: smooth follow + gentle drift
     const g = this.camGoal;
-    const follow = av ? av.root.position.x * 0.45 : 0;
+    const follow = av ? av.root.position.x * 0.45 : this.billboard.visible && this.wander ? this.wander.x * 0.5 : 0;
     this.camT.x += (follow - this.camT.x) * (1 - Math.exp(-dt * 2));
     this.camT.y += (g.ty - this.camT.y) * (1 - Math.exp(-dt * 3));
     const driftX = Math.sin(t * 0.13) * 0.05, driftY = Math.sin(t * 0.17) * 0.015;

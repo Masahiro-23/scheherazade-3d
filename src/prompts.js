@@ -120,6 +120,18 @@ export function openingNote(s, mem, reason, now = Date.now()) {
   return `[App: ${name} is calling you again; your last call was ${when(gap)}. Do NOT introduce yourself or start a brand new conversation. Welcome them back by name in one short sentence in ${lang}, mention one concrete thing from your last conversation, and continue from there.]`;
 }
 
+// How the character sounds: age, energy and personality, so the voice fits the picture.
+export function voiceStyle(c) {
+  if (c.vstyle) return c.vstyle;
+  const child = c.age === 'child', f = c.base === 'f';
+  if (c.kind === 'fée' || /fairy/.test(c.persona || '')) return 'a light, airy, sparkling little girl’s voice, high-pitched and gentle, like a small fairy';
+  if (child) return f ? 'a real little girl of about 8: high-pitched, bright, bubbly, curious, quick to laugh, with a child’s rhythm and simple words'
+    : 'a real little boy of about 9: high-pitched, energetic, cheeky, talking fast when excited, with a child’s rhythm and simple words';
+  const p = c.persona || '';
+  const mood = /calm|patient|kind/.test(p) ? 'calm and kind' : /funny|joking|witty|cheeky|playful/.test(p) ? 'warm and playful, with a smile you can hear' : /elegant|organised|polite/.test(p) ? 'elegant and clear' : 'warm and friendly';
+  return `${f ? 'a young woman' : 'a man'} in ${f ? 'her' : 'his'} late twenties or thirties, ${mood}`;
+}
+
 export function buildSystemPrompt(s, character, memory, scene) {
   const lang = LANGS[s.lang] || LANGS.en;
   const name = s.userName || 'Hakim';
@@ -129,6 +141,8 @@ export function buildSystemPrompt(s, character, memory, scene) {
     `Learner level: ${s.level} (CEFR).`,
     '',
     ...styleRules(s),
+    '',
+    `YOUR VOICE: speak with ${voiceStyle(character)}. Keep this voice, age and energy the whole call; match your tone to the moment (laugh when it is funny, softer when the learner struggles).`,
     '',
     'This is a live voice call. Rules:',
     '- Keep turns short: one to three short sentences, so the learner speaks most of the time.',

@@ -21,13 +21,16 @@ export const AMBIENCE_LABEL = {
   bureau: 'open space', medecin: 'salle d’attente', foret: 'ruisseau et oiseaux de la forêt', grotte: 'gouttes d’eau dans la grotte', temple: 'feu au fond de la caverne',
 };
 // one-shots: [file, min s, max s between two plays]
-const SPOTS = {
-  tokyo: [['crossing-jp', 25, 55], ['annonce-gare-jp', 70, 140]], jp: [['cloche-temple', 40, 90], ['furin', 20, 50]], ryokan: [['furin', 30, 70]],
+const SPOTS = { // one signature sound per place, never the same in two places
+  tokyo: [['crossing-jp', 25, 55], ['annonce-gare-jp', 70, 140]], jp: [['cloche-temple', 40, 90], ['furin', 20, 50]], ryokan: [['the-ryokan', 40, 90]],
   izakaya: [['arigato', 30, 80]], tn: [['mouettes', 25, 60], ['adhan', 240, 480]], terrasse: [['des', 20, 45], ['domino', 40, 90]],
-  dz: [['mouettes-alger', 30, 70], ['adhan-loin', 200, 420]], ma: [['adhan-loin', 240, 480]], souk: [['ane', 40, 100]], chaouen: [['adhan-loin', 240, 480]],
-  kasbah: [['ane', 90, 180]], fr: [['accordeon', 60, 140]], boulangerie: [['clochette-porte', 25, 60], ['sac-papier', 30, 70]], gb: [['big-ben', 120, 300]],
-  cn: [['the-verse', 30, 70]], es: [['flamenco', 40, 90]], tapas: [['flamenco', 90, 180]], piazza: [['vespa', 30, 70], ['cloches-italie', 120, 300]],
-  mx: [['vendeur-mx', 40, 90]], in: [['paon', 25, 60], ['gong', 90, 200]], hotel: [['sonnette-hotel', 30, 70]],
+  dz: [['mouettes-alger', 30, 70], ['adhan-dz', 200, 420]], ma: [['adhan-ma', 240, 480]], souk: [['ane', 40, 100]], chaouen: [['coq', 60, 150], ['adhan-loin', 240, 480]],
+  kasbah: [['derbouka', 60, 140]], fr: [['metro-paris', 40, 100], ['accordeon', 60, 140]], boulangerie: [['clochette-porte', 25, 60], ['sac-papier', 30, 70], ['caisse', 50, 110]],
+  gb: [['big-ben', 120, 300], ['bus-londres', 40, 90]], de: [['coucou', 60, 150], ['cloches-de', 150, 320], ['oompah', 90, 200]],
+  cn: [['the-verse', 30, 70], ['petards', 90, 200]], es: [['flamenco', 40, 90]], tapas: [['castagnettes', 30, 80]], piazza: [['vespa', 30, 70], ['cloches-italie', 120, 300]],
+  it: [['espresso', 40, 100]], mx: [['vendeur-mx', 40, 90], ['feux-mx', 120, 260]], in: [['paon', 25, 60], ['gong', 90, 200], ['rickshaw', 50, 120]],
+  hotel: [['sonnette-hotel', 30, 70], ['ascenseur', 45, 110]], desert: [['chameau', 50, 130]], bureau: [['telephone', 45, 120]],
+  foret: [['pic-vert', 35, 90]], aeroport: [['embarquement', 50, 120]],
 };
 const SYNTH_KIND = { 'mer-nuit': 'sea', holo: 'room', tn: 'sea', dz: 'sea', terrasse: 'night', ma: 'murmur', souk: 'murmur', marche: 'murmur', chaouen: 'birds',
   kasbah: 'wind', desert: 'wind', oasis: 'birds', foret: 'birds', grotte: 'cave', temple: 'fire', gb: 'rain', jp: 'birds', ryokan: 'birds' };

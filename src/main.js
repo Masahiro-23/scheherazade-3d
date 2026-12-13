@@ -6,7 +6,7 @@ import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, fren
 import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
 import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
 const sm = (sc) => missionsFor(sc, S.level);
-import { buildSystemPrompt, LANGS, LEVELS, MODES, STYLES, styleOf, memoryBlock, openingNote } from './prompts.js';
+import { buildSystemPrompt, voiceStyle, LANGS, LEVELS, MODES, STYLES, styleOf, memoryBlock, openingNote } from './prompts.js';
 import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
@@ -38,6 +38,11 @@ try {
   // before the two styles existed, any lesson type other than free chat meant "teacher"
   if (!raw.style && raw.mode && raw.mode !== 'conv') raw.style = 'prof';
   S = { ...DEFAULTS, ...raw };
+  // a voice of the wrong gender chosen earlier no longer fits the character: back to its own voice
+  for (const [id, v] of Object.entries(S.voices || {})) {
+    const c = CHARACTERS[id], g = (VOICES.find((x) => x[0] === v) || [])[1];
+    if (c && c.base && g && g !== c.base) delete S.voices[id];
+  }
 } catch (_) {}
 const save = () => { try { localStorage.setItem('sz3d', JSON.stringify(S)); } catch (_) {} };
 
@@ -88,6 +93,7 @@ function setHint(t) { $('hint').textContent = t; }
 
 // ---------------- stage + avatar ----------------
 const stage = new Stage($('stage'));
+stage.setCanWander(S.walk);
 stage.autoQuality = true;
 stage.setTint(tintHex());
 stage.setHolo(S.holo, S.keep / 100);
@@ -697,7 +703,7 @@ async function renderSettings() {
   $('as3dToggle').checked = !!S.as3d[def.id];
   $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D animé. Désactive pour revenir à son image.' : 'Le personnage devient un modèle 3D animé au lieu de son image';
   $('decorNote').hidden = !pic;
-  $('walkToggle').checked = S.walk;
+  $('walkToggle').checked = S.walk; stage.setCanWander(S.walk);
   $('fpToggle').checked = S.fp;
   $('gyroToggle').checked = S.gyro;
   $('framingSel').value = S.framing;
@@ -724,7 +730,10 @@ async function renderSettings() {
   renderLangChip();
   $('nameInput').value = S.userName;
   const voice = S.voices[S.character] || def.voice;
-  fillSelect($('voiceSel'), VOICES.map(([n, g, d]) => [n, `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
+  // the character's own voice first, the others after (a voice of the other gender is marked)
+  const want = def.base || (VOICES.find((x) => x[0] === def.voice) || [])[1];
+  const opts = VOICES.slice().sort((a, b) => (b[0] === def.voice) - (a[0] === def.voice) || (a[1] === want ? 0 : 1) - (b[1] === want ? 0 : 1));
+  fillSelect($('voiceSel'), opts.map(([n, g, d]) => [n, n === def.voice ? `★ ${n} — voix de ${def.name} (${d})` : `${n} (${g === 'f' ? 'femme' : 'homme'}, ${d})`]), voice);
   $('interruptToggle').checked = S.interrupt;
   $('silenceSel').value = String(S.silence);
   $('syncRange').value = S.syncMs; showSync();
@@ -813,7 +822,7 @@ $('gyroToggle').addEventListener('change', async (e) => {
 document.body.classList.toggle('fp', S.fp);
 $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
 
-$('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
+$('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); stage.setCanWander(S.walk); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
 $('langSel').addEventListener('change', (e) => setLang(e.target.value));
 for (const [id, key] of [['levelSel', 'level'], ['modeSel', 'mode']]) {
@@ -1149,7 +1158,7 @@ async function tryVoice() {
   try {
     await audio.init();
     const hello = (LANGS[S.lang] || LANGS.en).hello;
-    const b64 = await ttsSample(S.key, voice, `Say warmly and naturally: ${hello} ! Je m'appelle ${def.name}. On pratique ensemble ?`);
+    const b64 = await ttsSample(S.key, voice, `Say it with ${voiceStyle(def)}: ${hello} ! Je m'appelle ${def.name}. On pratique ensemble ?`);
     audio.play(b64);
   } catch (e) {
     toast('Aperçu de la voix indisponible (' + (e.message || e) + '). Elle sera utilisée pendant l’appel.', true);
