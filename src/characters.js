@@ -12,10 +12,21 @@ export const COUNTRIES = {
   dz: { label: 'Algérie', flag: '🇩🇿' },
   cn: { label: 'Chine', flag: '🇨🇳' },
   sn: { label: 'Sénégal', flag: '🇸🇳' },
+  it: { label: 'Italie', flag: '🇮🇹' },
+  us: { label: 'États-Unis', flag: '🇺🇸' },
 };
 
 // Which country goes with each language (for "outfit matching the language")
-export const LANG_COUNTRY = { en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', dz: 'dz', ja: 'jp', de: 'de', zh: 'cn', it: 'it', ar: null };
+// Continents, to find the characters by origin
+export const CONTINENTS = [
+  { id: 'afrique', label: 'Afrique', icon: '🌍', countries: ['tn', 'ma', 'dz', 'sn'] },
+  { id: 'europe', label: 'Europe', icon: '🏰', countries: ['fr', 'gb', 'de', 'es', 'it'] },
+  { id: 'asie', label: 'Asie', icon: '🌏', countries: ['jp', 'cn'] },
+  { id: 'amerique', label: 'Amérique', icon: '🌎', countries: ['us'] },
+  { id: 'contes', label: 'Contes', icon: '✨', countries: ['contes'] },
+];
+
+export const LANG_COUNTRY = { us: 'us', en: 'gb', fr: 'fr', es: 'es', ma: 'ma', tn: 'tn', dz: 'dz', ja: 'jp', de: 'de', zh: 'cn', it: 'it', ar: null };
 
 const F_FILE = 'models/scheherazade.vrm';
 const M_FILE = 'models/samir.vrm';

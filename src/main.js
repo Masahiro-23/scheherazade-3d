@@ -7,7 +7,7 @@ import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
 import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
 const sm = (sc) => missionsFor(sc, S.level);
 import { buildSystemPrompt, voiceStyle, LANGS, LEVELS, MODES, STYLES, styleOf, memoryBlock, openingNote } from './prompts.js';
-import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
+import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, CONTINENTS, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
 import { applyCostume, clearCostume, COSTUMES, COSTUME_ORDER } from './costume.js';
 import { addBeard } from './beard.js';
 import { idbGet, idbSet, idbDel } from './store.js';
@@ -16,7 +16,7 @@ import { HAIR } from './hair.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
-const LANG_FLAG = { it: '🇮🇹',  en: '🇬🇧', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
+const LANG_FLAG = { it: '🇮🇹', en: '🇬🇧', us: '🇺🇸', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
 // every picture URL carries a fingerprint of its content: a changed picture is downloaded again, an unchanged one stays cached
 const ASSET_V = typeof __ASSETS__ !== 'undefined' ? __ASSETS__ : {};
 const asset = (p) => (p && ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p);
@@ -26,8 +26,8 @@ const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev
 const DEFAULTS = {
   key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv', style: 'classic', frHelp: true, memory: true,
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
-  walk: true, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
-  decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', tab: 'char',
+  walk: false, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
+  decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', continent: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
   syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
 };
@@ -37,6 +37,8 @@ try {
   const raw = JSON.parse(localStorage.getItem('sz3d') || '{}');
   // before the two styles existed, any lesson type other than free chat meant "teacher"
   if (!raw.style && raw.mode && raw.mode !== 'conv') raw.style = 'prof';
+  // characters stay in place by default (Hakim, 2026-12-13): switch walking off once for everyone
+  if (!raw.still1) { raw.walk = false; raw.still1 = true; }
   S = { ...DEFAULTS, ...raw };
   // a voice of the wrong gender chosen earlier no longer fits the character: back to its own voice
   for (const [id, v] of Object.entries(S.voices || {})) {
@@ -93,7 +95,7 @@ function setHint(t) { $('hint').textContent = t; }
 
 // ---------------- stage + avatar ----------------
 const stage = new Stage($('stage'));
-stage.setCanWander(S.walk);
+stage.setCanWander(false);
 stage.autoQuality = true;
 stage.setTint(tintHex());
 stage.setHolo(S.holo, S.keep / 100);
@@ -654,19 +656,39 @@ function showTab(name) {
 for (const t of document.querySelectorAll('.tabs [role=tab]')) t.addEventListener('click', () => showTab(t.dataset.tab));
 
 async function renderSettings() {
-  // characters, filtered by country
+  // characters, by continent then country (only places that have characters)
+  const has = new Set(CHARACTER_ORDER.map((id) => CHARACTERS[id].country));
+  const conts = CONTINENTS.filter((k) => k.countries.some((c) => has.has(c)));
+  if (S.continent && S.continent !== 'all' && !conts.some((k) => k.id === S.continent)) S.continent = 'all';
+  const cont = conts.find((k) => k.id === S.continent);
   const cc = $('countryChips'); cc.textContent = '';
-  cc.appendChild(chip('Tous', S.country === 'all', () => { S.country = 'all'; save(); renderSettings(); }));
-  for (const [id, c] of Object.entries(COUNTRIES)) cc.appendChild(chip(c.flag + ' ' + c.label, S.country === id, () => { S.country = id; save(); renderSettings(); }));
+  cc.appendChild(chip('🌐 Tous', !cont, () => { S.continent = 'all'; S.country = 'all'; save(); renderSettings(); }));
+  for (const k of conts) cc.appendChild(chip(k.icon + ' ' + k.label, cont === k, () => { S.continent = k.id; S.country = 'all'; save(); renderSettings(); }));
+  const sub = $('countrySub');
+  sub.textContent = ''; sub.hidden = true;
+  if (cont) {
+    const cs = cont.countries.filter((c) => has.has(c));
+    if (cs.length > 1) {
+      sub.hidden = false;
+      sub.appendChild(chip('Tous', S.country === 'all', () => { S.country = 'all'; save(); renderSettings(); }));
+      for (const c of cs) sub.appendChild(chip(COUNTRIES[c].flag + ' ' + COUNTRIES[c].label, S.country === c, () => { S.country = c; save(); renderSettings(); }));
+    }
+  }
+  if (S.country !== 'all' && !(cont && cont.countries.includes(S.country))) S.country = 'all';
   const grid = $('charGrid'); grid.textContent = '';
   const hasCustom = !!(await idbGet('custom').catch(() => null));
-  for (const id of CHARACTER_ORDER) {
-    const c = CHARACTERS[id];
-    if (S.country !== 'all' && c.country !== S.country) continue;
-    const kind = c.kind || (c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme'));
-    grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
+  for (const k of cont ? [cont] : conts) {
+    const ids = CHARACTER_ORDER.filter((id) => k.countries.includes(CHARACTERS[id].country) && (S.country === 'all' || CHARACTERS[id].country === S.country))
+      .sort((a, b) => k.countries.indexOf(CHARACTERS[a].country) - k.countries.indexOf(CHARACTERS[b].country));
+    if (!ids.length) continue;
+    if (!cont) { const h = document.createElement('div'); h.className = 'gridHead'; h.textContent = k.icon + ' ' + k.label; grid.appendChild(h); }
+    for (const id of ids) {
+      const c = CHARACTERS[id];
+      const kind = c.kind || (c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme'));
+      grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
+    }
   }
-  if (hasCustom && S.country === 'all') grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
+  if (hasCustom && !cont) grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
   const def = currentChar();
   const pic = usesPicture(def);
   $('outfitFor').textContent = 'Couleur de la tenue de ' + def.name + ' :';
@@ -703,7 +725,7 @@ async function renderSettings() {
   $('as3dToggle').checked = !!S.as3d[def.id];
   $('as3dNote').textContent = S.as3d[def.id] ? 'Activé : modèle 3D animé. Désactive pour revenir à son image.' : 'Le personnage devient un modèle 3D animé au lieu de son image';
   $('decorNote').hidden = !pic;
-  $('walkToggle').checked = S.walk; stage.setCanWander(S.walk);
+  $('walkToggle').checked = S.walk;
   $('fpToggle').checked = S.fp;
   $('gyroToggle').checked = S.gyro;
   $('framingSel').value = S.framing;
@@ -822,7 +844,7 @@ $('gyroToggle').addEventListener('change', async (e) => {
 document.body.classList.toggle('fp', S.fp);
 $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
 
-$('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); stage.setCanWander(S.walk); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
+$('walkToggle').addEventListener('change', (e) => { S.walk = e.target.checked; save(); if (stage.avatar) stage.avatar.setCanWalk(S.walk); });
 $('framingSel').addEventListener('change', (e) => { S.framing = e.target.value; save(); stage.setFraming(S.framing); });
 $('langSel').addEventListener('change', (e) => setLang(e.target.value));
 for (const [id, key] of [['levelSel', 'level'], ['modeSel', 'mode']]) {

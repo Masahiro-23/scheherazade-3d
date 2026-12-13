@@ -210,24 +210,24 @@ export class PortraitAnim {
     if (sp && o > 0.35 && o > B.env + 0.22 && this.t - B.lastBeat > 0.45) {
       B.lastBeat = this.t;
       const big = Math.random() < 0.3;
-      B.tiltV += B.side * (big ? 0.11 : 0.06); B.side = Math.random() < 0.7 ? -B.side : B.side;
-      B.bobV += big ? 0.22 : 0.12;
-      this.nodV += big ? 9 : 5; // the head goes with it
+      B.tiltV += B.side * (big ? 0.045 : 0.025); B.side = Math.random() < 0.7 ? -B.side : B.side;
+      B.bobV += big ? 0.1 : 0.05;
+      this.nodV += big ? 5 : 3; // the head goes with it
     }
     // punctuation in what she says: a question tilts the head and leans in, an exclamation bounces
     const tail = ctx.botTextTail || '';
     if (tail !== B.tail) {
       const ch = tail.trim().slice(-1);
       if ((ch === '?' || ch === '？' || ch === '؟') && B.lastP !== tail.length) { this.hello = Math.max(this.hello, 0.45); B.ask = 1.6; B.lastP = tail.length; }
-      if (ch === '!' && B.lastP !== tail.length) { B.bobV += 0.35; B.tiltV += B.side * 0.08; B.lastP = tail.length; }
+      if (ch === '!' && B.lastP !== tail.length) { B.bobV += 0.14; B.tiltV += B.side * 0.03; B.lastP = tail.length; }
       B.tail = tail;
     }
     B.ask = Math.max(0, (B.ask || 0) - dt);
     // start of a sentence: a small breath-in lift
-    if (sp && B.talkT > 0 && B.talkT < dt * 1.5) B.bobV += 0.18;
+    if (sp && B.talkT > 0 && B.talkT < dt * 1.5) B.bobV += 0.07;
     // weight shift from one leg to the other every few seconds
     B.shiftT -= dt;
-    if (B.shiftT < 0) { B.shiftT = (sp ? 2.5 : 4) + Math.random() * 5; B.shift = (Math.random() * 2 - 1) * 0.022; }
+    if (B.shiftT < 0) { B.shiftT = (sp ? 2.5 : 4) + Math.random() * 5; B.shift = (Math.random() * 2 - 1) * 0.01; }
     const sway = Math.sin(this.t * 0.7) * 0.006 + (sp ? Math.sin(this.t * 1.9) * 0.008 : 0);
     // springs
     B.tiltV += ((B.shift + sway) - B.tilt) * 30 * dt - B.tiltV * 7 * dt;
@@ -235,7 +235,7 @@ export class PortraitAnim {
     B.bobV += -B.bob * 90 * dt - B.bobV * 11 * dt;
     B.bob += B.bobV * dt;
     // lean in while you talk to her, back a bit while she talks
-    const leanGoal = ctx.userTalking || B.ask > 0 ? 0.07 : sp ? -0.01 : 0;
+    const leanGoal = ctx.userTalking || B.ask > 0 ? 0.035 : 0;
     B.lean += (leanGoal - B.lean) * (1 - Math.exp(-dt * 2.5));
   }
 }

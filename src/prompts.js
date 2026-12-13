@@ -1,7 +1,8 @@
 // The teacher's instructions, built from the learner's settings.
 
 export const LANGS = {
-  en: { label: 'Anglais', name: 'English', hello: 'Hello' },
+  en: { label: 'Anglais (britannique)', name: 'British English (as spoken in England)', hello: 'Hello' },
+  us: { label: 'Anglais (américain)', name: 'American English (as spoken in the United States)', hello: 'Hey' },
   es: { label: 'Espagnol', name: 'Spanish (Spain)', hello: 'Hola' },
   ar: { label: 'Arabe littéraire', name: 'Modern Standard Arabic (fusha)', hello: 'Marhaban' },
   ma: { label: 'Darija marocaine', name: 'Moroccan Darija (Moroccan Arabic dialect as spoken in Casablanca/Rabat, NOT Modern Standard Arabic)', hello: 'Salam' },
@@ -16,6 +17,13 @@ export const LANGS = {
 
 // What makes each Maghrebi dialect sound like itself (the learner must hear the difference at once).
 export const DIALECT = {
+  en: [
+    '- ACCENT: you speak British English with a clear English accent (non-rhotic, like London or the South of England), British spelling and British words: flat, lift, queue, mobile, motorway, holiday, biscuit, chips / crisps, trousers, pavement, the underground / the tube, rubbish, "cheers", "brilliant", "lovely", "fancy a cuppa?", "I reckon".',
+  ],
+  us: [
+    '- ACCENT: you speak American English with a clear, friendly American accent (rhotic r, like New York or California), American spelling and American words: apartment, elevator, line, cell phone, highway, vacation, cookie, fries / chips, pants, sidewalk, the subway, trash, gas, "awesome", "you guys", "sounds good", "what\'s up?", "I guess", "for sure".',
+    '- When the learner uses a British word, answer naturally with the American one (e.g. they say "flat", you reuse "apartment").',
+  ],
   dz: [
     '- DIALECT: you speak like a real person from Algiers (a Dziri / Algéroise), with the Algiers accent and rhythm. It must sound clearly Algerian, never Moroccan.',
     '- Use the Algiers words: wesh (what / hey), wesh rak? wesh raki? labas? (how are you), rani / rak / rahi / rahou (I am / you are / she is / he is, e.g. "rani mlih"), dork or dorka (now), chhal (how much), win (where), waqtach (when), kifach (how), 3lach (why), chkoun (who), nheb / t7ebb (I want / you want), rouh (go), aya! (come on), mlih (good), bezzaf (a lot), chwiya (a little), bnin (delicious), chbab (beautiful), sahbi / khouya / khti, yaatik saha / saha (thanks, well done), ma3lich, makach (there is none), manich / mahich (I am not / she is not), barka (enough), ghodwa (tomorrow), el bareh (yesterday), ta3 / ta3i / ta3ek (of / mine / yours).',
@@ -81,6 +89,7 @@ export function styleRules(s) {
     out.push('- When the learner makes a mistake, recast it naturally and briefly explain the ones that matter. Praise real progress in a few words.');
     if (s.lang === 'ja' || s.lang === 'zh') out.push('- The learner cannot read this script: speak slowly and say each new word very clearly' + (s.lang === 'zh' ? ' with its tones.' : '.'));
   }
+  if (s.lang === 'en' || s.lang === 'us') out.push(...DIALECT[s.lang]);
   if (s.lang === 'ma' || s.lang === 'tn' || s.lang === 'dz') out.push(`- Use real everyday ${lang} words and pronunciation, the way people actually speak, not Modern Standard Arabic.`, ...(DIALECT[s.lang] || []));
   return out;
 }
