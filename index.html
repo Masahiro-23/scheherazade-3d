@@ -12,11 +12,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612152028">
+<link rel="stylesheet" href="style.css?v=202612152359">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
 <div class="worldIn" id="worldIn" hidden><div class="joy" id="joy"><i id="joyKnob"></i></div></div>
+<div class="worldBtns" id="worldBtns" hidden>
+  <button type="button" id="runBtn" aria-pressed="false" aria-label="Courir">🏃</button>
+  <button type="button" id="jumpBtn" aria-label="Sauter">⤒</button>
+</div>
 <div class="worldHud" id="worldHud" hidden>
   <div class="wRow"><button class="wExit" id="worldExit" type="button" aria-label="Quitter la balade">✕</button><button class="wTitle" id="worldTitle" type="button" aria-label="Changer de ville"></button></div>
   <p class="wDaily" id="worldDaily"></p>
@@ -295,6 +299,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612152028" type="module"></script>
+<script src="app.js?v=202612152359" type="module"></script>
 </body>
 </html>
