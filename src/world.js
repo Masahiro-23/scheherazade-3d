@@ -276,14 +276,16 @@ export class World {
     prog(0.6, 'Ton personnage arrive…');
     const pdef = CHARACTERS[opts.playerChar] || CHARACTERS.samir;
     this.avatar = await loadAvatar(pdef.file, { hide: pdef.hide, canWalk: false, scale: pdef.scale, headScale: pdef.headScale, onProgress: (p) => prog(0.6 + p * 0.25) });
-    this.avatar.drive = 0;
+    this.avatar.loco = { speed: 0, run: 0, air: 0, land: 0 };
     this.toonAvatar(this.avatar);
     this.playerGroup = new THREE.Group();
     this.playerGroup.add(this.avatar.root);
-    this.playerGroup.add(this.blob(0.42));
+    this.shadow = this.blob(0.42);
+    this.playerGroup.add(this.shadow);
     this.scene.add(this.playerGroup);
     const sp = findSpawn(this.grid);
     this.player.pos.set(sp[0], 0, sp[1]);
+    Object.assign(this.player, { vel: new THREE.Vector3(), y: 0, vy: 0, run: 0, air: 0, land: 0, speed: 0 });
 
     // the characters to meet
     prog(0.88, 'Les habitants arrivent…');
@@ -548,6 +550,7 @@ export class World {
       if (!this.active || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'z', 'q', 's', 'd', 'w', 'a', 'shift'].includes(k)) { this.keys.add(k); e.preventDefault(); }
+      if (k === ' ' && !e.repeat) { this.jump(); e.preventDefault(); }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
@@ -611,6 +614,7 @@ export class World {
     npc.armed = false;
     this.player.frozen = true;
     this.player.speed = 0;
+    if (this.player.vel) this.player.vel.set(0, 0, 0);
     this.keys.clear(); this.joy.x = this.joy.y = 0;
     // stand politely in front of them
     const dir = this.tmp.copy(this.player.pos).sub(npc.pos).setY(0);
@@ -641,6 +645,15 @@ export class World {
     return false;
   }
 
+  jump() {
+    const P = this.player;
+    if (!this.active || P.frozen || P.y > 0.001 || P.vy > 0) return;
+    P.vy = 6.2;
+    this.hooks.onJump && this.hooks.onJump();
+  }
+
+  // Walk with weight: speed builds up and dies down (inertia), the body turns smoothly towards
+  // where it goes, running when the stick is pushed far (or Shift), jumping with gravity.
   updatePlayer(dt) {
     const P = this.player, K = this.keys;
     let ix = 0, iy = 0;
@@ -649,36 +662,62 @@ export class World {
       ix = (K.has('d') || K.has('arrowright') ? 1 : 0) - (K.has('q') || K.has('a') || K.has('arrowleft') ? 1 : 0);
       if (this.joy.on) { ix = this.joy.x; iy = this.joy.y; }
     }
-    const mag = Math.min(1, Math.hypot(ix, iy));
-    const run = K.has('shift') || mag > 0.92;
-    const want = mag < 0.12 ? 0 : (run ? 4.6 : 2.3) * Math.max(mag, 0.45);
-    P.speed = damp(P.speed, want, 8, dt);
-    if (mag >= 0.12) {
-      // move relative to where the camera looks
-      const cy = this.cam.yaw;
-      const fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
-      const mx = fx * iy + rx * ix, mz = fz * iy + rz * ix;
-      P.heading = angDamp(P.heading, Math.atan2(mx, mz), 10, dt);
-    }
-    if (P.speed > 0.02) {
-      const step = P.speed * dt;
-      const dx = Math.sin(P.heading) * step, dz = Math.cos(P.heading) * step;
+    let mag = Math.min(1, Math.hypot(ix, iy));
+    if (mag < 0.12) mag = 0;
+    const sprint = !P.frozen && mag > 0 && (K.has('shift') || (this.joy.on && mag > 0.9) || this.runLock);
+    const WALK = 1.65, RUN = 4.8;
+    // analog stick: a light push is a slow walk, a full push runs
+    const target = mag === 0 ? 0 : sprint ? RUN : WALK * Math.max(0.4, Math.min(1, mag / 0.85));
+    const cy = this.cam.yaw;
+    const fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
+    let mx = fx * iy + rx * ix, mz = fz * iy + rz * ix;
+    const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+    const v = P.vel || (P.vel = new THREE.Vector3());
+    const air = P.y > 0.001;
+    // less control in the air
+    const k = (mag > 0 ? 10 : 12) * (air ? 0.25 : 1);
+    v.x = damp(v.x, mx * target * (mag > 0 ? 1 : 0), k, dt);
+    v.z = damp(v.z, mz * target * (mag > 0 ? 1 : 0), k, dt);
+    let sp = Math.hypot(v.x, v.z);
+    if (sp < 0.03 && mag === 0) { v.x = v.z = 0; sp = 0; }
+    if (sp > 0.05) P.heading = angDamp(P.heading, Math.atan2(v.x, v.z), 12, dt);
+    if (sp > 0) {
+      const dx = v.x * dt, dz = v.z * dt;
       // slide along walls: try both axes, then each on its own
-      const nx = P.pos.x + dx, nz = P.pos.z + dz;
-      if (!this.blockedAt(nx, nz) && !this.blockedAt(nx + Math.sign(dx) * 0.28, nz + Math.sign(dz) * 0.28)) { P.pos.x = nx; P.pos.z = nz; }
-      else if (!this.blockedAt(nx + Math.sign(dx) * 0.28, P.pos.z)) P.pos.x = nx;
-      else if (!this.blockedAt(P.pos.x, nz + Math.sign(dz) * 0.28)) P.pos.z = nz;
-      else P.speed *= 0.5;
+      const nx = P.pos.x + dx, nz = P.pos.z + dz, ex = Math.sign(dx) * 0.28, ez = Math.sign(dz) * 0.28;
+      if (!this.blockedAt(nx, nz) && !this.blockedAt(nx + ex, nz + ez)) { P.pos.x = nx; P.pos.z = nz; }
+      else if (!this.blockedAt(nx + ex, P.pos.z)) { P.pos.x = nx; v.z *= 0.6; }
+      else if (!this.blockedAt(P.pos.x, nz + ez)) { P.pos.z = nz; v.x *= 0.6; }
+      else { v.x *= 0.3; v.z *= 0.3; }
     }
+    P.speed = Math.hypot(v.x, v.z);
+    // run blend follows the real speed, so walk and run fade into each other
+    P.run = damp(P.run || 0, clamp((P.speed - WALK) / (RUN - WALK), 0, 1), 8, dt);
+    // jump and gravity; feet back on the ground on landing
+    P.y = P.y || 0; P.vy = P.vy || 0;
+    if (P.vy !== 0 || P.y > 0) {
+      P.vy -= 18 * dt;
+      P.y += P.vy * dt;
+      if (P.y <= 0) {
+        if (P.vy < -2) P.land = Math.min(1, -P.vy / 7);
+        P.y = 0; P.vy = 0;
+      }
+    }
+    P.land = Math.max(0, (P.land || 0) - dt * 5);
+    P.air = damp(P.air || 0, P.y > 0.05 ? 1 : 0, 14, dt);
     if (this.mode === 'talk' && this.talkGoal) {
+      v.set(0, 0, 0);
       P.pos.x = damp(P.pos.x, this.talkGoal.x, 3, dt); P.pos.z = damp(P.pos.z, this.talkGoal.z, 3, dt);
       P.heading = angDamp(P.heading, Math.atan2(-this.talkDir.x, -this.talkDir.z), 6, dt);
+      // short steps while getting into place, without sliding
+      P.speed = Math.min(1, Math.hypot(this.talkGoal.x - P.pos.x, this.talkGoal.z - P.pos.z) * 3);
     }
-    // the ground is flat: feet always on it
-    P.pos.y = 0;
+    P.pos.y = P.y;
     this.playerGroup.position.copy(P.pos);
     this.playerGroup.rotation.y = P.heading;
-    this.avatar.drive = clamp(P.speed / 2.3, 0, 1.6);
+    // the blob shadow stays on the ground and shrinks in the air
+    if (this.shadow) { this.shadow.position.y = 0.02 - P.y; const sh = 1 / (1 + P.y * 0.6); this.shadow.scale.set(sh, sh, sh); }
+    this.avatar.loco = { speed: P.speed, run: P.run, air: P.air, land: P.land };
   }
 
   updateCamera(dt) {
@@ -701,7 +740,7 @@ export class World {
     C.yaw = angDamp(C.yaw, C.yawG, 10, dt);
     C.pitch = damp(C.pitch, C.pitchG, 10, dt);
     C.dist = damp(C.dist, C.distG, 6, dt);
-    const target = new THREE.Vector3(P.pos.x, 1.45, P.pos.z);
+    const target = new THREE.Vector3(P.pos.x, 1.45 + (P.y || 0) * 0.55, P.pos.z);
     const dir = new THREE.Vector3(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
     // never inside a building: shorten the arm where it meets a wall
     let dist = C.dist;
@@ -709,6 +748,8 @@ export class World {
       const x = target.x + dir.x * t, y = target.y + dir.y * t, z = target.z + dir.z * t;
       if (this.grid.height(x, z) > y - 0.3 || Math.hypot(x, z) > DATA_R - 2) { dist = Math.max(0.9, t - 0.35); break; }
     }
+    const fovG = (this.stage.w < this.stage.h ? 62 : 50) + (P.run || 0) * 6;
+    if (Math.abs(cam.fov - fovG) > 0.05) { cam.fov = damp(cam.fov, fovG, 4, dt); cam.updateProjectionMatrix(); }
     this.armLen = damp(this.armLen || dist, dist, dist < (this.armLen || dist) ? 20 : 3, dt);
     cam.position.copy(target).addScaledVector(dir, this.armLen);
     cam.lookAt(target.x, target.y + 0.15, target.z);

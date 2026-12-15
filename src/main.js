@@ -1248,6 +1248,8 @@ const world = new World(stage, {
   },
 });
 world.bindTouch($('worldIn'), $('joy'), $('joyKnob'));
+$('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); world.jump(); });
+$('runBtn').addEventListener('click', () => { world.runLock = !world.runLock; $('runBtn').setAttribute('aria-pressed', String(world.runLock)); });
 function greetGesture() {
   if (talkTo && talkTo.npc) talkTo.npc.anim.greet();
   else if (stage.portrait) stage.portrait.anim.greet();
@@ -1296,15 +1298,15 @@ async function enterWorld(id) {
   $('loadingThumb').hidden = true; $('loadingBar').style.width = '0%';
   $('loadingText').textContent = 'En route pour ' + w.label + '…';
   document.body.classList.add('inworld');
-  $('worldIn').hidden = false; $('worldHud').hidden = false;
+  $('worldIn').hidden = false; $('worldHud').hidden = false; $('worldBtns').hidden = false;
   try {
     const sid = dailySceneOf(w);
     const info = await world.enter(w, { playerChar: S.hero === 'scheherazade' ? 'scheherazade' : 'samir', scenes: SCENE_BY_ID, daily: sid, offline: params.has('offlinemap') });
     amb.play(ambienceFor(w.decor));
     updateWorldHud();
     $('worldHint').textContent = matchMedia('(pointer: coarse)').matches
-      ? 'Pose ton pouce à gauche pour marcher, glisse à droite pour regarder. Approche-toi d’un personnage pour lui parler.'
-      : 'ZQSD ou flèches pour marcher (Maj pour courir), glisse avec la souris pour regarder. Approche-toi d’un personnage pour lui parler.';
+      ? 'Pose ton pouce à gauche pour marcher (pousse à fond pour courir), glisse à droite pour regarder, ⤒ pour sauter. Approche-toi d’un personnage pour lui parler.'
+      : 'ZQSD ou flèches pour marcher, Maj pour courir, Espace pour sauter, glisse avec la souris pour regarder. Approche-toi d’un personnage pour lui parler.';
     $('worldHint').classList.remove('gone');
     setTimeout(() => $('worldHint').classList.add('gone'), 9000);
     if (info.source !== 'osm') toast('Carte réelle indisponible pour le moment : je t’ai dessiné un quartier à la place.');
@@ -1320,7 +1322,7 @@ function exitWorld() {
   talkTo = null;
   world.exit();
   document.body.classList.remove('inworld');
-  $('worldIn').hidden = true; $('worldHud').hidden = true;
+  $('worldIn').hidden = true; $('worldHud').hidden = true; $('worldBtns').hidden = true;
   renderMissions();
   applyDecor();
   $('charName').textContent = currentChar().name;

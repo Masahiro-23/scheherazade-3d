@@ -319,3 +319,10 @@ body.inworld .top { pointer-events: none; }
 body.inworld .top button, body.inworld .top .brand { pointer-events: auto; }
 body.inworld .top .topBtns { margin-left: auto; }
 body.inworld .missions { top: calc(var(--safe-top) + 70px); }
+
+.worldBtns { position: fixed; right: 16px; bottom: calc(var(--safe-bot) + 26px); z-index: 6; display: flex; gap: 12px; align-items: flex-end; }
+.worldBtns[hidden], body.incall .worldBtns, body:not(.inworld) .worldBtns { display: none; }
+.worldBtns button { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #1b1626; background: #fffaf0; color: #1b1626; font-size: 24px; font-weight: 800; box-shadow: 0 4px 0 #1b1626; cursor: pointer; touch-action: none; }
+.worldBtns #jumpBtn { width: 76px; height: 76px; font-size: 32px; background: #ffcf4a; }
+.worldBtns button:active { transform: translateY(3px); box-shadow: 0 1px 0 #1b1626; }
+.worldBtns #runBtn[aria-pressed="true"] { background: #7fe0a0; }

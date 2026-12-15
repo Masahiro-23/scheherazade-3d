@@ -394,11 +394,68 @@ export class Avatar {
     }
   }
 
+  // Open-world locomotion, driven from outside: loco = { speed (m/s), run (0..1), air (0..1), land (0..1) }.
+  // The step cycle advances with the distance really travelled, so the feet never slide;
+  // walk and run poses are blended by speed; jumping tucks the legs, landing bends the knees.
+  updateLoco(dt, add) {
+    const L = this.loco;
+    this.walk = null;
+    const h = Math.max(0.9, this.hipY || 0.9);
+    // one full cycle = two steps; steps get longer when running, scaled with the leg length
+    const cycle = (1.25 + 1.05 * L.run) * (h / 0.9);
+    const grounded = 1 - L.air;
+    if (L.speed > 0.02 && grounded > 0.5) this.walkPhase += (L.speed * dt / cycle) * Math.PI * 2;
+    const a = clamp(L.speed / 1.3, 0, 1) * grounded;   // how much of a walk
+    const r = clamp(L.run, 0, 1) * a;                   // how much of it is a run
+    this.walkAmt = damp(this.walkAmt, a, 10, dt);
+    const w = this.walkAmt;
+    const s = Math.sin(this.walkPhase), c = Math.cos(this.walkPhase);
+    if (w > 0.005) {
+      const leg = 0.42 + 0.36 * r, knee = 0.6 + 0.75 * r, arm = 0.3 + 0.35 * r;
+      add('leftUpperLeg', -leg * s * w - 0.12 * r, 0, 0);
+      add('rightUpperLeg', leg * s * w - 0.12 * r, 0, 0);
+      add('leftLowerLeg', (0.12 + 0.25 * r + knee * Math.max(0, -c)) * w, 0, 0);
+      add('rightLowerLeg', (0.12 + 0.25 * r + knee * Math.max(0, c)) * w, 0, 0);
+      add('leftFoot', (0.2 * s - 0.1 * r) * w, 0, 0);
+      add('rightFoot', (-0.2 * s - 0.1 * r) * w, 0, 0);
+      add('leftUpperArm', arm * s * w, 0, (0.06 + 0.12 * r) * w);
+      add('rightUpperArm', -arm * s * w, 0, -(0.06 + 0.12 * r) * w);
+      // running: elbows bent, arms pumping, body leaning into the run
+      add('leftLowerArm', 0, -1.1 * r, 0);
+      add('rightLowerArm', 0, 1.1 * r, 0);
+      add('spine', (0.03 + 0.12 * r) * w, -0.05 * s * w, 0);
+      add('chest', 0.04 * r, -0.04 * s * r, 0);
+      add('hips', 0, (0.06 + 0.04 * r) * s * w, 0);
+    }
+    // in the air: knees up, arms out for balance
+    if (L.air > 0.01) {
+      const k = L.air;
+      add('leftUpperLeg', -0.7 * k, 0, 0.05 * k); add('rightUpperLeg', -0.45 * k, 0, -0.05 * k);
+      add('leftLowerLeg', 1.1 * k, 0, 0); add('rightLowerLeg', 0.8 * k, 0, 0);
+      add('leftUpperArm', -0.2 * k, 0, 0.55 * k); add('rightUpperArm', -0.2 * k, 0, -0.55 * k);
+      add('spine', 0.08 * k, 0, 0);
+    }
+    // landing: a short squash in the knees
+    if (L.land > 0.01) {
+      const k = L.land;
+      add('leftUpperLeg', -0.45 * k, 0, 0); add('rightUpperLeg', -0.45 * k, 0, 0);
+      add('leftLowerLeg', 0.9 * k, 0, 0); add('rightLowerLeg', 0.9 * k, 0, 0);
+      add('leftFoot', -0.45 * k, 0, 0); add('rightFoot', -0.45 * k, 0, 0);
+      add('spine', 0.12 * k, 0, 0);
+    }
+    if (this.bones.hips) {
+      // the body goes down a little on each foot contact (twice per cycle), more when running
+      const bob = Math.abs(Math.cos(this.walkPhase)) * (0.018 + 0.03 * r) * w;
+      this.bones.hips.position.y = this.hipsBase.y - bob + 0.006 * w - L.land * 0.09 * (h / 0.9) + L.air * 0.03;
+    }
+  }
+
   updateWalk(dt, ctx, add) {
+    if (this.loco) { this.updateLoco(dt, add); return; }
     const busy = ctx.speaking || ctx.userTalking || ctx.thinking;
     if (!busy) this.idleTime += dt;
     const W = this.walk;
-    if (!W && this.drive == null && this.canWalk && !busy && !this.gesture && this.idleTime > this.nextWalk) {
+    if (!W && this.canWalk && !busy && !this.gesture && this.idleTime > this.nextWalk) {
       const x = this.root.position.x;
       let tx = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.3);
       if (Math.abs(x) > 0.2) tx = -Math.sign(x) * Math.random() * 0.15;
@@ -407,11 +464,7 @@ export class Avatar {
       this.idleTime = 0;
     }
     let moving = 0;
-    if (this.drive != null) {
-      // walking driven from outside (open world): no wandering of its own
-      moving = this.drive;
-      this.walk = null;
-    } else if (this.walk) {
+    if (this.walk) {
       const w = this.walk;
       const pos = this.root.position;
       if (busy && w.phase !== 'face') w.phase = 'face';
@@ -437,8 +490,8 @@ export class Avatar {
     }
     this.walkAmt = damp(this.walkAmt, moving, 6, dt);
     if (this.walkAmt > 0.01) {
-      this.walkPhase += dt * (this.drive != null ? 4.5 + moving * 3.2 : moving >= 1 ? 7.2 : 5.0);
-      const a = Math.min(this.walkAmt, 1.25) * (this.strideScale || 1);
+      this.walkPhase += dt * (moving >= 1 ? 7.2 : 5.0);
+      const a = this.walkAmt * (this.strideScale || 1);
       const s = Math.sin(this.walkPhase);
       const c = Math.cos(this.walkPhase);
       add('leftUpperLeg', -0.42 * s * a, 0, 0);
