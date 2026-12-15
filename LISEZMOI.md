@@ -73,6 +73,18 @@ Le personnage prend **la pose du lieu**, avec de **vrais meubles** (bois, platea
 
 Pendant l’appel : **corrections en direct** (ce que tu as dit → la bonne phrase), **mots nouveaux** ajoutés à ton carnet, et des boutons d’aide (💡 Indice, 🐢 Lentement, 🔁 Répète, 🇫🇷 Explique). L’onglet **Progrès** montre ta série de jours, tes minutes, ton carnet, et propose de réviser avec le personnage.
 
+## 4 bis. Balade en ville (bouton 🗺️ Balade en haut)
+
+Tu te promènes à la troisième personne dans une **vraie rue** (bâtiments et rues tirés d’OpenStreetMap), dessinée comme un **animé japonais** : couleurs en aplats et contours noirs.
+
+- **11 villes** : Kyoto (Gion), Marrakech (Jemaa el-Fna), Sidi Bou Saïd, Alger (Casbah), Paris (Montmartre), Londres (Covent Garden), Séville (Santa Cruz), Munich (Marienplatz), Pékin (Qianmen), Rome (Campo de’ Fiori), Dakar (Sandaga). La ville de ta langue s’ouvre en premier ; touche son nom en haut pour en changer.
+- **Marcher** : sur téléphone, pose ton pouce à gauche de l’écran (un joystick apparaît) et glisse à droite pour tourner la caméra, pince pour zoomer. Sur ordinateur : ZQSD ou flèches, Maj pour courir, souris pour regarder, molette pour zoomer.
+- **Trois habitants** par ville (tes personnages, avec leur nom au-dessus de la tête). Quand tu t’approches de l’un d’eux, tu t’arrêtes, la caméra passe en plan rapproché sur son visage, l’ambiance baisse et la conversation démarre au micro, avec ses missions, sa bouche qui bouge, ses expressions (content, surpris, pensif), les corrections et les mots nouveaux dans ton carnet.
+- **Raccrocher** te rend la marche ; il faut t’éloigner un peu avant qu’il te reparle.
+- **Mission du jour ⭐** : chaque jour, un des trois habitants porte une étoile. Termine sa scène pour la réussir.
+- Ton personnage : garçon ou fille (dans la fenêtre « Balade en ville »).
+- La carte d’une ville est téléchargée une fois puis gardée sur le téléphone. Sans réseau, l’appli dessine un quartier imaginaire à la place.
+
 ## 5. Réglages (roue dentée en haut à droite)
 
 Les réglages sont rangés en 7 onglets avec une icône, tous visibles sur deux lignes : 👤 Personnage, 👕 Tenue, 🏞️ Décor, ✨ Hologramme, 🎓 Cours, 📈 Progrès, 📱 Appli. Le personnage reste visible en haut pendant que tu choisis.

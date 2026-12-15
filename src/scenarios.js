@@ -687,6 +687,7 @@ export function scenePrompt(scene, s) {
     ...missionsFor(scene, s.level).map((m, i) => `  Mission ${i + 1}: ${m[1]}`),
     levelStyle(s.level),
     'Never list the missions aloud. Create the situations that let the learner accomplish them (ask, offer, react).',
+    'When your feeling clearly changes (amused, surprised, thinking), call set_emotion silently so your face shows it.',
     'Each time the learner clearly accomplishes a mission, call the function mission_done with its number, without mentioning it.',
     'If the learner is stuck for a while, give a tiny hint inside the scene (or a short French whisper if they are really lost).',
     'Never close the scene before ALL missions are done: if some are left, keep the story going and create the situations for them.',

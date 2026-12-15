@@ -229,7 +229,7 @@ void main(){
 
 // Illustrated hologram (one of Hakim's pictures), brought to life on the GPU:
 // breathing, head moves, blinking eyelids and a mouth that follows the voice.
-const PORTRAIT_FRAG = `
+export const PORTRAIT_FRAG = `
 varying vec2 vUv;
 uniform sampler2D tImg; uniform vec2 imgSize; uniform float aspect; uniform vec3 view; uniform float time;
 uniform vec4 eyeL; uniform vec4 eyeR; uniform vec3 skinL; uniform vec3 skinR; uniform vec3 lash;
@@ -238,7 +238,7 @@ uniform vec2 headOff; uniform vec2 headC; uniform float headR; uniform float bre
 uniform float sat; uniform float contrast; uniform float bright; uniform float glow; uniform vec3 tint;
 uniform float glitch; uniform float flick; uniform vec2 px; uniform float bb; uniform vec4 texRect;
 uniform float garOn; uniform vec3 garHSV; uniform float hairOn; uniform vec3 hairCol; uniform float hairLum; uniform sampler2D tHair; uniform vec4 hairRect; uniform float hasHair; uniform float chinY; uniform sampler2D tMask; uniform vec4 maskRect; uniform float hasMask;
-uniform float clipY; varying float vWorldY;
+uniform float clipY; varying float vWorldY; uniform float ink;
 float h1(float x){ return fract(sin(x) * 43758.5453); }
 vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
 vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
@@ -376,6 +376,13 @@ void main(){
   if (bb > 0.5) {
     float outer = clamp(ha - alpha, 0.0, 1.0) * (0.35 + glow);
     vec3 pc = clamp(col, 0.0, 1.0) * alpha + tint * outer * 0.8;
+    if (ink > 0.5) {
+      // anime ink line around the figure (open-world streets)
+      float line = clamp((ha - alpha) * 3.0, 0.0, 1.0);
+      pc = clamp(col, 0.0, 1.0) * alpha + vec3(0.07, 0.06, 0.12) * line * (1.0 - alpha);
+      gl_FragColor = vec4(pc, clamp(alpha + line * (1.0 - alpha), 0.0, 1.0));
+      return;
+    }
     gl_FragColor = vec4(pc, clamp(alpha + outer * 0.5, 0.0, 1.0));
     return;
   }
@@ -493,7 +500,7 @@ export class Stage {
         sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, glow: { value: 0.5 }, tint: { value: this.tint },
         glitch: { value: 0 }, flick: { value: 1 }, px: { value: new THREE.Vector2() }, bb: { value: 0 }, texRect: { value: new THREE.Vector4(0, 0, 1, 1) },
         garOn: { value: 0 }, garHSV: { value: new THREE.Vector3() }, hairOn: { value: 0 }, hairCol: { value: new THREE.Color() }, hairLum: { value: 0.4 }, tHair: { value: null }, hairRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasHair: { value: 0 }, chinY: { value: 0 }, tMask: { value: null }, maskRect: { value: new THREE.Vector4(0, 0, 1, 1) }, hasMask: { value: 0 },
-        clipY: { value: -100 },
+        clipY: { value: -100 }, ink: { value: 0 },
       },
     });
     // the same picture as a cut-out standing on the projector, in front of the scenery

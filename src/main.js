@@ -14,6 +14,10 @@ import { idbGet, idbSet, idbDel } from './store.js';
 import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
 import { HAIR } from './hair.js';
 import * as THREE from 'three';
+import { World } from './world.js';
+import { WORLDS, WORLD_BY_ID, WORLD_SCENES, WORLD_FOR_LANG, dailyIndex, dayKey } from './worlds.js';
+// the street scenes of the walk are scenes like the others (missions, report, best score)
+for (const sc of WORLD_SCENES) SCENE_BY_ID[sc.id] = sc;
 
 const $ = (id) => document.getElementById(id);
 const LANG_FLAG = { it: '🇮🇹', en: '🇬🇧', us: '🇺🇸', es: '🇪🇸', ar: '🌙', ma: '🇲🇦', dz: '🇩🇿', tn: '🇹🇳', fr: '🇫🇷', de: '🇩🇪', zh: '🇨🇳', ja: '🇯🇵' };
@@ -29,7 +33,7 @@ const DEFAULTS = {
   walk: false, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', continent: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
+  syncMs: 0, quick: true, scene: null, world: null, hero: 'samir', fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -146,7 +150,11 @@ function applyDecor() {
 
 function tintHex() { return (TINTS.find((t) => t.id === S.tint) || TINTS[0]).hex; }
 
+// while you talk to someone in the street, the call is with them (not with the hologram character)
+let talkTo = null; // { char, scene, npc }
+const activeSceneId = () => (talkTo ? talkTo.scene : S.scene);
 function currentChar() {
+  if (talkTo && CHARACTERS[talkTo.char]) return CHARACTERS[talkTo.char];
   if (S.character === 'custom') return customChar || CHARACTERS.scheherazade;
   return CHARACTERS[S.character] || CHARACTERS.scheherazade;
 }
@@ -373,20 +381,22 @@ async function startCall(opts = {}) {
   catch (e) { endCall(); toast(e.message, true); openOnboard(); return; }
   if (!inCall) return;
   const def = currentChar();
-  const voice = S.voices[S.character] || def.voice;
-  const scene = S.scene && SCENE_BY_ID[S.scene];
-  const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[S.lang] || LANGS.en).name, level: S.level }) : null;
+  const voice = S.voices[def.id || S.character] || def.voice;
+  const scene = activeSceneId() && SCENE_BY_ID[activeSceneId()];
+  // a street character speaks the language of their scene
+  const SS = talkTo && scene ? { ...S, lang: scene.lang } : S;
+  const extraPrompt = review ? reviewPrompt() : scene ? scenePrompt(scene, { langName: (LANGS[SS.lang] || LANGS.en).name, level: S.level }) : null;
   const mem = !extraPrompt && S.memory !== false ? convOf(def.id || S.character) : null;
   const greet = review ? '[App: The review session starts now. Greet me in one short sentence and ask the first question.]'
     : scene ? (opts.reason ? '[App: The connection was refreshed. Continue the scene where it was, in character, without starting it again.]' : '[App: I have just arrived in the scene. Open the scene now, in character.]')
     : openingNote(S, mem, opts.reason);
   const k = opts.keep || {};
-  call = { start: k.start || Date.now(), fixes: k.fixes || [], words: k.words || [], missions: k.missions || new Set(), stars: 0, advice: '', turns: k.turns || 0, scene: scene ? scene.id : null, review: !!review, char: def.id || S.character };
+  call = { start: k.start || Date.now(), fixes: k.fixes || [], words: k.words || [], missions: k.missions || new Set(), stars: 0, advice: '', turns: k.turns || 0, scene: scene ? scene.id : null, review: !!review, char: def.id || S.character, lang: SS.lang, world: !!talkTo };
   turnU = ''; turnB = ''; userFresh = true; botFresh = true;
   if (!opts.reason) { botLine = ''; meLine = ''; showLines(); }
   session = new LiveSession({
     key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence,
-    system: buildSystemPrompt(S, def, mem ? memoryBlock(mem) : '', extraPrompt),
+    system: buildSystemPrompt(SS, def, mem ? memoryBlock(mem) : '', extraPrompt),
     on: {
       status: (st) => {
         if (st === 'connecting') setStatus('Connexion…', 'wait');
@@ -398,7 +408,7 @@ async function startCall(opts = {}) {
         if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
         if (!session.greeted) {
           session.greeted = true;
-          if (!opts.reason) { if (stage.portrait) stage.portrait.anim.greet(); else if (stage.avatar) stage.avatar.playGesture('wave', false); }
+          if (!opts.reason) greetGesture();
           if (pendingText) { meLine = pendingText; showLines(); pushHistory('u', pendingText); call.turns++; session.sendText(pendingText); }
           else session.sendText(greet);
           pendingText = null;
@@ -486,6 +496,7 @@ function endCall(opts = {}) {
     if (!opts.silent) { finishCall(); compactMemory(call.char); }
   }
   if (!opts.silent) review = false;
+  if (!opts.silent && talkTo) { talkTo = null; world.endTalk(); renderMissions(); updateWorldHud(); $('charName').textContent = currentChar().name; }
   document.body.classList.remove('incall');
   if (session) { session.close(); session = null; }
   audio.flush();
@@ -495,7 +506,7 @@ function endCall(opts = {}) {
   if (opts.silent) return;
   if (audio.ready) audio.beep(440, 120, 0.06);
   setStatus(currentChar().base === 'm' ? 'Prêt' : 'Prête', '');
-  setHint('Touche le bouton vert pour l’appeler');
+  setHint(world.active ? '' : 'Touche le bouton vert pour l’appeler');
   releaseWakeLock();
 }
 async function requestWakeLock() {
@@ -795,7 +806,7 @@ function restartIfInCall() {
   restartTimer = setTimeout(() => {
     if (!inCall) return;
     const sameChar = call && call.char === (currentChar().id || S.character);
-    const keep = call && sameChar ? { start: call.start, fixes: call.fixes, words: call.words, turns: call.turns, missions: call.scene === S.scene ? call.missions : new Set() } : null;
+    const keep = call && sameChar ? { start: call.start, fixes: call.fixes, words: call.words, turns: call.turns, missions: call.scene === activeSceneId() ? call.missions : new Set() } : null;
     endCall({ silent: true });
     setTimeout(() => startCall({ reason: sameChar ? 'settings' : null, keep }), 250);
     toast(sameChar ? 'C’est changé, la conversation continue.' : 'Nouvel appel avec ' + currentChar().name + '.');
@@ -964,11 +975,11 @@ function micBip() {
 function onTool(name, a) {
   if (!call) return;
   if (name === 'note_correction' && a.correct) {
-    const f = { said: String(a.said || '').slice(0, 160), correct: String(a.correct).slice(0, 160), tip: String(a.tip || '').slice(0, 200), lang: S.lang, at: Date.now() };
+    const f = { said: String(a.said || '').slice(0, 160), correct: String(a.correct).slice(0, 160), tip: String(a.tip || '').slice(0, 200), lang: call.lang || S.lang, at: Date.now() };
     call.fixes.push(f); notebook.fixes.push(f); saveNotebook();
     card(`<span class="was">${esc(f.said)}</span><br><span class="ok">${esc(f.correct)}</span>${f.tip ? `<br><span class="tip">${esc(f.tip)}</span>` : ''}`, '', 9000);
   } else if (name === 'note_word' && a.word) {
-    const w = { word: String(a.word).slice(0, 120), meaning: String(a.meaning || '').slice(0, 160), lang: S.lang, at: Date.now() };
+    const w = { word: String(a.word).slice(0, 120), meaning: String(a.meaning || '').slice(0, 160), lang: call.lang || S.lang, at: Date.now() };
     if (!notebook.words.some((x) => x.word === w.word && x.lang === w.lang)) { notebook.words.push(w); saveNotebook(); }
     call.words.push(w);
     card(`📒 <b>${esc(w.word)}</b> : ${esc(w.meaning)}`, 'word', 6000);
@@ -980,16 +991,19 @@ function onTool(name, a) {
     renderMissions();
     chime();
     card(`✅ Mission accomplie : ${esc(sm(sc)[n - 1][0])}`, 'mission', 4500);
-    if (stage.portrait) stage.portrait.anim.greet(); else if (stage.avatar) stage.avatar.playGesture('wave', false);
+    greetGesture();
   } else if (name === 'scene_complete') {
     call.stars = Math.max(1, Math.min(5, Math.round(+a.stars || 3)));
     call.advice = String(a.advice || '').slice(0, 240);
     call.closing = true;
+    if (call.world && call.scene) dailyDone(call.scene);
+  } else if (name === 'set_emotion') {
+    showEmotion(String(a.emotion || ''));
   }
 }
 
 function renderMissions() {
-  const sc = S.scene && SCENE_BY_ID[S.scene];
+  const sc = activeSceneId() && SCENE_BY_ID[activeSceneId()];
   $('missions').hidden = !sc;
   if (!sc) return;
   $('sceneTitle').textContent = sc.title;
@@ -1130,7 +1144,12 @@ function showReport(c, secs) {
   $('reportTitle').textContent = sc ? sc.title : 'Bilan de l’appel';
   $('reportBody').innerHTML = h;
   $('report').hidden = false;
-  $('repAgain').addEventListener('click', () => { $('report').hidden = true; if (sc) startScene(sc.id); else startCall(); });
+  if (c.world && sc) $('repAgain').textContent = '🔁 Reparler à ' + ((CHARACTERS[c.char] || {}).name || 'ce personnage');
+  $('repAgain').addEventListener('click', () => {
+    $('report').hidden = true;
+    if (c.world && sc && world.active) { const n = world.npcs.find((x) => x.scene.id === sc.id); if (n) world.startTalk(n); return; }
+    if (sc) startScene(sc.id); else startCall();
+  });
   const rv = $('repReview');
   if (rv) rv.addEventListener('click', () => { $('report').hidden = true; startReview(c.fixes, c.words); });
 }
@@ -1213,6 +1232,116 @@ window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; $
 // updates are handled by the small script in index.html (it keeps working even if this file is out of date)
 window.addEventListener('szupdate', () => toast('Nouvelle version prête : elle s’installera au prochain lancement.'));
 
+// ---------------- open world (Balade) ----------------
+const world = new World(stage, {
+  asset,
+  progress: (p, text) => { if (text) $('loadingText').textContent = text; $('loadingBar').style.width = Math.round(p * 100) + '%'; },
+  onTalk: (npc) => {
+    if (!S.key) { world.endTalk(); openOnboard(); return; }
+    talkTo = { char: npc.id, scene: npc.scene.id, npc };
+    call = null;
+    $('charName').textContent = npc.def.name;
+    renderMissions();
+    updateWorldHud();
+    if (npc.scene.intro) card('🎭 ' + esc(npc.scene.intro), '', 6000);
+    startCall();
+  },
+});
+world.bindTouch($('worldIn'), $('joy'), $('joyKnob'));
+function greetGesture() {
+  if (talkTo && talkTo.npc) talkTo.npc.anim.greet();
+  else if (stage.portrait) stage.portrait.anim.greet();
+  else if (stage.avatar) stage.avatar.playGesture('wave', false);
+}
+// the character's face follows the emotion the model chose (happy, surprised, thinking)
+function showEmotion(e) {
+  if (talkTo) { world.emotion(e); return; }
+  if (stage.portrait) { const a = stage.portrait.anim; if (e === 'happy') a.greet(); else if (e === 'surprised' && a.body) a.body.bobV += 0.16; else if (e === 'thinking') a.hello = Math.max(a.hello, 0.5); }
+  else if (stage.avatar) { const av = stage.avatar; if (e === 'happy') av.mood.happy = 0.6; else if (e === 'surprised') av.mood.surprised = 0.6; else if (e === 'thinking' && !av.gesture) av.playGesture('think', false); }
+}
+const dailySceneOf = (w) => w.npcs[dailyIndex(w.id)][0];
+function dailyDone(sceneId) {
+  const w = world.def;
+  if (!w || dailySceneOf(w) !== sceneId) return;
+  progress.daily = progress.daily || {};
+  const d = (progress.daily[dayKey()] = progress.daily[dayKey()] || {});
+  if (d[w.id]) return;
+  d[w.id] = Date.now();
+  saveProgress();
+  setTimeout(() => { chime(); card('⭐ <b>Mission du jour réussie !</b> Reviens demain pour une nouvelle rencontre.', 'mission', 7000); }, 900);
+  updateWorldHud();
+}
+function updateWorldHud() {
+  const w = world.def;
+  if (!w) return;
+  $('worldTitle').textContent = w.flag + ' ' + w.label;
+  const sid = dailySceneOf(w), sc = SCENE_BY_ID[sid];
+  const done = progress.daily && progress.daily[dayKey()] && progress.daily[dayKey()][w.id];
+  const info = world.nearestInfo(sid);
+  $('worldDaily').innerHTML = done ? '✅ Mission du jour réussie !'
+    : `⭐ Mission du jour : <b>${esc(sc ? sc.title : '')}</b>${info ? ` · va voir ${esc(info.name)} (${info.dist} m)` : ''}`;
+}
+let hudT = 0;
+function worldTick(dt) {
+  hudT -= dt;
+  if (hudT < 0) { hudT = 0.5; if (!talkTo) updateWorldHud(); }
+}
+async function enterWorld(id) {
+  const w = WORLD_BY_ID[id] || WORLD_BY_ID[WORLD_FOR_LANG[S.lang]] || WORLDS[0];
+  if (inCall) endCall();
+  $('worldSheet').hidden = true; $('scenes').hidden = true; $('langPop').hidden = true;
+  S.world = w.id; save();
+  const L = $('loading');
+  L.classList.add('swap'); L.classList.remove('done');
+  $('loadingThumb').hidden = true; $('loadingBar').style.width = '0%';
+  $('loadingText').textContent = 'En route pour ' + w.label + '…';
+  document.body.classList.add('inworld');
+  $('worldIn').hidden = false; $('worldHud').hidden = false;
+  try {
+    const sid = dailySceneOf(w);
+    const info = await world.enter(w, { playerChar: S.hero === 'scheherazade' ? 'scheherazade' : 'samir', scenes: SCENE_BY_ID, daily: sid, offline: params.has('offlinemap') });
+    amb.play(ambienceFor(w.decor));
+    updateWorldHud();
+    $('worldHint').textContent = matchMedia('(pointer: coarse)').matches
+      ? 'Pose ton pouce à gauche pour marcher, glisse à droite pour regarder. Approche-toi d’un personnage pour lui parler.'
+      : 'ZQSD ou flèches pour marcher (Maj pour courir), glisse avec la souris pour regarder. Approche-toi d’un personnage pour lui parler.';
+    $('worldHint').classList.remove('gone');
+    setTimeout(() => $('worldHint').classList.add('gone'), 9000);
+    if (info.source !== 'osm') toast('Carte réelle indisponible pour le moment : je t’ai dessiné un quartier à la place.');
+  } catch (e) {
+    console.error(e);
+    toast('Impossible d’ouvrir la balade : ' + (e.message || e), true);
+    exitWorld();
+  }
+  L.classList.add('done');
+}
+function exitWorld() {
+  if (inCall) endCall();
+  talkTo = null;
+  world.exit();
+  document.body.classList.remove('inworld');
+  $('worldIn').hidden = true; $('worldHud').hidden = true;
+  renderMissions();
+  applyDecor();
+  $('charName').textContent = currentChar().name;
+  setHint('Touche le bouton vert pour l’appeler');
+}
+function renderWorldSheet() {
+  const box = $('worldList'); box.textContent = '';
+  const doneToday = (progress.daily && progress.daily[dayKey()]) || {};
+  for (const w of WORLDS) {
+    const lang = (LANGS[w.lang] || {}).name || '';
+    box.appendChild(tile({ label: w.label, sub: lang + (doneToday[w.id] ? ' · ⭐ fait' : ''), icon: w.flag, pressed: S.world === w.id, onClick: () => enterWorld(w.id) }));
+  }
+  const hero = $('heroChips'); hero.textContent = '';
+  hero.appendChild(chip('🧑 Garçon', S.hero !== 'scheherazade', () => { S.hero = 'samir'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
+  hero.appendChild(chip('👩 Fille', S.hero === 'scheherazade', () => { S.hero = 'scheherazade'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
+}
+$('worldBtn').addEventListener('click', () => { renderWorldSheet(); $('worldSheet').hidden = false; });
+$('closeWorldSheet').addEventListener('click', () => { $('worldSheet').hidden = true; });
+$('worldTitle').addEventListener('click', () => { if (inCall) return; renderWorldSheet(); $('worldSheet').hidden = false; });
+$('worldExit').addEventListener('click', () => { if (inCall) { endCall(); return; } exitWorld(); });
+
 // ---------------- frame loop ----------------
 let last = performance.now();
 function frame(now) {
@@ -1229,7 +1358,8 @@ function frame(now) {
   // background sound: normal outside a call, low under her voice, almost off while the mic listens (clean speech recognition)
   amb.setDuck(!inCall ? 1 : isSpeaking ? 0.35 : muted ? 0.6 : 0.08);
   const thinking = inCall && !isSpeaking && lastUserAt > lastBotAudioAt && now - lastUserAt < 5000 && now > userTalkUntil;
-  stage.render(dt, { dt, speaking: isSpeaking, visemes: vis, userTalking, thinking, botTextTail: botLine.slice(-60) });
+  const actx = { dt, speaking: isSpeaking, visemes: vis, userTalking, thinking, botTextTail: botLine.slice(-60) };
+  if (world.active) { world.render(dt, actx); worldTick(dt); } else stage.render(dt, actx);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1247,7 +1377,7 @@ else if (!S.tourDone && !params.has('nokey') && !params.has('mockws')) setTimeou
 
 // test hooks (used by automated tests only)
 window.__sz = {
-  stage, audio, amb, get session() { return session; }, S, startCall, endCall, sendTyped, toast,
+  stage, audio, amb, world, enterWorld, exitWorld, onTool, get session() { return session; }, get call() { return call; }, S, startCall, endCall, sendTyped, toast,
   async show(id, outfit, decor) {
     S.character = id; if (outfit) S.outfits[id] = outfit; if (decor) { S.decor = decor; applyDecor(); }
     await loadCharacter();

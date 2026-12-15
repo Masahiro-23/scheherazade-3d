@@ -398,7 +398,7 @@ export class Avatar {
     const busy = ctx.speaking || ctx.userTalking || ctx.thinking;
     if (!busy) this.idleTime += dt;
     const W = this.walk;
-    if (!W && this.canWalk && !busy && !this.gesture && this.idleTime > this.nextWalk) {
+    if (!W && this.drive == null && this.canWalk && !busy && !this.gesture && this.idleTime > this.nextWalk) {
       const x = this.root.position.x;
       let tx = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.3);
       if (Math.abs(x) > 0.2) tx = -Math.sign(x) * Math.random() * 0.15;
@@ -407,7 +407,11 @@ export class Avatar {
       this.idleTime = 0;
     }
     let moving = 0;
-    if (this.walk) {
+    if (this.drive != null) {
+      // walking driven from outside (open world): no wandering of its own
+      moving = this.drive;
+      this.walk = null;
+    } else if (this.walk) {
       const w = this.walk;
       const pos = this.root.position;
       if (busy && w.phase !== 'face') w.phase = 'face';
@@ -433,8 +437,8 @@ export class Avatar {
     }
     this.walkAmt = damp(this.walkAmt, moving, 6, dt);
     if (this.walkAmt > 0.01) {
-      this.walkPhase += dt * (moving >= 1 ? 7.2 : 5.0);
-      const a = this.walkAmt * (this.strideScale || 1);
+      this.walkPhase += dt * (this.drive != null ? 4.5 + moving * 3.2 : moving >= 1 ? 7.2 : 5.0);
+      const a = Math.min(this.walkAmt, 1.25) * (this.strideScale || 1);
       const s = Math.sin(this.walkPhase);
       const c = Math.cos(this.walkPhase);
       add('leftUpperLeg', -0.42 * s * a, 0, 0);

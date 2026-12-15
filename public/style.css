@@ -295,3 +295,27 @@ input[type=color] { width: 56px; height: 40px; border: 1px solid var(--line); bo
 
 .subChips { margin-top: 8px; font-size: 0.92em; opacity: 0.95; }
 .grid .gridHead { grid-column: 1 / -1; margin: 8px 0 -2px; font-weight: 700; font-size: 0.95em; opacity: 0.85; }
+
+/* ---------- Balade (open world) ---------- */
+.worldBtn { border-color: rgba(120, 230, 160, 0.6); background: linear-gradient(135deg, rgba(120, 230, 160, 0.22), rgba(76, 201, 255, 0.14)); box-shadow: 0 0 16px rgba(120, 230, 160, 0.22); }
+body.incall .worldBtn { display: none; }
+.worldIn { position: fixed; inset: 0; z-index: 1; touch-action: none; }
+.worldIn[hidden], .worldHud[hidden] { display: none; }
+.joy { position: fixed; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55); background: rgba(10, 16, 34, 0.25); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.joy.on { opacity: 1; }
+.joy i { position: absolute; left: 42px; top: 42px; width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); border: 3px solid #1b1626; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+.worldHud { position: fixed; left: 10px; right: 10px; top: calc(var(--safe-top) + 10px); z-index: 6; pointer-events: none; display: grid; gap: 6px; justify-items: start; }
+.worldHud .wRow { display: flex; gap: 8px; pointer-events: auto; }
+.worldHud button { pointer-events: auto; height: 44px; border-radius: 22px; border: 2.5px solid #1b1626; background: #fffaf0; color: #1b1626; font-weight: 700; font-size: 15px; padding: 0 14px; box-shadow: 0 3px 0 #1b1626; cursor: pointer; }
+.worldHud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1b1626; }
+.worldHud .wExit { width: 44px; padding: 0; font-size: 18px; }
+.worldHud p { margin: 0; max-width: min(92vw, 520px); padding: 7px 12px; border-radius: 14px; background: rgba(255, 250, 240, 0.93); color: #1b1626; border: 2px solid #1b1626; font-size: 14px; line-height: 1.3; }
+.worldHud .wHint { transition: opacity .6s; }
+.worldHud .wHint.gone { opacity: 0; }
+body.inworld .brand .langChip, body.inworld #scenesBtn, body.inworld #fpBtn, body.inworld #worldBtn, body.inworld #installBtn { display: none; }
+body.inworld:not(.incall) .brand, body.inworld:not(.incall) .dock, body.inworld .hint { display: none; }
+body.inworld.incall .worldHud { display: none; }
+body.inworld .top { pointer-events: none; }
+body.inworld .top button, body.inworld .top .brand { pointer-events: auto; }
+body.inworld .top .topBtns { margin-left: auto; }
+body.inworld .missions { top: calc(var(--safe-top) + 70px); }
