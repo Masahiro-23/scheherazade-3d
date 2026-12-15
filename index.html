@@ -12,10 +12,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612130141">
+<link rel="stylesheet" href="style.css?v=202612152028">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
+<div class="worldIn" id="worldIn" hidden><div class="joy" id="joy"><i id="joyKnob"></i></div></div>
+<div class="worldHud" id="worldHud" hidden>
+  <div class="wRow"><button class="wExit" id="worldExit" type="button" aria-label="Quitter la balade">✕</button><button class="wTitle" id="worldTitle" type="button" aria-label="Changer de ville"></button></div>
+  <p class="wDaily" id="worldDaily"></p>
+  <p class="wHint" id="worldHint"></p>
+</div>
 
 <header class="top">
   <div class="brand">
@@ -24,6 +30,7 @@
     <button class="langChip" id="langChip" type="button" aria-haspopup="true" aria-label="Changer la langue"></button>
   </div>
   <div class="topBtns">
+    <button class="scenesBtn worldBtn" id="worldBtn" aria-label="Balade en ville"><span>🗺️</span> Balade</button>
     <button class="scenesBtn" id="scenesBtn" aria-label="Scènes immersives"><span>🎭</span> Scènes</button>
     <button class="icon ghost fpBtn" id="fpBtn" aria-pressed="false" aria-label="Je suis dans la pièce (vue à la première personne)" title="Je suis dans la pièce">
       <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20.5c2.2 1 5 1.5 8 1.5s5.8-.5 8-1.5M17.5 19.6l2.5.9-1.2 2.3"/></svg>
@@ -127,6 +134,15 @@
 </section>
 
 <!-- Immersive scenes -->
+<section class="sheet" id="worldSheet" hidden>
+  <div class="sheetBody">
+    <div class="sheetHead"><h2>Balade en ville</h2><button class="icon ghost" id="closeWorldSheet" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="small muted">Promène-toi dans une vraie rue (carte OpenStreetMap), dessinée comme un animé. Trois habitants t’attendent : approche-toi d’eux pour leur parler. Chaque jour, l’un d’eux te donne la mission du jour ⭐.</p>
+    <div class="lvlRow"><span>Ton personnage :</span><div class="chips" id="heroChips"></div></div>
+    <div class="grid decors" id="worldList"></div>
+  </div>
+</section>
+
 <section class="sheet" id="scenes" hidden>
   <div class="card tabs-card">
     <div class="sheetHead"><h2>Scènes immersives</h2><button class="icon ghost" id="closeScenes" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -279,6 +295,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612130141" type="module"></script>
+<script src="app.js?v=202612152028" type="module"></script>
 </body>
 </html>
