@@ -12,17 +12,26 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612152359">
+<link rel="stylesheet" href="style.css?v=202612160042">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
 <div class="worldIn" id="worldIn" hidden><div class="joy" id="joy"><i id="joyKnob"></i></div></div>
 <div class="worldBtns" id="worldBtns" hidden>
-  <button type="button" id="runBtn" aria-pressed="false" aria-label="Courir">🏃</button>
-  <button type="button" id="jumpBtn" aria-label="Sauter">⤒</button>
+  <button type="button" id="talkBtn" class="wTalk" hidden aria-label="Parler"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg><b>Parler</b><small id="talkName"></small></button>
+  <div class="wRowBtns">
+    <button type="button" id="runBtn" aria-pressed="false" aria-label="Courir"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v5M6 12l3-4 4 1 2 4 3 1M11 15l-1-5"/></svg><b>Courir</b></button>
+    <button type="button" id="jumpBtn" aria-label="Sauter"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 10l6-6 6 6M5 20h14"/></svg><b>Sauter</b></button>
+  </div>
 </div>
+<div class="gAttr" id="gAttr" hidden><img id="gLogo" data-src="https://www.gstatic.com/images/branding/googlelogo/svg/googlelogo_light_clr_74x24px.svg" alt="Google" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'Google'}))"><span id="gAttrText"></span></div>
 <div class="worldHud" id="worldHud" hidden>
-  <div class="wRow"><button class="wExit" id="worldExit" type="button" aria-label="Quitter la balade">✕</button><button class="wTitle" id="worldTitle" type="button" aria-label="Changer de ville"></button></div>
+  <div class="wMap">
+    <canvas id="miniMap" width="240" height="240" aria-label="Mini-carte : touche pour changer de ville"></canvas>
+    <span class="wNorth" id="miniNorth">N</span>
+    <button class="wExit" id="worldExit" type="button" aria-label="Quitter la balade"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg></button>
+  </div>
+  <button class="wTitle" id="worldTitle" type="button" aria-label="Changer de ville"></button>
   <p class="wDaily" id="worldDaily"></p>
   <p class="wHint" id="worldHint"></p>
 </div>
@@ -141,9 +150,17 @@
 <section class="sheet" id="worldSheet" hidden>
   <div class="sheetBody">
     <div class="sheetHead"><h2>Balade en ville</h2><button class="icon ghost" id="closeWorldSheet" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <p class="small muted">Promène-toi dans une vraie rue (carte OpenStreetMap), dessinée comme un animé. Trois habitants t’attendent : approche-toi d’eux pour leur parler. Chaque jour, l’un d’eux te donne la mission du jour ⭐.</p>
+    <p class="small muted">Promène-toi dans une vraie rue (carte OpenStreetMap), dessinée comme un animé. Des passants, des étals et des terrasses animent les rues. Trois habitants t’attendent : approche-toi et touche « Parler ». Chaque jour, l’un d’eux te donne la mission du jour ⭐.</p>
     <div class="lvlRow"><span>Ton personnage :</span><div class="chips" id="heroChips"></div></div>
+    <form class="wSearch" id="wSearchForm"><input id="wSearchIn" type="search" placeholder="Une adresse, un quartier, une ville…" aria-label="Chercher un endroit" autocomplete="off"><button class="btn" id="wSearchBtn" type="submit">Aller</button></form>
+    <p class="small muted" id="wSearchMsg"></p>
     <div class="grid decors" id="worldList"></div>
+    <details class="gKey">
+      <summary>Vraie ville en 3D (Google Maps, facultatif)</summary>
+      <p class="small muted">Sans rien faire, la balade utilise la carte gratuite OpenStreetMap. Avec une clé Google Maps (API « Map Tiles » activée, facturation Google obligatoire : 1 000 visites gratuites par mois, puis environ 6 $ les 1 000), les vrais bâtiments de Google apparaissent, redessinés en style animé.</p>
+      <input id="gkeyIn" type="password" placeholder="Clé Google Maps (AIza…)" autocomplete="off" aria-label="Clé Google Maps">
+      <label class="small"><input type="checkbox" id="g3dChk"> Utiliser la vraie ville 3D de Google</label>
+    </details>
   </div>
 </section>
 
@@ -299,6 +316,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612152359" type="module"></script>
+<script src="app.js?v=202612160042" type="module"></script>
 </body>
 </html>
