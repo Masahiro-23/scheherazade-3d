@@ -465,24 +465,24 @@ function scarf(M, o) { // neckerchief
   return t;
 }
 
-function satchel(M, o) { // leather bag on a strap across the chest, resting on the left hip
+function satchel(M, o) { // leather bag on a strap across the chest, resting on the RIGHT hip (costume sheet)
   const g = new THREE.Group();
   const C2 = M.chest, W = M.waist;
   const leather = mat(o.color || 0x7a4a26), dark = mat(0x4a2a14);
   const sx = Math.max(C2.rx, W.rx) * 1.04, sz = Math.max(C2.rz, W.rz) * 1.12;
   const yTop = C2.y + (M.neck.y - C2.y) * 0.75, yBot = W.y - 0.07;
   const pts = [];
-  for (let i = 0; i <= 24; i++) { // strap: right shoulder -> left hip, front and back
+  for (let i = 0; i <= 24; i++) { // strap: left shoulder -> right hip, front and back (the model faces +z, its right is -x)
     const t = i / 24, a = t * Math.PI * 2;
     const y = yTop + (yBot - yTop) * (0.5 - 0.5 * Math.cos(a));
-    const x = sx * 0.95 * Math.cos(a + Math.PI) * -1, z = sz * Math.sin(a);
+    const x = sx * 0.95 * Math.cos(a + Math.PI), z = sz * Math.sin(a);
     pts.push(new THREE.Vector3(C2.cx + x * (0.6 + 0.4 * Math.abs(Math.cos(a))), y, C2.cz + z));
   }
   const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.009, 6, true), dark);
   strap.scale.set(1, 1, 1.02);
   g.add(strap);
   const bag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.065), leather);
-  bag.position.set(W.cx + sx * 1.05, W.y - 0.06, W.cz + sz * 0.35); bag.rotation.y = 0.9;
+  bag.position.set(W.cx - sx * 1.05, W.y - 0.06, W.cz + sz * 0.35); bag.rotation.y = -0.9;
   const flap = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.07, 0.07), dark);
   flap.position.set(0, 0.045, 0.002); bag.add(flap);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), mat(0xd6b25a)); buckle.position.set(0, 0.015, 0.037); bag.add(buckle);

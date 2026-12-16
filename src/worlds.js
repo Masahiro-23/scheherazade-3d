@@ -114,6 +114,17 @@ export const WORLD_SCENES = [
     words: ['كيداير؟ kidayr ? : comment tu vas ?', 'عصير ليمون 3asir limoun : jus d’orange', 'شحال فعمرك؟ shhal f 3mrek ? : quel âge as-tu ?'],
   },
   {
+    id: 'w-ma-leila', pose: 'stand', group: 'balade', title: 'Les oranges de Leïla', lang: 'ma', char: 'leila', decor: 'souk',
+    greet: 'السلام، شنو بغيتي؟',
+    role: 'Leïla, a lively orange seller at her stall in the souk of Marrakech. Speak Moroccan darija (Marrakech accent), short and warm. Your oranges cost 2 dirhams each. The learner stops at your stall.',
+    intro: 'Leïla vend des oranges dans le souk. Demande-lui le prix de deux oranges.',
+    m: [['Saluer (salam)', 'greets (salam / labas)'],
+      ['Demander le prix de deux oranges', 'asks the price of two oranges (bshhal juj limounat?)'],
+      ['Demander de répéter plus lentement', 'asks her to repeat more slowly (3awdi b shwiya 3afak)'],
+      ['Remercier', 'thanks (shukran / baraka llahu fik)']],
+    words: ['السلام، شنو بغيتي؟ salam, shnu bghiti ? : bonjour, qu’est-ce que tu veux ?', 'بشحال جوج ليمونات؟ bshhal juj limounat ? : combien pour deux oranges ?', 'عاودي بشوية عافاك 3awdi b shwiya 3afak : répète doucement, s’il te plaît'],
+  },
+  {
     id: 'w-tn-youssef', pose: 'stand', group: 'balade', title: 'Les bambalouni de Youssef', lang: 'tn', char: 'youssef', decor: 'tn',
     role: 'Youssef, a 10-year-old boy who sells warm bambalouni (Tunisian doughnuts) with his father in Sidi Bou Saïd. Speak Tunisian darija like a friendly child.',
     intro: 'Youssef vend des bambalouni tout chauds.',
@@ -187,7 +198,7 @@ export const WORLDS = [
   {
     id: 'ma', label: 'Marrakech · Souk', preset: true, flag: '🇲🇦', lang: 'ma', lat: 31.62740, lon: -7.98820, decor: 'souk',
     look: { sky: ['#4a9ee8', '#ffe2b8'], ground: '#d9a066', road: '#c08654', walls: ['#c96f45', '#d4804f', '#b85f3a', '#e39a63'], roof: '#a4512f', levels: [1, 3], win: 'arch', tree: 'palm', lamp: 'lantern', sun: '#ffe7c2' },
-    npcs: [['mg-souk'], ['w-ma-zineb'], ['w-ma-ilyas']],
+    npcs: [['w-ma-leila'], ['mg-souk'], ['w-ma-zineb'], ['w-ma-ilyas']],
   },
   {
     id: 'tn', label: 'Sidi Bou Saïd', flag: '🇹🇳', lang: 'tn', lat: 36.87085, lon: 10.34715, decor: 'tn',

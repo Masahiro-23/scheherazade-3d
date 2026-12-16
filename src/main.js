@@ -1327,7 +1327,10 @@ async function enterWorld(id) {
   try {
     const sid = dailySceneOf(w);
     const info = await world.enter(w, { playerChar: S.hero === 'scheherazade' ? 'scheherazade' : 'samir', scenes: SCENE_BY_ID, daily: sid, offline: params.has('offlinemap'), google: S.g3d && S.gkey ? { key: S.gkey } : null });
-    $('gAttr').hidden = info.source !== 'google';
+    // map credits: Google when its 3D city is on, else the open data (OpenStreetMap / Overture)
+    $('gAttr').hidden = info.source !== 'google' && !info.attribution;
+    $('gLogo').hidden = info.source !== 'google';
+    if (info.source !== 'google') $('gAttrText').textContent = info.attribution || '';
     if (info.source === 'google' && !$('gLogo').src && $('gLogo').dataset) $('gLogo').src = $('gLogo').dataset.src;
     amb.play(ambienceFor(w.decor));
     updateWorldHud();
