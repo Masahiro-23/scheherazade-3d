@@ -7,7 +7,8 @@ import { PORTRAIT_FRAG } from './stage.js';
 import { PORTRAITS, CUTOUTS, PortraitAnim, PORTRAIT_SIZE } from './portraits.js';
 import { loadAvatar } from './avatar.js';
 import { CHARACTERS } from './characters.js';
-import { fetchOSM, proceduralCity, buildGrid, findSpawn, placeNPCs, seedOf, projector, DATA_R, WALK_R } from './citymap.js';
+import { fetchOSM, proceduralCity, buildGrid, findSpawn, placeNPCs, seedOf, projector, DATA_R, WALK_R, setRadii } from './citymap.js';
+import { geoToCity, buildGeoGrid, geoSpawn, geoPlaceNPCs, checkWalk, GEO_LIMIT, GEO_WALK } from './geo.js';
 import { idbGet, idbSet } from './store.js';
 import { applyCostume } from './costume.js';
 import { StreetLife } from './streetlife.js';
@@ -17,7 +18,9 @@ const damp = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * d
 const angDamp = (cur, target, k, dt) => { let d = ((target - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return cur + d * (1 - Math.exp(-k * dt)); };
 const MAP_V = 3; // bump to load the maps again
 
-export const TRIGGER_R = 3.2;   // walking this close to a character starts the conversation
+export const TRIGGER_R = 3.2;
+export const PLAYER_R = 0.32;  // capsule radius (m)
+const STEP = 1 / 60;          // fixed physics step (s)   // walking this close to a character starts the conversation
 
 function mergeGeos(list) {
   const pos = [], nor = [];
@@ -222,7 +225,9 @@ export class World {
     this.ramp = toonRamp();
     this.keys = new Set();
     this.joy = { x: 0, y: 0, on: false };
-    this.cam = { yaw: Math.PI, pitch: 0.32, dist: 4.6, yawG: Math.PI, pitchG: 0.32, distG: 4.6, dragAt: -9 };
+    // camera: 3.3 m behind, pivot at chest height, its own yaw (the body does not drag it around)
+    this.cam = { yaw: Math.PI, pitch: 0.26, dist: 3.3, yawG: Math.PI, pitchG: 0.26, distG: 3.3, dragAt: -9 };
+    this.acc = 0; // fixed-step accumulator (1/60 s)
     this.player = { pos: new THREE.Vector3(), heading: 0, speed: 0, frozen: false };
     this.time = 0;
     this.npcs = [];
@@ -247,6 +252,7 @@ export class World {
     this.opts = opts;
     const prog = this.hooks.progress || (() => {});
     prog(0.05, 'Je charge la carte de ' + world.label + '…');
+    this.active = false; // no frame drawn while the next place is being built (city to city switch)
     this.dispose();
     this.scene = new THREE.Scene();
     const L = world.look;
@@ -268,10 +274,23 @@ export class World {
     skyM.frustumCulled = false; skyM.renderOrder = -10;
     this.scene.add(skyM);
 
-    // map: cached, then OpenStreetMap, then a generated town
+    // map: the real open data bundled with the app (geographic mode), else cached / live OpenStreetMap,
+    // else a generated town
     let city = null;
+    this.geoCheck = null;
+    setRadii(150, 95);
+    if (!world.custom && opts.geo !== false) {
+      prog(0.15, 'J’ouvre le plan réel du quartier…');
+      try {
+        const asset = this.hooks.asset || ((x) => x);
+        const r = await fetch(asset('geo/' + world.id + '.json'));
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        city = geoToCity(await r.json(), world);
+        setRadii(GEO_LIMIT, GEO_WALK);
+      } catch (e) { console.info('[world] no bundled map for', world.id, e && e.message); city = null; }
+    }
     const ck = 'osm-' + MAP_V + '-' + world.id;
-    try { city = await idbGet(ck); } catch (_) {}
+    if (!city) try { city = await idbGet(ck); } catch (_) {}
     if (!city && !opts.offline) {
       prog(0.2, 'Je télécharge les vraies rues (OpenStreetMap)…');
       try { city = await fetchOSM(world, { endpoints: opts.endpoints }); try { await idbSet(ck, city); } catch (_) {} } catch (e) { console.info('[world] map unavailable, generated town', e && e.message); }
@@ -285,12 +304,12 @@ export class World {
       try { this.google = await this.loadGoogle(world, opts.google.key, city); }
       catch (e) { console.info('[world] Google 3D unavailable', e && e.message); this.googleError = (e && e.message) || String(e); if (this.hooks.onGoogleFail) this.hooks.onGoogleFail(this.googleError); }
       // a generated town does not match the real buildings: no invisible walls then
-      if (this.google && city.source !== 'osm') city = { ...city, buildings: [], source: 'google' };
+      if (this.google && city.source !== 'osm' && city.source !== 'geo') city = { ...city, buildings: [], source: 'google' };
       else if (this.google) city = { ...city, source: 'google' };
     }
     this.city = city;
     prog(0.5, 'Je construis le quartier…');
-    this.grid = buildGrid(city);
+    this.grid = city.source === 'geo' ? buildGeoGrid(city) : buildGrid(city);
     if (!this.google) {
       this.buildGround(L);
       this.buildRoads(city, L);
@@ -312,13 +331,17 @@ export class World {
     this.shadow = this.blob(0.42);
     this.playerGroup.add(this.shadow);
     this.scene.add(this.playerGroup);
-    const sp = findSpawn(this.grid);
+    const geo = city.source === 'geo';
+    const sp = geo ? geoSpawn(this.grid) : findSpawn(this.grid);
     this.player.pos.set(sp[0], 0, sp[1]);
+    this.spawn = Object.assign(sp.slice(), { heading: sp.heading });
     Object.assign(this.player, { vel: new THREE.Vector3(), y: 0, vy: 0, run: 0, air: 0, land: 0, speed: 0 });
 
     // the characters to meet
     prog(0.88, 'Les habitants arrivent…');
-    const spots = placeNPCs(this.grid, sp, world.npcs.length, seedOf(world.id));
+    const spots = geo ? geoPlaceNPCs(this.grid, sp, world.npcs.length, seedOf(world.id)).map((q) => [q[0], q[1]]) : placeNPCs(this.grid, sp, world.npcs.length, seedOf(world.id));
+    // the walk is checked on the real plan: 20 m of path from the start, every character reachable
+    if (geo) { this.geoCheck = checkWalk(this.grid, sp, spots); if (!this.geoCheck.ok) console.warn('[world] walk check failed', this.geoCheck); }
     const scenes = opts.scenes || {};
     await Promise.all(world.npcs.map(async ([sceneId, charId], i) => {
       const sc = scenes[sceneId];
@@ -335,14 +358,15 @@ export class World {
     this.buildMinimap();
     // start facing the nearest character
     const near = this.npcs.slice().sort((a, b) => a.pos.distanceTo(this.player.pos) - b.pos.distanceTo(this.player.pos))[0];
-    this.player.heading = near ? Math.atan2(near.pos.x - sp[0], near.pos.z - sp[1]) : 0;
+    // geographic mode: face down the street (longest clear line), not into a wall
+    this.player.heading = geo && sp.heading !== undefined ? sp.heading : near ? Math.atan2(near.pos.x - sp[0], near.pos.z - sp[1]) : 0;
     this.cam.yaw = this.cam.yawG = this.player.heading;
     this.mode = 'walk';
     this.player.frozen = false;
     this.active = true;
     this.resize();
     prog(1, '');
-    return { source: city.source, buildings: city.buildings.length };
+    return { source: city.source, buildings: city.buildings.length, check: this.geoCheck, attribution: city.source === 'geo' ? '© OpenStreetMap contributors · Overture Maps' : city.source === 'osm' ? '© OpenStreetMap contributors' : '' };
   }
 
   toonAvatar(av) {
@@ -425,9 +449,12 @@ export class World {
       const p = bld.pts, h = bld.h;
       const c = walls[Math.floor(rnd() * walls.length)].clone().multiplyScalar(0.92 + rnd() * 0.16);
       const floors = Math.max(1, Math.round((h - 0.8) / 3.2));
+      // outer walls, then the walls of the inner courtyards (holes run the other way round,
+      // so the same normal formula faces into the courtyard)
+      for (const ring of [p, ...(bld.holes || [])]) {
       let run = 0;
-      for (let i = 0; i < p.length; i++) {
-        const a = p[i], b = p[(i + 1) % p.length];
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
         if (len < 0.05) continue;
         const n = [-dz / len, 0, dx / len];
@@ -441,13 +468,16 @@ export class World {
         void vTop;
         run += len;
       }
+      }
       // roof (plain part of the texture)
       const contour = p.map((q) => new THREE.Vector2(q[0], q[1]));
+      const holes = (bld.holes || []).map((r) => r.map((q) => new THREE.Vector2(q[0], q[1])));
+      const all = [p, ...(bld.holes || [])].flat();
       let faces;
-      try { faces = THREE.ShapeUtils.triangulateShape(contour, []); } catch (_) { faces = []; }
+      try { faces = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (_) { faces = []; }
       const rc = roof.clone().multiplyScalar(0.9 + rnd() * 0.2);
       for (const f of faces) {
-        const [a, b, cc] = f.map((k) => [p[k][0], h, p[k][1]]);
+        const [a, b, cc] = f.map((k) => [all[k][0], h, all[k][1]]);
         tri(a, b, cc, [0, 1, 0], [0.02, 0.98], [0.03, 0.98], [0.02, 0.97], rc);
       }
     }
@@ -585,8 +615,31 @@ export class World {
     if (Math.hypot(x, z) < DATA_R) this.blocked.push([x, z, 60]);
   }
 
+  // a real 3D inhabitant (VRM): blinks, lip-sync from the voice, gestures while talking
+  async makeNPC3D(cid, def, scene, spot) {
+    const asset = this.hooks.asset || ((p) => p);
+    let av;
+    try { av = await loadAvatar(asset(def.file), { hide: def.hide, canWalk: false, scale: def.scale, headScale: def.headScale }); } catch (e) { console.warn('[world] 3D inhabitant', cid, e); return null; }
+    av.loco = { speed: 0, run: 0, air: 0, land: 0 };
+    try { applyCostume(av, def, def.costume || def.country); } catch (e) { console.warn('[world] costume', cid, e); }
+    this.toonAvatar(av);
+    const inner = new THREE.Group(); inner.add(av.root);
+    const root = new THREE.Group();
+    root.position.set(spot[0], 0, spot[1]);
+    root.add(inner, this.blob(0.38));
+    const height = 1.64;
+    const daily = this.opts.daily === scene.id;
+    const label = labelSprite(def.name, daily);
+    label.position.set(0, height + 0.42, 0);
+    root.add(label);
+    this.scene.add(root);
+    const anim = { greet: () => av.playGesture && av.playGesture('wave'), body: null };
+    return { id: cid, def, scene, root, inner, av, anim, label, pos: root.position, height, eyeY: 1.5, armed: true, daily, home: [spot[0], spot[1]], goal: null, wait: 2 + Math.random() * 4, phase: 0, walking: 0, face: 0 };
+  }
+
   async makeNPC(cid, scene, spot, spawn) {
     const def = CHARACTERS[cid];
+    if (def && def.npc3d) return this.makeNPC3D(cid, def, scene, spot);
     if (!def || !PORTRAITS[cid] || !CUTOUTS[cid]) return null;
     const asset = this.hooks.asset || ((p) => p);
     let tex;
@@ -707,6 +760,8 @@ export class World {
 
   // ---------- conversation ----------
   startTalk(npc) {
+    // what hanging up gives back: position, heading and camera as they were
+    this.beforeTalk = { pos: this.player.pos.clone(), heading: this.player.heading, yaw: this.cam.yawG, pitch: this.cam.pitchG, dist: this.cam.distG };
     this.mode = 'talk';
     this.activeNpc = npc;
     npc.armed = false;
@@ -725,20 +780,34 @@ export class World {
     if (this.hooks.onTalk) this.hooks.onTalk(npc);
   }
 
+  // hanging up gives back, immediately: the controls, the camera and the position from before the talk
   endTalk() {
     if (this.mode !== 'talk') return;
     this.mode = 'walk';
     this.player.frozen = false;
-    // the camera goes back behind you, looking away from the character
-    if (this.activeNpc) this.cam.yawG = Math.atan2(this.player.pos.x - this.activeNpc.pos.x, this.player.pos.z - this.activeNpc.pos.z);
-    this.cam.yaw = this.cam.yawG;
-    this.player.heading = this.cam.yawG;
+    const b = this.beforeTalk;
+    if (b && !this.blockedAt(b.pos.x, b.pos.z)) { this.player.pos.copy(b.pos); this.player.heading = b.heading; }
+    if (this.player.vel) this.player.vel.set(0, 0, 0);
+    this.player.speed = 0;
+    this.prevPos = this.player.pos.clone(); this.prevHeading = this.player.heading; this.acc = 0;
+    const C = this.cam;
+    if (b) { C.yaw = C.yawG = b.yaw; C.pitch = C.pitchG = b.pitch; C.dist = C.distG = b.dist; }
+    this.armLen = undefined; this.lookAt = null;
+    this.keys.clear(); this.joy.x = this.joy.y = 0;
+    this.talkGoal = null;
     this.activeNpc = null;
+    this.beforeTalk = null;
+    // snap the camera now, not over the next second
+    this.placePlayer(1);
+    this.updateCamera(0);
   }
 
   // ---------- frame ----------
+  // capsule of radius 0.32 m against the walls: the centre and 8 points on its rim
   blockedAt(x, z) {
+    const r = PLAYER_R;
     if (this.grid.at(x, z)) return true;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (this.grid.at(x + Math.cos(a) * r, z + Math.sin(a) * r)) return true; }
     for (const b of this.blocked) if (Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.3) return true;
     for (const n of this.npcs) if (Math.hypot(n.pos.x - x, n.pos.z - z) < 0.6) return true;
     if (this.life && this.life.hit(x, z)) return true;
@@ -784,11 +853,13 @@ export class World {
     if (sp > 0) {
       const dx = v.x * dt, dz = v.z * dt;
       // slide along walls: try both axes, then each on its own
-      const nx = P.pos.x + dx, nz = P.pos.z + dz, ex = Math.sign(dx) * 0.28, ez = Math.sign(dz) * 0.28;
-      if (!this.blockedAt(nx, nz) && !this.blockedAt(nx + ex, nz + ez)) { P.pos.x = nx; P.pos.z = nz; }
-      else if (!this.blockedAt(nx + ex, P.pos.z)) { P.pos.x = nx; v.z *= 0.6; }
-      else if (!this.blockedAt(P.pos.x, nz + ez)) { P.pos.z = nz; v.x *= 0.6; }
+      const nx = P.pos.x + dx, nz = P.pos.z + dz;
+      // already overlapping something (a stall moved in, a restored spot): free to step out
+      if (this.blockedAt(P.pos.x, P.pos.z) || !this.blockedAt(nx, nz)) { P.pos.x = nx; P.pos.z = nz; }
+      else if (!this.blockedAt(nx, P.pos.z)) { P.pos.x = nx; v.z *= 0.6; }
+      else if (!this.blockedAt(P.pos.x, nz)) { P.pos.z = nz; v.x *= 0.6; }
       else { v.x *= 0.3; v.z *= 0.3; }
+      this.bumps = (this.bumps || 0) + (this.blockedAt(nx, nz) ? 1 : 0);
     }
     P.speed = Math.hypot(v.x, v.z);
     // run blend follows the real speed, so walk and run fade into each other
@@ -813,8 +884,13 @@ export class World {
       P.speed = Math.min(1, Math.hypot(this.talkGoal.x - P.pos.x, this.talkGoal.z - P.pos.z) * 3);
     }
     P.pos.y = P.y;
-    this.playerGroup.position.copy(P.pos);
-    this.playerGroup.rotation.y = P.heading;
+  }
+
+  // the body drawn between the last two physics steps, so 90/120 Hz screens stay smooth
+  placePlayer(alpha) {
+    const P = this.player, prev = this.prevPos || P.pos;
+    this.playerGroup.position.lerpVectors(prev, P.pos, alpha);
+    this.playerGroup.rotation.y = this.prevHeading === undefined ? P.heading : this.prevHeading + ((((P.heading - this.prevHeading) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * alpha;
     // the blob shadow stays on the ground and shrinks in the air
     if (this.shadow) { this.shadow.position.y = 0.02 - P.y; const sh = 1 / (1 + P.y * 0.6); this.shadow.scale.set(sh, sh, sh); }
     this.avatar.loco = { speed: P.speed, run: P.run, air: P.air, land: P.land };
@@ -835,25 +911,34 @@ export class World {
       return;
     }
     // follow behind the player; the camera swings back behind them when they walk
+    // the camera eases back behind you only when you walk away from it or sideways: walking
+    // towards the camera keeps it where it is (no 180 degree swing), and never while a finger turns it
     const moving = P.speed > 0.4 && this.time - C.dragAt > 1.4;
-    if (moving) C.yawG = angDamp(C.yawG, P.heading, 1.6 * Math.min(1, P.speed / 2.3), dt);
+    const off = Math.abs(((P.heading - C.yawG + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (moving && off < 1.9) C.yawG = angDamp(C.yawG, P.heading, 1.3 * Math.min(1, P.speed / 2.3) * (1 - off / 1.9), dt);
     C.yaw = angDamp(C.yaw, C.yawG, 10, dt);
     C.pitch = damp(C.pitch, C.pitchG, 10, dt);
     C.dist = damp(C.dist, C.distG, 6, dt);
-    const target = new THREE.Vector3(P.pos.x, 1.45 + (P.y || 0) * 0.55 + (this.gy || 0), P.pos.z);
+    const pg = this.playerGroup.position;
+    const target = new THREE.Vector3(pg.x, 1.32 + (P.y || 0) * 0.55 + (this.gy || 0), pg.z); // chest
     const dir = new THREE.Vector3(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
     // never inside a building: shorten the arm where it meets a wall
     let dist = C.dist;
-    for (let t = 0.6; t <= C.dist; t += 0.2) {
+    // sphere sweep (radius 0.25 m) along the arm: the camera stops before the first wall it would touch
+    const SR = 0.25;
+    sweep: for (let t = 0.5; t <= C.dist; t += 0.15) {
       const x = target.x + dir.x * t, y = target.y + dir.y * t, z = target.z + dir.z * t;
-      if (this.grid.height(x, z) > y - 0.3 || Math.hypot(x, z) > DATA_R - 2) { dist = Math.max(0.9, t - 0.35); break; }
+      for (let k = 0; k < 9; k++) {
+        const ox = k < 8 ? Math.cos(k * Math.PI / 4) * SR : 0, oz = k < 8 ? Math.sin(k * Math.PI / 4) * SR : 0;
+        if (this.grid.height(x + ox, z + oz) > y - SR || Math.hypot(x, z) > DATA_R - 2) { dist = Math.max(0.8, t - 0.2); break sweep; }
+      }
     }
     const fovG = (this.stage.w < this.stage.h ? 62 : 50) + (P.run || 0) * 6;
     if (Math.abs(cam.fov - fovG) > 0.05) { cam.fov = damp(cam.fov, fovG, 4, dt); cam.updateProjectionMatrix(); }
     this.armLen = damp(this.armLen || dist, dist, dist < (this.armLen || dist) ? 20 : 3, dt);
     cam.position.copy(target).addScaledVector(dir, this.armLen);
     cam.position.y = Math.max(0.3, cam.position.y);
-    cam.lookAt(target.x, target.y + 0.15 - Math.min(0, C.pitch) * 2.5, target.z);
+    cam.lookAt(target.x, target.y + 0.12 - Math.min(0, C.pitch) * 2.5, target.z);
     this.lookAt = null;
   }
 
@@ -931,7 +1016,8 @@ export class World {
     const B = n.anim.body;
     if (name === 'happy') { n.anim.greet(); if (B) B.bobV += 0.12; }
     else if (name === 'surprised') { if (B) { B.bobV += 0.18; B.tiltV += 0.04; } }
-    else if (name === 'thinking') { n.anim.hello = Math.max(n.anim.hello, 0.5); }
+    else if (name === 'thinking' && !n.av) { n.anim.hello = Math.max(n.anim.hello, 0.5); }
+    if (n.av && n.av.setEmotion) n.av.setEmotion(name);
   }
 
   // ---------- round mini-map (top-left), turning with the camera, north marked ----------
@@ -1010,7 +1096,16 @@ export class World {
     this.stage.adaptQuality(dt); // lowers the resolution on a slow phone, like the hologram view
     this.skyMat.uniforms.time.value = this.time;
     if (this.rt && (this.rt.width !== Math.round(this.stage.w * this.stage.pr) || this.rt.height !== Math.round(this.stage.h * this.stage.pr))) this.resize();
-    this.updatePlayer(dt);
+    // physics at a fixed 1/60 s step, whatever the screen rate
+    this.acc = Math.min(this.acc + dt, 0.25);
+    while (this.acc >= STEP) {
+      this.prevPos = (this.prevPos || new THREE.Vector3()).copy(this.player.pos);
+      this.prevHeading = this.player.heading;
+      this.updatePlayer(STEP);
+      this.acc -= STEP;
+      this.steps = (this.steps || 0) + 1;
+    }
+    this.placePlayer(this.acc / STEP);
     if (this.google) this.groundFollow(dt);
     this.updateNPCs(dt);
     this.checkTriggers();
@@ -1023,6 +1118,18 @@ export class World {
       const talking = this.mode === 'talk' && n === this.activeNpc;
       const c = talking ? ctx : { dt, speaking: false, visemes: null, userTalking: false, thinking: false, botTextTail: '' };
       c.dt = dt;
+      if (n.av) {
+        // 3D inhabitant: turns towards you when you come close, else where they walk
+        const P = this.player.pos, dp = Math.hypot(P.x - n.pos.x, P.z - n.pos.z);
+        const want = talking || dp < 5 ? Math.atan2(P.x - n.pos.x, P.z - n.pos.z) : n.goal ? Math.atan2(n.goal[0] - n.pos.x, n.goal[1] - n.pos.z) : n.face;
+        n.face = angDamp(n.face, want, 5, dt);
+        n.inner.rotation.y = n.face;
+        n.av.loco = { speed: n.walking * 0.62, run: 0, air: 0, land: 0 };
+        n.av.update({ ...c, camera: talking ? cam : null });
+        n.label.visible = !talking;
+        { const k = n === this.near ? 1.15 : 1; n.label.scale.set(0.16 * k, 0.05 * k, 1); }
+        continue;
+      }
       n.anim.update(c);
       const u = n.mat.uniforms, a = n.anim, B = a.body || { tilt: 0, bob: 0, lean: 0 };
       u.time.value = this.time;
@@ -1062,7 +1169,7 @@ export class World {
     if (this.google) { this.google.dispose(); this.google = null; }
     this.gy = this.gyT = 0;
     if (this.avatar) { this.avatar.dispose(); this.avatar = null; }
-    for (const n of this.npcs) { n.tex.dispose(); n.mat.dispose(); n.label.material.map.dispose(); n.label.material.dispose(); }
+    for (const n of this.npcs) { if (n.av) n.av.dispose(); else { n.tex.dispose(); n.mat.dispose(); } n.label.material.map.dispose(); n.label.material.dispose(); }
     this.npcs = [];
     if (this.scene) {
       this.scene.traverse((o) => {

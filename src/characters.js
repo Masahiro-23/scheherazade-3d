@@ -142,6 +142,12 @@ const LIST = [
 
 export const CHARACTERS = Object.fromEntries(LIST.map((c) => [c.id, c]));
 export const CHARACTER_ORDER = LIST.map((c) => c.id);
+// people met only in the Balade, drawn as real 3D characters (blinking, lip-sync, gestures),
+// not in the hologram roster
+export const WORLD_PEOPLE = [
+  person('leila', 'Leïla', 'ma', 'f', 'adult', { npc3d: true, worldOnly: true, voice: 'Aoede', skin: 'tan', hair: '#24160d', persona: 'a lively orange seller in the Marrakech souk, warm, quick-witted, proud of her fruit.' }),
+];
+for (const c of WORLD_PEOPLE) CHARACTERS[c.id] = c;
 
 export const DECORS = [
   { id: 'nuit', label: 'Nuit étoilée', file: null },

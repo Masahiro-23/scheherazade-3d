@@ -692,7 +692,11 @@ export function scenePrompt(scene, s) {
     'If the learner is stuck for a while, give a tiny hint inside the scene (or a short French whisper if they are really lost).',
     'Never close the scene before ALL missions are done: if some are left, keep the story going and create the situations for them.',
     'When all missions are done, close the scene warmly in character in one or two sentences, then call scene_complete with a score from 1 to 5 stars and one short encouraging sentence in French about what to improve.',
-    `Start the call by opening the scene in character with one short sentence in ${s.langName}, as if the learner just arrived.`,
+    scene.greet
+      ? `Start the call with exactly these words, nothing before them: «${scene.greet}» Then wait for the learner.`
+      : `Start the call by opening the scene in character with one short sentence in ${s.langName}, as if the learner just arrived.`,
+    'If the learner asks you to repeat or to speak more slowly, say the same thing again more slowly, in shorter pieces, with the same words.',
+    'Keep every turn to one to three sentences with one question at most. If the learner starts talking while you speak, stop and listen.',
   ];
   return lines.join('\n');
 }

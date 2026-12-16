@@ -2,8 +2,10 @@
 // or a generated town when the map cannot be reached (offline). Everything in metres around the centre:
 // x = east, z = south (so -z is north), y = up.
 
-export const DATA_R = 150;   // map data loaded around the centre
-export const WALK_R = 95;    // how far the player may walk
+export let DATA_R = 150;   // map data loaded around the centre
+export let WALK_R = 95;    // how far the player may walk
+// the geographic mode uses the bundled 230 m data: bigger grid, bigger walk
+export function setRadii(data, walk) { DATA_R = data; WALK_R = walk; }
 export const CELL = 0.5;     // collision grid resolution (m)
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];

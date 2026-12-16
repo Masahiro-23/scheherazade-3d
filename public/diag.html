@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnostic des lieux · Balade</title>
+<style>
+body{margin:0;display:flex;font:13px/1.45 system-ui,sans-serif;color:#222;background:#f4f1ea;height:100vh;overflow:hidden}
+#side{flex:none;width:390px;overflow:auto;padding:12px 14px;box-sizing:border-box;background:#fff;border-right:1px solid #ddd}
+h1{font-size:16px;margin:0 0 6px} select{font-size:14px;width:100%;margin:4px 0 8px} label{margin-right:10px;white-space:nowrap}
+#click{margin:8px 0;padding:6px 8px;background:#f6f3ff;border-radius:6px;min-height:3em} #report small{color:#666}
+.leg span{display:inline-block;width:12px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}
+canvas{display:block;cursor:crosshair}
+</style></head><body>
+<div id="side">
+  <h1>Diagnostic · <span id="title"></span></h1>
+  <select id="place"></select>
+  <div><label><input type="checkbox" data-layer="bld" checked> bâtiments</label><label><input type="checkbox" data-layer="ways" checked> voies</label><label><input type="checkbox" data-layer="places" checked> lieux</label><label><input type="checkbox" data-layer="walk" checked> sol praticable</label><label><input type="checkbox" data-layer="check" checked> vérification</label><label><input type="checkbox" data-layer="axes" checked> axes</label><label><input type="checkbox" id="v3d"> vue 3D (volumes GLB)</label></div>
+  <div class="leg">OSM<span style="background:#2b2733"></span> Microsoft ML<span style="background:#d9772b"></span> écarté<span style="background:#e0262b"></span> piéton<span style="background:#1d6fd1"></span> service<span style="background:#999"></span> escaliers<span style="background:#d11d8a"></span> tunnel/couvert<span style="background:#e0262b"></span><br>vert = atteignable depuis le départ (plus clair = plus loin), gris = libre mais isolé, bleu = noyau de voie rendu au passage, sable = hauteur relevée</div>
+  <div id="click">Clique sur la carte pour lire les coordonnées.</div>
+  <div id="report"></div>
+</div>
+<canvas id="c"></canvas>
+<script type="module" src="diag.js"></script>
+</body></html>
