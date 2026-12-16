@@ -139,5 +139,5 @@ L'appli accepte n'importe quel personnage 3D au format **.vrm** ou **.glb** (Ré
 ### Rues animées, héros voyageur et ville Google (facultative)
 - Étals de fruits, terrasses de café avec clients, passants et voitures/taxis viennent des données gratuites OpenStreetMap (boutiques, cafés, routes).
 - Mini-carte ronde en haut à gauche (touche-la pour changer de ville), bouton « Parler » près d'un habitant (touche E au clavier), boutons Sauter et Courir.
-- Lieux : Tokyo Shibuya, Marrakech Souk, Paris Tour Eiffel, et recherche libre d'adresse.
+- Lieux : Tokyo Shibuya, Marrakech Souk, Paris Tour Eiffel (seulement des quartiers choisis, pas de recherche libre).
 - Ville Google 3D : facultative. Il faut une clé Google Maps avec « Map Tiles API » activée et un compte de facturation Google (1 000 visites gratuites par mois, puis environ 6 $ les 1 000). Sans clé, ou si Google refuse, la balade reprend la carte OpenStreetMap.
