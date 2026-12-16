@@ -304,12 +304,16 @@ body.incall .worldBtn { display: none; }
 .joy { position: fixed; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55); background: rgba(10, 16, 34, 0.25); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .joy.on { opacity: 1; }
 .joy i { position: absolute; left: 42px; top: 42px; width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); border: 3px solid #1b1626; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
-.worldHud { position: fixed; left: 10px; right: 10px; top: calc(var(--safe-top) + 10px); z-index: 6; pointer-events: none; display: grid; gap: 6px; justify-items: start; }
-.worldHud .wRow { display: flex; gap: 8px; pointer-events: auto; }
-.worldHud button { pointer-events: auto; height: 44px; border-radius: 22px; border: 2.5px solid #1b1626; background: #fffaf0; color: #1b1626; font-weight: 700; font-size: 15px; padding: 0 14px; box-shadow: 0 3px 0 #1b1626; cursor: pointer; }
+.worldHud { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-top) + 10px); z-index: 6; pointer-events: none; display: grid; gap: 6px; justify-items: start; }
+.worldHud .wMap { position: relative; width: 120px; height: 120px; pointer-events: auto; }
+.worldHud #miniMap { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #1b1626; box-shadow: 0 3px 0 #1b1626, 0 0 0 5px rgba(255, 250, 240, 0.85); background: #e8e2d2; display: block; cursor: pointer; }
+.worldHud .wNorth { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #1b1626; color: #fffaf0; font: 800 12px/22px system-ui, sans-serif; text-align: center; pointer-events: none; }
+.worldHud button { pointer-events: auto; height: 36px; border-radius: 18px; border: 2.5px solid #1b1626; background: #fffaf0; color: #1b1626; font-weight: 700; font-size: 14px; padding: 0 12px; box-shadow: 0 3px 0 #1b1626; cursor: pointer; }
 .worldHud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1b1626; }
-.worldHud .wExit { width: 44px; padding: 0; font-size: 18px; }
-.worldHud p { margin: 0; max-width: min(92vw, 520px); padding: 7px 12px; border-radius: 14px; background: rgba(255, 250, 240, 0.93); color: #1b1626; border: 2px solid #1b1626; font-size: 14px; line-height: 1.3; }
+.worldHud .wExit { position: absolute; right: -10px; bottom: -4px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.worldHud .wExit svg, .worldBtns svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.worldHud .wTitle { margin-top: 4px; }
+.worldHud p { margin: 0; max-width: min(70vw, 460px); padding: 6px 11px; border-radius: 14px; background: rgba(255, 250, 240, 0.93); color: #1b1626; border: 2px solid #1b1626; font-size: 13px; line-height: 1.3; }
 .worldHud .wHint { transition: opacity .6s; }
 .worldHud .wHint.gone { opacity: 0; }
 body.inworld .brand .langChip, body.inworld #scenesBtn, body.inworld #fpBtn, body.inworld #worldBtn, body.inworld #installBtn { display: none; }
@@ -320,9 +324,25 @@ body.inworld .top button, body.inworld .top .brand { pointer-events: auto; }
 body.inworld .top .topBtns { margin-left: auto; }
 body.inworld .missions { top: calc(var(--safe-top) + 70px); }
 
-.worldBtns { position: fixed; right: 16px; bottom: calc(var(--safe-bot) + 26px); z-index: 6; display: flex; gap: 12px; align-items: flex-end; }
+.worldBtns { position: fixed; right: 16px; bottom: calc(var(--safe-bot) + 22px); z-index: 6; display: grid; gap: 12px; justify-items: end; }
+.worldBtns .wRowBtns { display: flex; gap: 12px; align-items: flex-end; }
 .worldBtns[hidden], body.incall .worldBtns, body:not(.inworld) .worldBtns { display: none; }
-.worldBtns button { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #1b1626; background: #fffaf0; color: #1b1626; font-size: 24px; font-weight: 800; box-shadow: 0 4px 0 #1b1626; cursor: pointer; touch-action: none; }
-.worldBtns #jumpBtn { width: 76px; height: 76px; font-size: 32px; background: #ffcf4a; }
+.worldBtns button { width: 64px; height: 64px; border-radius: 50%; border: 3px solid #1b1626; background: #fffaf0; color: #1b1626; box-shadow: 0 4px 0 #1b1626; cursor: pointer; touch-action: none; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; }
+.worldBtns button b { font: 800 10.5px/1 system-ui, sans-serif; letter-spacing: .02em; }
+.worldBtns #jumpBtn { width: 80px; height: 80px; background: #ffcf4a; }
+.worldBtns #jumpBtn svg { width: 28px; height: 28px; }
 .worldBtns button:active { transform: translateY(3px); box-shadow: 0 1px 0 #1b1626; }
 .worldBtns #runBtn[aria-pressed="true"] { background: #7fe0a0; }
+.worldBtns .wTalk { width: 96px; height: 96px; background: #4cc9ff; animation: talkPop .35s cubic-bezier(.3,1.6,.6,1); }
+.worldBtns .wTalk[hidden] { display: none; }
+.worldBtns .wTalk svg { width: 34px; height: 34px; fill: #fffaf0; stroke: #1b1626; stroke-width: 2; }
+.worldBtns .wTalk b { font-size: 14px; }
+.worldBtns .wTalk small { font: 700 10px/1 system-ui, sans-serif; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes talkPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.wSearch { display: flex; gap: 8px; margin: 8px 0 4px; }
+.wSearch input { flex: 1; min-width: 0; }
+.gKey { margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.3); }
+.gKey summary { cursor: pointer; font-weight: 600; }
+.gAttr { position: fixed; left: 8px; right: 8px; bottom: calc(var(--safe-bot) + 4px); z-index: 6; display: flex; gap: 8px; align-items: center; font: 600 10px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.gAttr[hidden] { display: none; }
+.gAttr img { height: 16px; }

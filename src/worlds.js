@@ -174,7 +174,18 @@ export const WORLDS = [
     npcs: [['w-jp-chemin'], ['jp-resto'], ['w-jp-haruto']],
   },
   {
-    id: 'ma', label: 'Marrakech · Jemaa el-Fna', flag: '🇲🇦', lang: 'ma', lat: 31.62590, lon: -7.98920, decor: 'souk',
+    id: 'shibuya', label: 'Tokyo · Shibuya', flag: '🇯🇵', lang: 'ja', lat: 35.65950, lon: 139.70040, decor: 'jp', preset: true,
+    look: { sky: ['#4f8fe0', '#ffc9d8'], ground: '#b9b6b0', road: '#5e5f66', walls: ['#d9dde3', '#c3c8d0', '#e9e4da', '#8a93a3', '#f1efe9'], roof: '#5b626e', levels: [4, 10], win: 'euro', tree: 'round', lamp: 'iron', sun: '#fff1dc' },
+    npcs: [['w-jp-haruto'], ['jp-resto'], ['w-jp-chemin']],
+  },
+  {
+    id: 'eiffel', label: 'Paris · Tour Eiffel', flag: '🇫🇷', lang: 'fr', lat: 48.85520, lon: 2.29510, decor: 'fr', preset: true,
+    look: { sky: ['#6aaee8', '#fde9d2'], ground: '#bdb6aa', road: '#7d7a78', walls: ['#efe3cb', '#e8d8b8', '#f4ecdc', '#dccaa8'], roof: '#6e7782', levels: [5, 7], win: 'euro', tree: 'round', lamp: 'iron', sun: '#fff0d8' },
+    landmarks: [{ kind: 'eiffel', lat: 48.85837, lon: 2.29448 }],
+    npcs: [['w-fr-lea'], ['vo-boulangerie'], ['w-fr-chemin']],
+  },
+  {
+    id: 'ma', label: 'Marrakech · Souk', preset: true, flag: '🇲🇦', lang: 'ma', lat: 31.62740, lon: -7.98820, decor: 'souk',
     look: { sky: ['#4a9ee8', '#ffe2b8'], ground: '#d9a066', road: '#c08654', walls: ['#c96f45', '#d4804f', '#b85f3a', '#e39a63'], roof: '#a4512f', levels: [1, 3], win: 'arch', tree: 'palm', lamp: 'lantern', sun: '#ffe7c2' },
     npcs: [['mg-souk'], ['w-ma-zineb'], ['w-ma-ilyas']],
   },
@@ -225,6 +236,16 @@ export const WORLDS = [
   },
 ];
 export const WORLD_BY_ID = Object.fromEntries(WORLDS.map((w) => [w.id, w]));
+
+// A walk anywhere, from an address search: the language, colours and characters come from the
+// nearest preset of the same country (or of the course language).
+const CC_LANG = { fr: 'fr', be: 'fr', ch: 'fr', lu: 'fr', mc: 'fr', ca: 'fr', sn: 'fr', ci: 'fr', ml: 'fr', gb: 'en', ie: 'en', us: 'en', au: 'en', nz: 'en', es: 'es', mx: 'es', ar: 'es', co: 'es', cl: 'es', pe: 'es', jp: 'ja', ma: 'ma', dz: 'dz', tn: 'tn', de: 'de', at: 'de', cn: 'zh', tw: 'zh', it: 'it', sm: 'it', eg: 'ma', sa: 'ma', ae: 'ma' };
+const CC_FLAG = (cc) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '📍');
+export function customWorld({ lat, lon, label, cc }, fallbackLang) {
+  const lang = CC_LANG[cc] || fallbackLang || 'en';
+  const base = WORLD_BY_ID[cc === 'sn' ? 'sn' : cc === 'jp' ? 'jp' : WORLD_FOR_LANG[lang]] || WORLDS[0];
+  return { ...base, id: 'q' + lat.toFixed(4) + '_' + lon.toFixed(4), label: label.slice(0, 40), flag: CC_FLAG(cc), lang: base.lang, lat, lon, custom: true, landmarks: [] };
+}
 // which world opens first for each course language
 export const WORLD_FOR_LANG = { ja: 'jp', ma: 'ma', tn: 'tn', dz: 'dz', fr: 'fr', en: 'gb', us: 'gb', es: 'es', de: 'de', zh: 'cn', it: 'it', ar: 'ma' };
 

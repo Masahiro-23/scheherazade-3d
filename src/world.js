@@ -1,20 +1,23 @@
 // Open world "Balade": a third-person walk in a real street (OpenStreetMap), drawn like a Japanese anime
-// (flat cel shading + ink outlines), with three characters to meet. Walking into a character's circle
-// freezes the walk, frames a close-up, and hands over to the live voice call (main.js).
+// (flat cel shading + ink outlines), with three characters to meet, stalls, café terraces, passers-by and cars.
+// Near a character a "Parler" button appears: it freezes the walk, frames a close-up, and hands over to
+// the live voice call (main.js).
 import * as THREE from 'three';
 import { PORTRAIT_FRAG } from './stage.js';
 import { PORTRAITS, CUTOUTS, PortraitAnim, PORTRAIT_SIZE } from './portraits.js';
 import { loadAvatar } from './avatar.js';
 import { CHARACTERS } from './characters.js';
-import { fetchOSM, proceduralCity, buildGrid, findSpawn, placeNPCs, seedOf, DATA_R, WALK_R } from './citymap.js';
+import { fetchOSM, proceduralCity, buildGrid, findSpawn, placeNPCs, seedOf, projector, DATA_R, WALK_R } from './citymap.js';
 import { idbGet, idbSet } from './store.js';
+import { applyCostume } from './costume.js';
+import { StreetLife } from './streetlife.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const damp = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 const angDamp = (cur, target, k, dt) => { let d = ((target - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return cur + d * (1 - Math.exp(-k * dt)); };
-const MAP_V = 2; // bump to load the maps again
+const MAP_V = 3; // bump to load the maps again
 
-export const TRIGGER_R = 2.3;   // walking this close to a character starts the conversation
+export const TRIGGER_R = 3.2;   // walking this close to a character starts the conversation
 
 function mergeGeos(list) {
   const pos = [], nor = [];
@@ -130,7 +133,7 @@ void main(){
 
 // post pass: ink outlines where the depth jumps (silhouettes and building edges) + a light anime grade
 const POST_FRAG = `
-varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 texel; uniform float cnear; uniform float cfar; uniform float px; uniform vec3 ink;
+varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 texel; uniform float cnear; uniform float cfar; uniform float px; uniform vec3 ink; uniform float poster;
 float inv(vec2 uv){ float d = texture2D(tDepth, uv).x; float z = d * 2.0 - 1.0; float lin = (2.0 * cnear * cfar) / (cfar + cnear - z * (cfar - cnear)); return 1.0 / lin; }
 void main(){
   vec4 c = texture2D(tColor, vUv);
@@ -144,6 +147,16 @@ void main(){
   float dist = 1.0 / max(w0, 1e-4);
   float edge = smoothstep(0.035, 0.09, e) * (1.0 - smoothstep(70.0, 150.0, dist));
   vec3 col = c.rgb;
+  if (poster > 0.5) {
+    // photos (Google 3D) turned into anime colours: a few flat bands of light, richer hues
+    vec3 s = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+    float L = dot(s, vec3(0.299, 0.587, 0.114));
+    float Lq = floor(L * 5.0 + 0.5) / 5.0;
+    Lq = mix(L, Lq, 0.7) * 1.06 + 0.03;
+    s = clamp(s / max(L, 1e-3) * Lq, 0.0, 1.0);
+    s = mix(vec3(dot(s, vec3(0.299, 0.587, 0.114))), s, 1.3);
+    col = pow(clamp(s, 0.0, 1.0), vec3(2.2));
+  }
   float l = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(l), col, 1.12);
   col = mix(col, ink, edge * 0.92);
@@ -217,7 +230,7 @@ export class World {
     this.postCam = new THREE.Camera();
     this.postMat = new THREE.ShaderMaterial({
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: POST_FRAG,
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2() }, cnear: { value: 0.1 }, cfar: { value: 600 }, px: { value: 1 }, ink: { value: new THREE.Color('#1b1626') } },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2() }, cnear: { value: 0.1 }, cfar: { value: 600 }, px: { value: 1 }, ink: { value: new THREE.Color('#1b1626') }, poster: { value: 0 } },
       depthTest: false, depthWrite: false,
     });
     const q = new THREE.Mesh(stage.tri, this.postMat); q.frustumCulled = false;
@@ -264,19 +277,35 @@ export class World {
       try { city = await fetchOSM(world, { endpoints: opts.endpoints }); try { await idbSet(ck, city); } catch (_) {} } catch (e) { console.info('[world] map unavailable, generated town', e && e.message); }
     }
     if (!city) city = proceduralCity(world);
+    // optional Google 3D city: the real buildings come from Google, our streets and props stay on top
+    this.google = null; this.googleError = null;
+    this.postMat.uniforms.poster.value = 0;
+    if (opts.google && opts.google.key) {
+      prog(0.3, 'J’ouvre la vraie ville en 3D (Google)…');
+      try { this.google = await this.loadGoogle(world, opts.google.key, city); }
+      catch (e) { console.info('[world] Google 3D unavailable', e && e.message); this.googleError = (e && e.message) || String(e); if (this.hooks.onGoogleFail) this.hooks.onGoogleFail(this.googleError); }
+      // a generated town does not match the real buildings: no invisible walls then
+      if (this.google && city.source !== 'osm') city = { ...city, buildings: [], source: 'google' };
+      else if (this.google) city = { ...city, source: 'google' };
+    }
     this.city = city;
     prog(0.5, 'Je construis le quartier…');
     this.grid = buildGrid(city);
-    this.buildGround(L);
-    this.buildRoads(city, L);
-    this.buildBuildings(city, L);
+    if (!this.google) {
+      this.buildGround(L);
+      this.buildRoads(city, L);
+      this.buildBuildings(city, L);
+    } else this.postMat.uniforms.poster.value = 1;
     this.buildProps(L);
+    if (!this.google) for (const lm of world.landmarks || []) this.buildLandmark(lm);
 
     // the player: a 3D character with its own cel shading
     prog(0.6, 'Ton personnage arrive…');
     const pdef = CHARACTERS[opts.playerChar] || CHARACTERS.samir;
     this.avatar = await loadAvatar(pdef.file, { hide: pdef.hide, canWalk: false, scale: pdef.scale, headScale: pdef.headScale, onProgress: (p) => prog(0.6 + p * 0.25) });
     this.avatar.loco = { speed: 0, run: 0, air: 0, land: 0 };
+    // the original traveller: cream and indigo tunic with geometric stars, light scarf, leather satchel, boots
+    try { applyCostume(this.avatar, { base: pdef.base || 'm', skin: 'olive', hair: pdef.base === 'f' ? '#3a2416' : '#4a2c18' }, 'voyageur'); } catch (e) { console.warn('[world] costume', e); }
     this.toonAvatar(this.avatar);
     this.playerGroup = new THREE.Group();
     this.playerGroup.add(this.avatar.root);
@@ -299,6 +328,11 @@ export class World {
       if (npc) { npc.index = i; this.npcs.push(npc); }
     }));
     this.npcs.sort((a, b) => a.index - b.index);
+    // stalls, terraces, passers-by and traffic
+    prog(0.94, 'La rue s’anime…');
+    this.life = new StreetLife(this);
+    try { this.lifeInfo = this.life.build([sp, ...spots]); } catch (e) { console.warn('[world] street life', e); this.lifeInfo = null; }
+    this.buildMinimap();
     // start facing the nearest character
     const near = this.npcs.slice().sort((a, b) => a.pos.distanceTo(this.player.pos) - b.pos.distanceTo(this.player.pos))[0];
     this.player.heading = near ? Math.atan2(near.pos.x - sp[0], near.pos.z - sp[1]) : 0;
@@ -312,9 +346,10 @@ export class World {
   }
 
   toonAvatar(av) {
-    av.scene.traverse((o) => {
+    av.root.traverse((o) => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m && m.isMeshToonMaterial && !m.gradientMap) { m.gradientMap = this.ramp; m.needsUpdate = true; }
         if (!m || !m.isMToonMaterial) continue;
         // crisper two-tone shading and a thicker ink line, like an anime key frame
         m.shadingToonyFactor = Math.max(m.shadingToonyFactor || 0, 0.97);
@@ -341,7 +376,7 @@ export class World {
 
   buildGround(L) {
     const m = new THREE.MeshToonMaterial({ color: new THREE.Color(L.ground), map: groundTexture(L.ground), gradientMap: this.ramp });
-    const g = new THREE.PlaneGeometry(DATA_R * 4, DATA_R * 4);
+    const g = new THREE.PlaneGeometry(DATA_R * 6, DATA_R * 6);
     g.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, m);
     this.scene.add(mesh);
@@ -486,6 +521,70 @@ export class World {
     for (const t of lamps) this.blocked.push([t[0], t[1], 0.2]);
   }
 
+  async loadGoogle(world, key, city) {
+    const { GoogleTiles } = await import('./gtiles.js');
+    const g = new GoogleTiles({ key, lat: world.lat, lon: world.lon, renderer: this.renderer, camera: this.camera, assetBase: (this.hooks.asset || ((p) => p))(''), mobile: this.stage.w < 700 });
+    this.scene.add(g.group);
+    this.camera.position.set(0, 60, 40); this.camera.lookAt(0, 0, 0); this.camera.updateMatrixWorld();
+    this.resize();
+    // the tiles only download while the renderer is updated
+    const pump = setInterval(() => { try { g.update(); } catch (_) {} }, 100);
+    try {
+      await g.ready;
+      // look at the start from above so the tiles under it load first
+      const sp = findSpawn(buildGrid(city));
+      this.camera.position.set(sp[0], 40, sp[1] + 30); this.camera.lookAt(sp[0], 0, sp[1]);
+      this.camera.updateMatrixWorld();
+      this.resize();
+      g.spawn = sp;
+      if (!(await g.settle(18000))) throw new Error('Google 3D : la rue n’a pas chargé');
+      return g;
+    } catch (e) { this.scene.remove(g.group); g.dispose(); throw e; } finally { clearInterval(pump); }
+  }
+
+  // famous monuments seen from the street (drawn in the same anime style, never hidden by the haze)
+  buildLandmark(lm) {
+    if (lm.kind !== 'eiffel') return;
+    const [x, z] = projector(this.def.lat, this.def.lon)(lm.lat, lm.lon);
+    // lattice: a see-through criss-cross texture on every girder
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(0, 0, 64, 64);
+    g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 18);
+    const mat = new THREE.MeshToonMaterial({ color: '#7d5a43', alphaMap: tex, alphaTest: 0.5, side: THREE.DoubleSide, gradientMap: this.ramp, fog: false });
+    const solid = new THREE.MeshToonMaterial({ color: '#6e4e3a', gradientMap: this.ramp, fog: false });
+    const grp = new THREE.Group();
+    const girder = (a, b, w0, w1, m = mat) => { // tapered square beam from a to b
+      const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+      const geo = new THREE.CylinderGeometry(w1 / Math.SQRT2, w0 / Math.SQRT2, len, 4, 1, true); geo.rotateY(Math.PI / 4);
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.copy(a).addScaledVector(d, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      grp.add(mesh);
+    };
+    const V = (px, py, pz) => new THREE.Vector3(px, py, pz);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      girder(V(sx * 56, 0, sz * 56), V(sx * 24, 57, sz * 24), 24, 13);   // the four big curved feet (in two parts)
+      girder(V(sx * 24, 57, sz * 24), V(sx * 12, 115, sz * 12), 12, 8);
+      girder(V(sx * 12, 115, sz * 12), V(sx * 3.5, 276, sz * 3.5), 7, 3);
+    }
+    // arches between the feet and the two platforms
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2;
+      const arch = new THREE.TorusGeometry(34, 2.2, 6, 24, Math.PI); arch.scale(1, 0.62, 1);
+      const m = new THREE.Mesh(arch, solid); m.position.set(Math.cos(a) * 40, 18, Math.sin(a) * 40); m.rotation.y = -a + Math.PI / 2; grp.add(m);
+    }
+    const plat = (y, w, h) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), solid); m.position.y = y; grp.add(m); };
+    plat(57, 66, 4); plat(115, 38, 3); plat(276, 12, 5);
+    girder(V(0, 276, 0), V(0, 300, 0), 6, 4, solid);
+    girder(V(0, 300, 0), V(0, 330, 0), 1.4, 0.4, solid);
+    grp.position.set(x, 0, z);
+    grp.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    this.scene.add(grp);
+    if (Math.hypot(x, z) < DATA_R) this.blocked.push([x, z, 60]);
+  }
+
   async makeNPC(cid, scene, spot, spawn) {
     const def = CHARACTERS[cid];
     if (!def || !PORTRAITS[cid] || !CUTOUTS[cid]) return null;
@@ -528,9 +627,8 @@ export class World {
     label.position.set(0, height + 0.42, 0);
     root.add(label);
     this.scene.add(root);
-    this.blocked.push([spot[0], spot[1], 0.35]);
     void spawn;
-    return { id: cid, def, scene, root, inner, mesh, mat, anim, tex, label, pos: root.position, height, eyeY, armed: true, daily };
+    return { id: cid, def, scene, root, inner, mesh, mat, anim, tex, label, pos: root.position, height, eyeY, armed: true, daily, home: [spot[0], spot[1]], goal: null, wait: 2 + Math.random() * 4, phase: 0, walking: 0 };
   }
 
   setDaily(sceneId) {
@@ -592,7 +690,7 @@ export class World {
       if (look && e.pointerId === look.id) {
         const dx = e.clientX - look.x, dy = e.clientY - look.y;
         this.cam.yawG = look.yaw - dx * 0.0065;
-        this.cam.pitchG = clamp(look.pitch + dy * 0.004, 0.02, 1.1);
+        this.cam.pitchG = clamp(look.pitch + dy * 0.004, -0.22, 1.1);
         this.cam.dragAt = this.time;
       }
     });
@@ -642,6 +740,8 @@ export class World {
   blockedAt(x, z) {
     if (this.grid.at(x, z)) return true;
     for (const b of this.blocked) if (Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.3) return true;
+    for (const n of this.npcs) if (Math.hypot(n.pos.x - x, n.pos.z - z) < 0.6) return true;
+    if (this.life && this.life.hit(x, z)) return true;
     return false;
   }
 
@@ -726,7 +826,7 @@ export class World {
       // JRPG close-up: just beside your shoulder, on the character's face
       const n = this.activeNpc, d = this.talkDir;
       const right = new THREE.Vector3(d.z, 0, -d.x);
-      const face = new THREE.Vector3(n.pos.x, n.eyeY - 0.06, n.pos.z);
+      const face = new THREE.Vector3(n.pos.x, n.eyeY - 0.06 + (n.gy || 0), n.pos.z);
       const want = face.clone().addScaledVector(d, 1.35).addScaledVector(right, 0.42).add(new THREE.Vector3(0, 0.05, 0));
       const k = 1 - Math.exp(-dt * 4);
       cam.position.lerp(want, k);
@@ -740,7 +840,7 @@ export class World {
     C.yaw = angDamp(C.yaw, C.yawG, 10, dt);
     C.pitch = damp(C.pitch, C.pitchG, 10, dt);
     C.dist = damp(C.dist, C.distG, 6, dt);
-    const target = new THREE.Vector3(P.pos.x, 1.45 + (P.y || 0) * 0.55, P.pos.z);
+    const target = new THREE.Vector3(P.pos.x, 1.45 + (P.y || 0) * 0.55 + (this.gy || 0), P.pos.z);
     const dir = new THREE.Vector3(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
     // never inside a building: shorten the arm where it meets a wall
     let dist = C.dist;
@@ -752,18 +852,70 @@ export class World {
     if (Math.abs(cam.fov - fovG) > 0.05) { cam.fov = damp(cam.fov, fovG, 4, dt); cam.updateProjectionMatrix(); }
     this.armLen = damp(this.armLen || dist, dist, dist < (this.armLen || dist) ? 20 : 3, dt);
     cam.position.copy(target).addScaledVector(dir, this.armLen);
-    cam.lookAt(target.x, target.y + 0.15, target.z);
+    cam.position.y = Math.max(0.3, cam.position.y);
+    cam.lookAt(target.x, target.y + 0.15 - Math.min(0, C.pitch) * 2.5, target.z);
     this.lookAt = null;
   }
 
+  // who is close enough to talk to (the "Parler" button shows their name)
   checkTriggers() {
-    if (this.mode !== 'walk') return;
+    let best = null, bd = TRIGGER_R;
+    if (this.mode === 'walk') {
+      const P = this.player.pos;
+      for (const n of this.npcs) {
+        const d = Math.hypot(n.pos.x - P.x, n.pos.z - P.z);
+        if (d < bd) { bd = d; best = n; }
+      }
+    }
+    if (best !== this.near) { this.near = best; this.hooks.onNear && this.hooks.onNear(best); }
+  }
+
+  talkNear() {
+    if (this.mode !== 'walk' || !this.near || this.player.frozen) return false;
+    this.startTalk(this.near);
+    return true;
+  }
+
+  // feet on the real ground of the Google tiles (vertical ray, a few times a second)
+  groundFollow(dt) {
+    const g = this.google, P = this.player.pos;
+    this.gT = (this.gT || 0) - dt;
+    if (this.gT < 0) {
+      this.gT = 0.12;
+      const h = g.groundAt(P.x, P.z);
+      if (h !== null && Math.abs(h - (this.gy || 0)) < 4) this.gyT = h;
+      for (const n of this.npcs) { const hn = g.groundAt(n.pos.x, n.pos.z); if (hn !== null && Math.abs(hn) < 6) n.gy = hn; }
+    }
+    this.gy = damp(this.gy || 0, this.gyT || 0, 10, dt);
+    this.playerGroup.position.y = P.y + this.gy;
+    for (const n of this.npcs) n.root.position.y = n.gy || 0;
+  }
+
+  // the characters stroll slowly around their place, pause, and stop to look at you when you come near
+  updateNPCs(dt) {
     const P = this.player.pos;
     for (const n of this.npcs) {
-      const d = Math.hypot(n.pos.x - P.x, n.pos.z - P.z);
-      // a character met just before speaks again only after you walked away
-      if (!n.armed) { if (d > TRIGGER_R + 1.2) n.armed = true; continue; }
-      if (d < TRIGGER_R) { this.startTalk(n); break; }
+      const talking = this.mode === 'talk' && n === this.activeNpc;
+      const dp = Math.hypot(n.pos.x - P.x, n.pos.z - P.z);
+      let moving = false;
+      if (talking || dp < 5) { n.goal = null; n.wait = Math.max(n.wait, 1.5); }
+      else if (n.wait > 0) n.wait -= dt;
+      else if (!n.goal) {
+        for (let k = 0; k < 8; k++) {
+          const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 2.6;
+          const x = n.home[0] + Math.cos(a) * r, z = n.home[1] + Math.sin(a) * r;
+          let ok = !this.grid.at(x, z);
+          for (let t = 0.25; ok && t <= 1; t += 0.25) { const qx = n.pos.x + (x - n.pos.x) * t, qz = n.pos.z + (z - n.pos.z) * t; if (this.grid.at(qx, qz) || this.blocked.some((b) => Math.hypot(b[0] - qx, b[1] - qz) < b[2] + 0.35)) ok = false; }
+          if (ok) { n.goal = [x, z]; break; }
+        }
+        if (!n.goal) n.wait = 2;
+      } else {
+        const dx = n.goal[0] - n.pos.x, dz = n.goal[1] - n.pos.z, d = Math.hypot(dx, dz);
+        if (d < 0.08) { n.goal = null; n.wait = 3 + Math.random() * 5; }
+        else { const st = Math.min(d, 0.62 * dt); n.pos.x += dx / d * st; n.pos.z += dz / d * st; moving = true; }
+      }
+      n.walking = damp(n.walking, moving ? 1 : 0, 6, dt);
+      if (moving) n.phase += dt * 7;
     }
   }
 
@@ -780,6 +932,58 @@ export class World {
     if (name === 'happy') { n.anim.greet(); if (B) B.bobV += 0.12; }
     else if (name === 'surprised') { if (B) { B.bobV += 0.18; B.tiltV += 0.04; } }
     else if (name === 'thinking') { n.anim.hello = Math.max(n.anim.hello, 0.5); }
+  }
+
+  // ---------- round mini-map (top-left), turning with the camera, north marked ----------
+  buildMinimap() {
+    const R = WALK_R + 25, N = 512, k = N / (R * 2);
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d');
+    const L = this.def.look;
+    g.fillStyle = new THREE.Color(L.ground).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(); g.fillRect(0, 0, N, N);
+    const X = (x) => (x + R) * k;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const r of this.city.roads) {
+      g.strokeStyle = r.cars ? '#ffffff' : 'rgba(255,255,255,0.75)'; g.lineWidth = Math.max(1.5, r.w * k);
+      g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), X(p[1])) : g.moveTo(X(p[0]), X(p[1])))); g.stroke();
+    }
+    g.fillStyle = new THREE.Color(L.walls[0]).lerp(new THREE.Color('#5a5470'), 0.55).getStyle();
+    g.strokeStyle = 'rgba(27,22,38,0.55)'; g.lineWidth = 1;
+    for (const b of this.city.buildings) { g.beginPath(); b.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), X(p[1])) : g.moveTo(X(p[0]), X(p[1])))); g.closePath(); g.fill(); g.stroke(); }
+    for (const d of (this.life && this.life.dots) || []) { g.fillStyle = d.kind === 'cafe' ? '#c8402e' : d.kind === 'market' ? '#f08a24' : '#2f63c9'; g.beginPath(); g.arc(X(d.x), X(d.z), 3.2, 0, 7); g.fill(); }
+    this.mini = { c, R, k };
+  }
+
+  drawMinimap(canvas) {
+    if (!this.mini || !canvas) return;
+    const D = canvas.width, g = canvas.getContext('2d'), m = this.mini;
+    const view = 42; // metres from the centre to the edge of the circle
+    const sc = (D / 2) / view, P = this.player.pos, yaw = this.cam.yaw;
+    g.save();
+    g.clearRect(0, 0, D, D);
+    g.beginPath(); g.arc(D / 2, D / 2, D / 2 - 1, 0, 7); g.clip();
+    g.fillStyle = '#e8e2d2'; g.fillRect(0, 0, D, D);
+    g.translate(D / 2, D / 2);
+    g.rotate(yaw + Math.PI); // where the camera looks is up
+    g.scale(sc, sc);
+    g.translate(-P.x, -P.z);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(m.c, -m.R, -m.R, m.R * 2, m.R * 2);
+    // moving things
+    if (this.life) {
+      g.fillStyle = '#4a4f5c';
+      for (const c of this.life.cars) { g.save(); g.translate(c.x, c.z); g.rotate(-c.yaw); g.fillRect(-0.9, -2, 1.8, 4); g.restore(); }
+    }
+    for (const n of this.npcs) {
+      g.fillStyle = n.daily ? '#ffcf4a' : '#ffffff'; g.strokeStyle = '#1b1626'; g.lineWidth = 0.7;
+      g.beginPath(); g.arc(n.pos.x, n.pos.z, n.daily ? 2.6 : 2.1, 0, 7); g.fill(); g.stroke();
+    }
+    // you: an arrow
+    g.translate(P.x, P.z); g.rotate(Math.PI - this.player.heading);
+    g.fillStyle = '#ff5a4a'; g.strokeStyle = '#ffffff'; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(0, -3.4); g.lineTo(2.4, 2.6); g.lineTo(0, 1.4); g.lineTo(-2.4, 2.6); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    return { nx: -Math.sin(yaw), ny: Math.cos(yaw) }; // where north is on the circle (unit vector, screen y down)
   }
 
   resize() {
@@ -807,7 +1011,10 @@ export class World {
     this.skyMat.uniforms.time.value = this.time;
     if (this.rt && (this.rt.width !== Math.round(this.stage.w * this.stage.pr) || this.rt.height !== Math.round(this.stage.h * this.stage.pr))) this.resize();
     this.updatePlayer(dt);
+    if (this.google) this.groundFollow(dt);
+    this.updateNPCs(dt);
     this.checkTriggers();
+    if (this.life) this.life.update(dt, this.player.pos, this.time);
     this.updateCamera(dt);
     // player body: walk cycle, and lip-sync off (the characters talk, not you)
     this.avatar.update({ dt, speaking: false, visemes: null, userTalking: false, thinking: false, camera: null, botTextTail: '' });
@@ -824,10 +1031,12 @@ export class World {
       // the picture turns to face the camera (yaw only) and keeps its body language
       const yaw = Math.atan2(cam.position.x - n.pos.x, cam.position.z - n.pos.z);
       n.inner.rotation.y = yaw;
-      n.inner.rotation.z = B.tilt;
-      n.inner.position.y = B.bob * 0.06;
+      n.inner.rotation.z = B.tilt + Math.sin(n.phase) * 0.035 * n.walking;
+      n.inner.position.y = B.bob * 0.06 + Math.abs(Math.sin(n.phase)) * 0.045 * n.walking;
       n.label.visible = !talking;
+      { const k = n === this.near ? 1.15 : 1; n.label.scale.set(0.16 * k, 0.05 * k, 1); }
     }
+    if (this.google) this.google.update();
     const r = this.renderer;
     r.setRenderTarget(this.rt);
     r.setClearColor(0x000000, 1);
@@ -841,6 +1050,8 @@ export class World {
 
   exit() {
     this.active = false;
+    this.near = null;
+    this.life = null;
     this.mode = 'walk';
     this.activeNpc = null;
     this.keys.clear();
@@ -848,6 +1059,8 @@ export class World {
   }
 
   dispose() {
+    if (this.google) { this.google.dispose(); this.google = null; }
+    this.gy = this.gyT = 0;
     if (this.avatar) { this.avatar.dispose(); this.avatar = null; }
     for (const n of this.npcs) { n.tex.dispose(); n.mat.dispose(); n.label.material.map.dispose(); n.label.material.dispose(); }
     this.npcs = [];

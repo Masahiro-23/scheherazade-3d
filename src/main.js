@@ -15,7 +15,7 @@ import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
 import { HAIR } from './hair.js';
 import * as THREE from 'three';
 import { World } from './world.js';
-import { WORLDS, WORLD_BY_ID, WORLD_SCENES, WORLD_FOR_LANG, dailyIndex, dayKey } from './worlds.js';
+import { WORLDS, WORLD_BY_ID, WORLD_SCENES, WORLD_FOR_LANG, dailyIndex, dayKey, customWorld } from './worlds.js';
 // the street scenes of the walk are scenes like the others (missions, report, best score)
 for (const sc of WORLD_SCENES) SCENE_BY_ID[sc.id] = sc;
 
@@ -33,7 +33,7 @@ const DEFAULTS = {
   walk: false, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', continent: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
-  syncMs: 0, quick: true, scene: null, world: null, hero: 'samir', fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
+  syncMs: 0, quick: true, scene: null, world: null, hero: 'samir', customWorld: null, gkey: '', g3d: false, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
 };
 const LOOK0 = { sat: 100, contrast: 100, bright: 100, glow: 50 };
 let S = { ...DEFAULTS };
@@ -1246,8 +1246,21 @@ const world = new World(stage, {
     if (npc.scene.intro) card('🎭 ' + esc(npc.scene.intro), '', 6000);
     startCall();
   },
+  onGoogleFail: (msg) => toast(/40[03]/.test(msg) ? 'Google a refusé la clé 3D (vérifie que « Map Tiles API » est activée et que la facturation est ouverte). Je prends la carte OpenStreetMap.' : 'Ville Google 3D indisponible (' + msg + ') : je prends la carte OpenStreetMap.', true),
+  // the contextual "Parler" button: shows up near an inhabitant
+  onNear: (npc) => {
+    $('talkBtn').hidden = !npc;
+    $('talkName').textContent = npc ? npc.def.name : '';
+    if (npc) amb.sfx('sfx-holo');
+  },
 });
 world.bindTouch($('worldIn'), $('joy'), $('joyKnob'));
+$('talkBtn').addEventListener('click', () => { if (world.talkNear()) $('talkBtn').hidden = true; });
+window.addEventListener('keydown', (e) => {
+  if (!world.active || inCall || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+  if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') { if (world.talkNear()) { $('talkBtn').hidden = true; e.preventDefault(); } }
+});
+$('miniMap').addEventListener('click', () => { if (inCall) return; renderWorldSheet(); $('worldSheet').hidden = false; });
 $('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); world.jump(); });
 $('runBtn').addEventListener('click', () => { world.runLock = !world.runLock; $('runBtn').setAttribute('aria-pressed', String(world.runLock)); });
 function greetGesture() {
@@ -1284,12 +1297,24 @@ function updateWorldHud() {
     : `⭐ Mission du jour : <b>${esc(sc ? sc.title : '')}</b>${info ? ` · va voir ${esc(info.name)} (${info.dist} m)` : ''}`;
 }
 let hudT = 0;
+let mapT = 0;
 function worldTick(dt) {
+  mapT -= dt;
+  if (mapT < 0) {
+    mapT = 0.066;
+    const n = world.drawMinimap($('miniMap'));
+    if (n) $('miniNorth').style.transform = `translate(${n.nx * 50}px, ${n.ny * 50}px)`;
+  }
   hudT -= dt;
-  if (hudT < 0) { hudT = 0.5; if (!talkTo) updateWorldHud(); }
+  if (hudT < 0) {
+    hudT = 0.5;
+    if (!talkTo) updateWorldHud();
+    // Google's rule: its logo and the map data credits of what is on screen, always visible
+    if (world.google) { const a = world.google.attributions(); if ($('gAttrText').textContent !== a.text) $('gAttrText').textContent = a.text; }
+  }
 }
 async function enterWorld(id) {
-  const w = WORLD_BY_ID[id] || WORLD_BY_ID[WORLD_FOR_LANG[S.lang]] || WORLDS[0];
+  const w = (id && id[0] === 'q' && S.customWorld && S.customWorld.id === id ? S.customWorld : null) || WORLD_BY_ID[id] || WORLD_BY_ID[WORLD_FOR_LANG[S.lang]] || WORLDS[0];
   if (inCall) endCall();
   $('worldSheet').hidden = true; $('scenes').hidden = true; $('langPop').hidden = true;
   S.world = w.id; save();
@@ -1298,18 +1323,20 @@ async function enterWorld(id) {
   $('loadingThumb').hidden = true; $('loadingBar').style.width = '0%';
   $('loadingText').textContent = 'En route pour ' + w.label + '…';
   document.body.classList.add('inworld');
-  $('worldIn').hidden = false; $('worldHud').hidden = false; $('worldBtns').hidden = false;
+  $('worldIn').hidden = false; $('worldHud').hidden = false; $('worldBtns').hidden = false; $('talkBtn').hidden = true;
   try {
     const sid = dailySceneOf(w);
-    const info = await world.enter(w, { playerChar: S.hero === 'scheherazade' ? 'scheherazade' : 'samir', scenes: SCENE_BY_ID, daily: sid, offline: params.has('offlinemap') });
+    const info = await world.enter(w, { playerChar: S.hero === 'scheherazade' ? 'scheherazade' : 'samir', scenes: SCENE_BY_ID, daily: sid, offline: params.has('offlinemap'), google: S.g3d && S.gkey ? { key: S.gkey } : null });
+    $('gAttr').hidden = info.source !== 'google';
+    if (info.source === 'google' && !$('gLogo').src && $('gLogo').dataset) $('gLogo').src = $('gLogo').dataset.src;
     amb.play(ambienceFor(w.decor));
     updateWorldHud();
     $('worldHint').textContent = matchMedia('(pointer: coarse)').matches
-      ? 'Pose ton pouce à gauche pour marcher (pousse à fond pour courir), glisse à droite pour regarder, ⤒ pour sauter. Approche-toi d’un personnage pour lui parler.'
-      : 'ZQSD ou flèches pour marcher, Maj pour courir, Espace pour sauter, glisse avec la souris pour regarder. Approche-toi d’un personnage pour lui parler.';
+      ? 'Pose ton pouce à gauche pour marcher (pousse à fond pour courir), glisse à droite pour regarder. Près d’un habitant, touche « Parler ».'
+      : 'ZQSD ou flèches pour marcher, Maj pour courir, Espace pour sauter, glisse avec la souris pour regarder. Près d’un habitant, touche « Parler » ou E.';
     $('worldHint').classList.remove('gone');
     setTimeout(() => $('worldHint').classList.add('gone'), 9000);
-    if (info.source !== 'osm') toast('Carte réelle indisponible pour le moment : je t’ai dessiné un quartier à la place.');
+    if (info.source !== 'osm' && info.source !== 'google' && !world.googleError) toast('Carte réelle indisponible pour le moment : je t’ai dessiné un quartier à la place.');
   } catch (e) {
     console.error(e);
     toast('Impossible d’ouvrir la balade : ' + (e.message || e), true);
@@ -1321,6 +1348,7 @@ function exitWorld() {
   if (inCall) endCall();
   talkTo = null;
   world.exit();
+  $('gAttr').hidden = true;
   document.body.classList.remove('inworld');
   $('worldIn').hidden = true; $('worldHud').hidden = true; $('worldBtns').hidden = true;
   renderMissions();
@@ -1331,14 +1359,48 @@ function exitWorld() {
 function renderWorldSheet() {
   const box = $('worldList'); box.textContent = '';
   const doneToday = (progress.daily && progress.daily[dayKey()]) || {};
-  for (const w of WORLDS) {
+  const list = S.customWorld ? [S.customWorld, ...WORLDS] : WORLDS;
+  // the three big presets first
+  const order = ['shibuya', 'ma', 'eiffel'];
+  const sorted = list.slice().sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+  for (const w of sorted) {
     const lang = (LANGS[w.lang] || {}).name || '';
-    box.appendChild(tile({ label: w.label, sub: lang + (doneToday[w.id] ? ' · ⭐ fait' : ''), icon: w.flag, pressed: S.world === w.id, onClick: () => enterWorld(w.id) }));
+    box.appendChild(tile({ label: w.label, sub: (w.custom ? '📍 ' : '') + lang + (doneToday[w.id] ? ' · ⭐ fait' : ''), icon: w.flag, pressed: S.world === w.id, onClick: () => enterWorld(w.id) }));
   }
   const hero = $('heroChips'); hero.textContent = '';
-  hero.appendChild(chip('🧑 Garçon', S.hero !== 'scheherazade', () => { S.hero = 'samir'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
-  hero.appendChild(chip('👩 Fille', S.hero === 'scheherazade', () => { S.hero = 'scheherazade'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
+  hero.appendChild(chip('🧑 Voyageur', S.hero !== 'scheherazade', () => { S.hero = 'samir'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
+  hero.appendChild(chip('👩 Voyageuse', S.hero === 'scheherazade', () => { S.hero = 'scheherazade'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
+  $('gkeyIn').value = S.gkey || '';
+  $('g3dChk').checked = !!S.g3d;
 }
+// free search: any address in the world (OpenStreetMap's Nominatim geocoder)
+async function searchPlace(q) {
+  q = q.trim();
+  if (q.length < 3) return;
+  $('wSearchBtn').disabled = true;
+  $('wSearchMsg').textContent = 'Je cherche « ' + q + ' »…';
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=fr&q=' + encodeURIComponent(q));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const [hit] = await r.json();
+    if (!hit) { $('wSearchMsg').textContent = 'Je n’ai pas trouvé cet endroit. Essaie avec la ville, par exemple « rue de Rivoli, Paris ».'; return; }
+    const a = hit.address || {};
+    const label = [hit.name || a.road || a.pedestrian || a.suburb, a.city || a.town || a.village || a.state].filter(Boolean).join(' · ') || q;
+    S.customWorld = customWorld({ lat: +hit.lat, lon: +hit.lon, label, cc: (a.country_code || '').toLowerCase() }, S.lang);
+    save();
+    $('wSearchMsg').textContent = '';
+    enterWorld(S.customWorld.id);
+  } catch (e) {
+    $('wSearchMsg').textContent = 'Recherche impossible pour le moment (' + (e.message || e) + ').';
+  } finally { $('wSearchBtn').disabled = false; }
+}
+$('wSearchForm').addEventListener('submit', (e) => { e.preventDefault(); searchPlace($('wSearchIn').value); });
+$('gkeyIn').addEventListener('change', () => { S.gkey = $('gkeyIn').value.trim(); if (!S.gkey) S.g3d = false; save(); renderWorldSheet(); });
+$('g3dChk').addEventListener('change', () => {
+  S.g3d = $('g3dChk').checked && !!S.gkey; save(); renderWorldSheet();
+  if ($('g3dChk').checked && !S.gkey) toast('Colle d’abord ta clé Google Maps.', true);
+  if (world.active) enterWorld(S.world);
+});
 $('worldBtn').addEventListener('click', () => { renderWorldSheet(); $('worldSheet').hidden = false; });
 $('closeWorldSheet').addEventListener('click', () => { $('worldSheet').hidden = true; });
 $('worldTitle').addEventListener('click', () => { if (inCall) return; renderWorldSheet(); $('worldSheet').hidden = false; });

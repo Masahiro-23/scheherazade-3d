@@ -28,6 +28,17 @@ function heightOf(tags, rnd, levels) {
 
 const ROAD_W = { primary: 11, secondary: 9, tertiary: 8, residential: 6.5, unclassified: 6, living_street: 5, service: 4, pedestrian: 6, footway: 2.6, path: 2, steps: 2.4, cycleway: 2.4, trunk: 12, primary_link: 8, secondary_link: 7 };
 
+const CAR_ROADS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'trunk', 'primary_link', 'secondary_link', 'living_street']);
+
+// OSM tags -> 'cafe' (terrace with tables), 'market' (fruit stalls), 'shop' (awning + display)
+export function poiKind(t) {
+  const a = t.amenity, s = t.shop;
+  if (/^(cafe|restaurant|bar|pub|fast_food|ice_cream|biergarten)$/.test(a || '')) return 'cafe';
+  if (a === 'marketplace' || /^(greengrocer|farm|spices|deli|butcher|seafood)$/.test(s || '')) return 'market';
+  if (s && /^(bakery|convenience|pastry|confectionery|clothes|gift|souvenir|jewelry|books|florist|tea|coffee|shoes|bag|craft|antiques|art|fabric|carpet|beverages|kiosk|newsagent|variety_store|general)$/.test(s)) return 'shop';
+  return null;
+}
+
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function seedOf(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }
 
@@ -35,10 +46,20 @@ export function seedOf(s) { let h = 2166136261; for (const c of s) h = Math.imul
 export function parseOverpass(json, world) {
   const P = projector(world.lat, world.lon);
   const rnd = mulberry(seedOf(world.id));
-  const buildings = [], roads = [];
+  const buildings = [], roads = [], pois = [];
   for (const el of json.elements || []) {
-    if (el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
     const t = el.tags || {};
+    // shops and cafés: what the street is made of (stalls, terraces)
+    const kind = poiKind(t);
+    if (kind) {
+      let c = null;
+      if (el.type === 'node' && el.lat !== undefined) c = P(el.lat, el.lon);
+      else if (el.center) c = P(el.center.lat, el.center.lon);
+      else if (el.geometry && el.geometry.length) { const g = el.geometry.map((q) => P(q.lat, q.lon)); c = [g.reduce((a, q) => a + q[0], 0) / g.length, g.reduce((a, q) => a + q[1], 0) / g.length]; }
+      if (c && Math.hypot(c[0], c[1]) < DATA_R) pois.push({ x: c[0], z: c[1], kind, name: (t.name || '').slice(0, 40) });
+      if (el.type === 'node') continue;
+    }
+    if (el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
     const pts = el.geometry.map((g) => P(g.lat, g.lon));
     if (t.building || t['building:part']) {
       if (pts.length < 4) continue;
@@ -52,14 +73,15 @@ export function parseOverpass(json, world) {
       if (pts.every((p) => Math.hypot(p[0], p[1]) > DATA_R + 30)) continue;
       buildings.push({ pts, h: heightOf(t, rnd, world.look.levels), id: el.id });
     } else if (t.highway && ROAD_W[t.highway]) {
-      roads.push({ pts, w: ROAD_W[t.highway] * (t.highway === 'pedestrian' && t.area === 'yes' ? 0 : 1) });
+      roads.push({ pts, w: ROAD_W[t.highway] * (t.highway === 'pedestrian' && t.area === 'yes' ? 0 : 1), hw: t.highway, cars: CAR_ROADS.has(t.highway) && t.access !== 'no' && t.motor_vehicle !== 'no' });
     }
   }
-  return { buildings, roads: roads.filter((r) => r.w > 0), source: 'osm' };
+  return { buildings, roads: roads.filter((r) => r.w > 0), pois, source: 'osm' };
 }
 
 export async function fetchOSM(world, opts = {}) {
-  const q = `[out:json][timeout:25];(way["building"](around:${DATA_R},${world.lat},${world.lon});way["building:part"](around:${DATA_R},${world.lat},${world.lon});way["highway"](around:${DATA_R},${world.lat},${world.lon}););out geom;`;
+  const A = `(around:${DATA_R},${world.lat},${world.lon})`;
+  const q = `[out:json][timeout:25];(way["building"]${A};way["building:part"]${A};way["highway"]${A};node["amenity"~"^(cafe|restaurant|bar|pub|fast_food|ice_cream|marketplace)$"]${A};way["amenity"="marketplace"]${A};node["shop"]${A};);out geom;`;
   let lastErr = null;
   for (const url of opts.endpoints || OVERPASS) {
     const ctl = new AbortController();
@@ -112,7 +134,16 @@ export function proceduralCity(world) {
     roads.push({ pts: [[c, -L], [c, L]], w: street - 1 });
     roads.push({ pts: [[-L, c], [L, c]], w: street - 1 });
   }
-  return { buildings, roads, source: 'gen' };
+  // a market in the square, cafés and shops at the street corners
+  const pois = [];
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.3; pois.push({ x: Math.cos(a) * 9, z: Math.sin(a) * 9, kind: 'market', name: '' }); }
+  for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) {
+    if (!gx && !gz) continue;
+    const c = (block + street);
+    const x = gx * c + (rnd() < 0.5 ? -1 : 1) * (half - 3), z = gz * c + c / 2 - street / 2 - 2.5;
+    pois.push({ x, z, kind: rnd() < 0.55 ? 'cafe' : 'shop', name: '' });
+  }
+  return { buildings, roads: roads.map((r) => ({ ...r, hw: 'residential', cars: true })), pois, source: 'gen' };
 }
 
 // Collision grid: 0 = free ground, >0 = building (its height in metres), 255 = outside the walk.

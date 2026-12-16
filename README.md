@@ -120,3 +120,9 @@ L'appli accepte n'importe quel personnage 3D au format **.vrm** ou **.glb** (Ré
 - `npm install` puis `npm run build` (le code est dans `src/`, le site prêt à publier dans `public/`).
 - Technologies : three.js et three-vrm (3D), Gemini Live API par WebSocket (voix en temps réel), AudioWorklet (micro 16 kHz, voix 24 kHz), PWA avec service worker.
 - `tests/mock.mjs` simule le serveur Gemini Live et `tests/e2e.mjs` joue un appel complet dans Chrome.
+
+### Rues animées, héros voyageur et ville Google (facultative)
+- Étals de fruits, terrasses de café avec clients, passants et voitures/taxis viennent des données gratuites OpenStreetMap (boutiques, cafés, routes).
+- Mini-carte ronde en haut à gauche (touche-la pour changer de ville), bouton « Parler » près d'un habitant (touche E au clavier), boutons Sauter et Courir.
+- Lieux : Tokyo Shibuya, Marrakech Souk, Paris Tour Eiffel, et recherche libre d'adresse.
+- Ville Google 3D : facultative. Il faut une clé Google Maps avec « Map Tiles API » activée et un compte de facturation Google (1 000 visites gratuites par mois, puis environ 6 $ les 1 000). Sans clé, ou si Google refuse, la balade reprend la carte OpenStreetMap.

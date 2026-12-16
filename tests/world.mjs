@@ -5,7 +5,7 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 const kind = process.argv[2] || 'mobile';
 const wid = process.argv[3] || 'ma';
 const offline = process.argv[4] === 'offline';
-const W = { ma: [31.6259, -7.9892], jp: [35.00335, 135.77505], fr: [48.8865, 2.3408], gb: [51.5117, -0.1233] }[wid] || [31.6259, -7.9892];
+const W = { ma: [31.6274, -7.9882], shibuya: [35.6595, 139.7004], eiffel: [48.8552, 2.2951], jp: [35.00335, 135.77505], fr: [48.8865, 2.3408], gb: [51.5117, -0.1233] }[wid] || [31.6259, -7.9892];
 
 // a fake neighbourhood around a square, in the Overpass "out geom" format
 function fixture() {
@@ -25,6 +25,7 @@ function fixture() {
     }
   }
   for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; els.push({ type: 'way', id: id++, tags: { highway: k % 2 ? 'pedestrian' : 'residential' }, geometry: [ll(Math.cos(a) * 8, Math.sin(a) * 8), ll(Math.cos(a) * 140, Math.sin(a) * 140)] }); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.25; els.push({ type: 'node', id: id++, lat: ll(Math.cos(a) * 17, Math.sin(a) * 17).lat, lon: ll(Math.cos(a) * 17, Math.sin(a) * 17).lon, tags: k % 2 ? { amenity: 'cafe', name: 'Café ' + k } : { shop: 'greengrocer' } }); }
   return { elements: els };
 }
 
@@ -53,7 +54,7 @@ console.log('world tiles:', tiles.length);
 await page.evaluate((id) => window.__sz.enterWorld(id), wid);
 await page.waitForFunction(() => window.__sz.world.active && document.getElementById('loading').classList.contains('done'), null, { timeout: 120000 });
 await page.waitForTimeout(1500);
-const info = await page.evaluate(() => { const w = window.__sz.world; return { src: w.city.source, b: w.city.buildings.length, npcs: w.npcs.map((n) => [n.id, n.scene.id, Math.round(n.pos.distanceTo(w.player.pos))]), daily: document.getElementById('worldDaily').textContent }; });
+const info = await page.evaluate(() => { const w = window.__sz.world; return { src: w.city.source, b: w.city.buildings.length, pois: (w.city.pois || []).length, life: w.lifeInfo, npcs: w.npcs.map((n) => [n.id, n.scene.id, Math.round(n.pos.distanceTo(w.player.pos))]), daily: document.getElementById('worldDaily').textContent }; });
 console.log('overpass calls', overpassCalls, JSON.stringify(info));
 await page.screenshot({ path: `/tmp/w-${kind}-2-start.png` });
 
@@ -79,6 +80,11 @@ await page.evaluate(() => { const w = window.__sz.world, n = w.npcs[0]; const d 
 await page.waitForTimeout(500);
 await page.screenshot({ path: `/tmp/w-${kind}-5-near.png` });
 await page.evaluate(() => { const w = window.__sz.world, n = w.npcs[0]; const d = w.player.pos.clone().sub(n.pos).setY(0).normalize(); w.player.pos.copy(n.pos).addScaledVector(d, 2.0); });
+await page.waitForTimeout(600);
+const btn = await page.evaluate(() => ({ shown: !document.getElementById('talkBtn').hidden, name: document.getElementById('talkName').textContent, mode: window.__sz.world.mode }));
+console.log('talk button near the character (must be shown, still walking):', JSON.stringify(btn));
+await page.screenshot({ path: `/tmp/w-${kind}-5b-button.png` });
+if (kind === 'desktop') await page.keyboard.press('e'); else await page.tap('#talkBtn');
 await page.waitForTimeout(3500);
 const talk = await page.evaluate(() => ({ mode: window.__sz.world.mode, incall: document.body.classList.contains('incall'), name: document.getElementById('charName').textContent, missions: !document.getElementById('missions').hidden, status: document.getElementById('statusText').textContent, bot: document.getElementById('botLine').textContent, amb: window.__sz.amb.duck }));
 console.log('talk:', JSON.stringify(talk));

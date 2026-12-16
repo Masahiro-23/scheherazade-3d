@@ -114,6 +114,17 @@ const PAINT = {
     g.globalAlpha = 1; g.fillStyle = p.c || '#d9b24a';
     for (let i = 0; i < 6; i++) { const yy = y + h * (0.12 + i * 0.13); g.fillRect(x + w * 0.4, yy, w * 0.2, h * 0.018); g.beginPath(); g.arc(x + w * 0.5, yy + h * 0.009, w * 0.018, 0, 7); g.fill(); }
   },
+  traveler: (g, x, y, w, h, p) => { // cream tunic, indigo panels with geometric stars (original traveller hero)
+    g.fillStyle = p.a; g.fillRect(x, y, w, h);
+    g.fillStyle = p.b; g.fillRect(x, y + h * 0.82, w, h * 0.18); g.fillRect(x + w * 0.44, y, w * 0.12, h);
+    const star = (cx, cy, r, col) => { g.fillStyle = col; for (const rot of [0, Math.PI / 4]) { g.save(); g.translate(cx, cy); g.rotate(rot); g.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); g.restore(); } };
+    const n = 6, s = w / n;
+    for (let i = 0; i < n; i++) { star(x + (i + 0.5) * s, y + h * 0.91, s * 0.3, p.c || '#d6b25a'); star(x + (i + 0.5) * s, y + h * 0.91, s * 0.14, p.b); }
+    for (let j = 0; j < 9; j++) { star(x + w * 0.5, y + (j + 0.5) * h * 0.82 / 9, w * 0.035, p.c || '#d6b25a'); }
+    g.strokeStyle = p.b; g.lineWidth = 2; g.globalAlpha = 0.5;
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 6; i++) { if (i === 2 || i === 3) continue; const cx = x + (i + 0.5) * w / 6, cy = y + (j + 0.5) * h * 0.8 / 7; g.strokeRect(cx - w / 40, cy - w / 40, w / 20, w / 20); }
+    g.globalAlpha = 1;
+  },
   apron: (g, x, y, w, h, p) => { g.fillStyle = p.a; g.fillRect(x, y, w, h); g.fillStyle = p.b; g.fillRect(x + w * 0.2, y, w * 0.6, h * 0.92); },
 };
 
@@ -159,6 +170,8 @@ function repaint(orig, regions, key) {
     for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) {
       const k = ((y0 + j) * w + x0 + i) * 4, q = (j * rw + i) * 4;
       const l = (src[k] * 0.3 + src[k + 1] * 0.59 + src[k + 2] * 0.11);
+      // optional filters: only the dark pixels (a dark sleeve next to skin), or only the bluish ones
+      if ((r.dark && l > r.dark) || (r.blue && !(src[k + 2] > src[k] + 50)) || src[k + 3] < 10) { d[q] = src[k]; d[q + 1] = src[k + 1]; d[q + 2] = src[k + 2]; d[q + 3] = src[k + 3]; continue; }
       const s = r.flat ? 1 : 0.62 + 0.38 * Math.min(1, Math.max(0, (l - lo) / span));
       d[q] = pat[q] * s; d[q + 1] = pat[q + 1] * s; d[q + 2] = pat[q + 2] * s;
       d[q + 3] = 255; // close cut-outs of the old clothes (e.g. a logo made of holes)
@@ -447,9 +460,60 @@ function collar(M, o) { // gold necklace (Salim)
 
 function scarf(M, o) { // neckerchief
   const n = M.neck;
-  const t = new THREE.Mesh(new THREE.TorusGeometry(M.chest.rx * 0.38, 0.014, 8, 32), mat(o.color || 0xb3141c));
+  const t = new THREE.Mesh(new THREE.TorusGeometry(M.chest.rx * (o.big ? 0.44 : 0.38), o.big ? 0.026 : 0.014, 8, 32), mat(o.color || 0xb3141c));
   t.rotation.x = Math.PI / 2 - 0.25; t.position.set(n.x, n.y - 0.02, n.z + 0.005);
   return t;
+}
+
+function satchel(M, o) { // leather bag on a strap across the chest, resting on the left hip
+  const g = new THREE.Group();
+  const C2 = M.chest, W = M.waist;
+  const leather = mat(o.color || 0x7a4a26), dark = mat(0x4a2a14);
+  const sx = Math.max(C2.rx, W.rx) * 1.04, sz = Math.max(C2.rz, W.rz) * 1.12;
+  const yTop = C2.y + (M.neck.y - C2.y) * 0.75, yBot = W.y - 0.07;
+  const pts = [];
+  for (let i = 0; i <= 24; i++) { // strap: right shoulder -> left hip, front and back
+    const t = i / 24, a = t * Math.PI * 2;
+    const y = yTop + (yBot - yTop) * (0.5 - 0.5 * Math.cos(a));
+    const x = sx * 0.95 * Math.cos(a + Math.PI) * -1, z = sz * Math.sin(a);
+    pts.push(new THREE.Vector3(C2.cx + x * (0.6 + 0.4 * Math.abs(Math.cos(a))), y, C2.cz + z));
+  }
+  const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.009, 6, true), dark);
+  strap.scale.set(1, 1, 1.02);
+  g.add(strap);
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.065), leather);
+  bag.position.set(W.cx + sx * 1.05, W.y - 0.06, W.cz + sz * 0.35); bag.rotation.y = 0.9;
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.07, 0.07), dark);
+  flap.position.set(0, 0.045, 0.002); bag.add(flap);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), mat(0xd6b25a)); buckle.position.set(0, 0.015, 0.037); bag.add(buckle);
+  g.add(bag);
+  return g;
+}
+
+function boots(av, M, o) { // walking boots up the shin
+  const out = [];
+  for (const side of ['left', 'right']) {
+    const leg = av.humanoid.getRawBoneNode(side + 'LowerLeg'), foot = av.humanoid.getRawBoneNode(side + 'Foot');
+    if (!leg || !foot) continue;
+    const a = leg.getWorldPosition(new THREE.Vector3()), f = foot.getWorldPosition(new THREE.Vector3());
+    const len = a.distanceTo(f) * 0.5;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, len, 16, 1, true), mat(o.color || 0x5a3418, { side: THREE.DoubleSide }));
+    m.position.copy(f.clone().lerp(a, 0.25));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(f).normalize());
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.008, 6, 20), mat(0x3a200e)); cuff.rotation.x = Math.PI / 2; cuff.position.y = len / 2; m.add(cuff);
+    out.push([leg, m]);
+    // the shoe part, pointing to the toes
+    const toes = av.humanoid.getRawBoneNode(side + 'Toes');
+    const tp = toes ? toes.getWorldPosition(new THREE.Vector3()) : f.clone().add(new THREE.Vector3(0, -0.06, 0.12));
+    const fwd = new THREE.Vector3(tp.x - f.x, 0, tp.z - f.z);
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, 1);
+    fwd.normalize();
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.085, 0.25), mat(o.color || 0x5a3418));
+    shoe.position.set(f.x + fwd.x * 0.06, Math.max(0.045, tp.y * 0.5 + 0.02), f.z + fwd.z * 0.06);
+    shoe.rotation.y = Math.atan2(fwd.x, fwd.z);
+    out.push([foot, shoe]);
+  }
+  return out;
 }
 
 function bracers(av, M, o) {
@@ -470,6 +534,7 @@ function bracers(av, M, o) {
 // ---------------------------------------------------------------- costumes
 // Female base = "f" (Scheherazade model), male base = "m" (Samir model).
 // top / bottom: fabric for the shirt and the trousers/shorts.
+const SUIT = [{ rect: [0.74, 0.43, 1, 0.665], spec: { pattern: 'plain', a: '#efe5cf' }, dark: 110, flat: true }, { rect: [0.57, 0.02, 1, 0.235], spec: { pattern: 'plain', a: '#6b4022' }, dark: 90 }, { rect: [0.78, 0, 1, 0.16], spec: { pattern: 'plain', a: '#e9c7a4' }, blue: true, flat: true }];
 const C = {
   tn: {
     f: { label: 'Tunisienne', top: { pattern: 'gold', a: '#e8b3bf', c: '#d9b24a' }, skirt: { fabric: { pattern: 'gold', a: '#efc3cc', c: '#d9b24a' }, len: 'ankle', flare: 1.5, rep: 3 }, sash: { gold: true, h: 0.06 }, hats: [['forehead', { gem: 0xb0182a }], ['earrings', {}]], stride: 0.45 },
@@ -506,6 +571,13 @@ const C = {
   cn: {
     f: { label: 'Chinoise (qipao)', top: { pattern: 'tang', a: '#b3121c', c: '#e2bd55' }, skirt: { fabric: { pattern: 'tang', a: '#b3121c', c: '#e2bd55' }, len: 'ankle', flare: 1.1, rep: 3 }, hats: [['kanzashi', { color: 0xd0101f }], ['earrings', {}]], stride: 0.3 },
     m: { label: 'Chinoise (tangzhuang)', top: { pattern: 'tang', a: '#1d2c6b', c: '#d9b24a' }, bottom: { pattern: 'plain', a: '#16161c' }, sash: { color: 0xa3121c, h: 0.05 }, hats: [] },
+  },
+  voyageur: {
+    m: { label: 'Voyageur', top: { pattern: 'traveler', a: '#f1e8d4', b: '#283a7c', c: '#d6b25a' }, bottom: { pattern: 'plain', a: '#2a3160' }, skirt: { fabric: { pattern: 'traveler', a: '#f1e8d4', b: '#283a7c', c: '#d6b25a' }, len: 'knee', flare: 1.25, raise: 0.03, rep: 1, topScale: 1.08 }, sash: { color: 0x6b4022, h: 0.035, raise: 0.03 }, scarf: { color: 0xe9dcc0, big: true }, satchel: {}, boots: {},
+      // the base model's dark under-suit becomes cream sleeves and indigo trousers, the gloves bare hands
+      paint: { m: { body_bake: SUIT, body_nm: SUIT, huku_bake: [{ rect: [0.49, 0.455, 0.67, 0.88], spec: { pattern: 'plain', a: '#2a3160' } }] } },
+      hats: [], stride: 0.75 },
+    f: { label: 'Voyageuse', top: { pattern: 'traveler', a: '#f1e8d4', b: '#283a7c', c: '#d6b25a' }, skirt: { fabric: { pattern: 'traveler', a: '#f1e8d4', b: '#283a7c', c: '#d6b25a' }, len: 'calf', flare: 1.35, rep: 1 }, sash: { color: 0x6b4022, h: 0.035 }, scarf: { color: 0xe9dcc0, big: true }, satchel: {}, hats: [], stride: 0.55 },
   },
   salim: {
     m: { label: 'Prince des contes', top: { pattern: 'gold', a: '#f3efe6', c: '#7b4bb0' }, bottom: { pattern: 'plain', a: '#f3efe6' }, sash: { color: 0x6a3a9e, h: 0.08 }, hats: [['turban', {}], ['earrings', {}]], collar: true, bracers: true },
@@ -567,6 +639,8 @@ export function clearCostume(av) {
     if (m.userData.hiddenByCostume) { m.visible = true; m.userData.hiddenByCostume = false; }
     if (m.userData.origColor && m.color) m.color.copy(m.userData.origColor);
     if (m.userData.origShade && m.shadeColorFactor) m.shadeColorFactor.copy(m.userData.origShade);
+    const oa = m.userData.origArm;
+    if (oa) { m.map = oa.map; if (oa.color) m.color.copy(oa.color); if (oa.emissive && m.emissive) m.emissive.copy(oa.emissive); m.userData.origArm = null; m.needsUpdate = true; }
   }
   av.strideScale = 1;
 }
@@ -667,12 +741,13 @@ export function applyCostume(av, person, costumeId, color) {
   };
   if (spec.top) add('top', spec.top);
   if (spec.bottom) add('bottom', spec.bottom);
+  if (spec.paint && spec.paint[person.base]) for (const [matName, list] of Object.entries(spec.paint[person.base])) (regions[matName] || (regions[matName] = [])).push(...list);
   for (const [matName, regs] of Object.entries(regions)) {
     for (const m of matsByPrefix(av, matName)) {
       const orig = m.userData.origMap || m.map;
       if (!orig) continue;
       setMap(av, m, repaint(orig, regs, 'rp' + person.base + costumeId + matName + ck));
-      m.color.set(0xffffff);
+      if (!base.skin.includes(matName)) m.color.set(0xffffff);
     }
   }
   // 3D pieces
@@ -690,7 +765,19 @@ export function applyCostume(av, person, costumeId, color) {
   if (spec.sash) attach(hips, sash(M, spec.sash));
   if (spec.scarf) attach(chest, scarf(M, spec.scarf));
   if (spec.collar) attach(chest, collar(M, spec));
+  if (spec.satchel) attach(chest, satchel(M, spec.satchel));
+  if (spec.boots) for (const [bone, m] of boots(av, M, spec.boots)) attach(bone, m);
   if (spec.bracers) for (const [bone, m] of bracers(av, M, spec)) attach(bone, m);
+  if (spec.sleeves && person.base === 'm') {
+    for (const m of av.materials) {
+      if (/^arm_(mat|plastic)/.test(m.name) || /^armgear/.test(m.name) || /^green_emit/.test(m.name)) {
+        if (!m.userData.origArm) m.userData.origArm = { map: m.map, color: m.color && m.color.clone(), emissive: m.emissive && m.emissive.clone() };
+        const hex = /^arm_(mat|plastic)/.test(m.name) ? spec.sleeves[0] : /^armgear/.test(m.name) ? spec.sleeves[1] : spec.sleeves[2];
+        m.map = null; if (m.color) m.color.set(hex); if (m.shadeColorFactor) m.shadeColorFactor.set(hex).multiplyScalar(0.72); if (m.emissive) m.emissive.set(0x000000); if (m.emissiveMap) m.emissiveMap = null;
+        m.needsUpdate = true;
+      }
+    }
+  }
   if (base.under && spec.top) { try { const pt = patchHoles(av, base); if (pt) parts.push(pt); } catch (e) { console.warn('patch', e); } }
   for (const p of parts) p.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material && !av.materials.includes(o.material)) { o.material.userData.costume = true; } } });
   av.costumeParts = parts;
