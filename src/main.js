@@ -15,7 +15,7 @@ import { PORTRAITS, CUTOUTS, PortraitAnim } from './portraits.js';
 import { HAIR } from './hair.js';
 import * as THREE from 'three';
 import { World } from './world.js';
-import { WORLDS, WORLD_BY_ID, WORLD_SCENES, WORLD_FOR_LANG, dailyIndex, dayKey, customWorld } from './worlds.js';
+import { WORLDS, WORLD_BY_ID, WORLD_SCENES, WORLD_FOR_LANG, dailyIndex, dayKey } from './worlds.js';
 // the street scenes of the walk are scenes like the others (missions, report, best score)
 for (const sc of WORLD_SCENES) SCENE_BY_ID[sc.id] = sc;
 
@@ -1314,7 +1314,7 @@ function worldTick(dt) {
   }
 }
 async function enterWorld(id) {
-  const w = (id && id[0] === 'q' && S.customWorld && S.customWorld.id === id ? S.customWorld : null) || WORLD_BY_ID[id] || WORLD_BY_ID[WORLD_FOR_LANG[S.lang]] || WORLDS[0];
+  const w = WORLD_BY_ID[id] || WORLD_BY_ID[WORLD_FOR_LANG[S.lang]] || WORLDS[0];
   if (inCall) endCall();
   $('worldSheet').hidden = true; $('scenes').hidden = true; $('langPop').hidden = true;
   S.world = w.id; save();
@@ -1359,13 +1359,13 @@ function exitWorld() {
 function renderWorldSheet() {
   const box = $('worldList'); box.textContent = '';
   const doneToday = (progress.daily && progress.daily[dayKey()]) || {};
-  const list = S.customWorld ? [S.customWorld, ...WORLDS] : WORLDS;
+  const list = WORLDS; // only the chosen neighbourhoods (no free address search, his choice)
   // the three big presets first
   const order = ['shibuya', 'ma', 'eiffel'];
   const sorted = list.slice().sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
   for (const w of sorted) {
     const lang = (LANGS[w.lang] || {}).name || '';
-    box.appendChild(tile({ label: w.label, sub: (w.custom ? '📍 ' : '') + lang + (doneToday[w.id] ? ' · ⭐ fait' : ''), icon: w.flag, pressed: S.world === w.id, onClick: () => enterWorld(w.id) }));
+    box.appendChild(tile({ label: w.label, sub: lang + (doneToday[w.id] ? ' · ⭐ fait' : ''), icon: w.flag, pressed: S.world === w.id, onClick: () => enterWorld(w.id) }));
   }
   const hero = $('heroChips'); hero.textContent = '';
   hero.appendChild(chip('🧑 Voyageur', S.hero !== 'scheherazade', () => { S.hero = 'samir'; save(); renderWorldSheet(); if (world.active) enterWorld(S.world); }));
@@ -1373,28 +1373,6 @@ function renderWorldSheet() {
   $('gkeyIn').value = S.gkey || '';
   $('g3dChk').checked = !!S.g3d;
 }
-// free search: any address in the world (OpenStreetMap's Nominatim geocoder)
-async function searchPlace(q) {
-  q = q.trim();
-  if (q.length < 3) return;
-  $('wSearchBtn').disabled = true;
-  $('wSearchMsg').textContent = 'Je cherche « ' + q + ' »…';
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=fr&q=' + encodeURIComponent(q));
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const [hit] = await r.json();
-    if (!hit) { $('wSearchMsg').textContent = 'Je n’ai pas trouvé cet endroit. Essaie avec la ville, par exemple « rue de Rivoli, Paris ».'; return; }
-    const a = hit.address || {};
-    const label = [hit.name || a.road || a.pedestrian || a.suburb, a.city || a.town || a.village || a.state].filter(Boolean).join(' · ') || q;
-    S.customWorld = customWorld({ lat: +hit.lat, lon: +hit.lon, label, cc: (a.country_code || '').toLowerCase() }, S.lang);
-    save();
-    $('wSearchMsg').textContent = '';
-    enterWorld(S.customWorld.id);
-  } catch (e) {
-    $('wSearchMsg').textContent = 'Recherche impossible pour le moment (' + (e.message || e) + ').';
-  } finally { $('wSearchBtn').disabled = false; }
-}
-$('wSearchForm').addEventListener('submit', (e) => { e.preventDefault(); searchPlace($('wSearchIn').value); });
 $('gkeyIn').addEventListener('change', () => { S.gkey = $('gkeyIn').value.trim(); if (!S.gkey) S.g3d = false; save(); renderWorldSheet(); });
 $('g3dChk').addEventListener('change', () => {
   S.g3d = $('g3dChk').checked && !!S.gkey; save(); renderWorldSheet();
