@@ -9,6 +9,7 @@ import { Character } from '../player/Character.js';
 import { MANIFEST, firstOf } from '../assets/assetManifest.js';
 import { MISSIONS, LANGS } from '../config.js';
 import { PaperCharacter } from '../player/PaperCharacter.js';
+import { baseOf } from '../player/looks.js';
 
 const TALK_R = 3;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -21,7 +22,7 @@ export class NPC {
     this.home = home.clone(); this.pos = home.clone();
     this.target = null; this.wait = 1 + Math.random() * 3;
     this.facing = Math.random() * Math.PI * 2; this.speed = 0;
-    this.talking = false;
+    this.talking = false; this._skip = 0;
     char.root.position.copy(this.pos);
   }
 
@@ -51,8 +52,15 @@ export class NPC {
     if (g !== null && Math.abs(g - this.pos.y) < 0.7) this.pos.y = THREE.MathUtils.damp(this.pos.y, g, 10, dt);
     this.char.root.position.copy(this.pos);
     this.char.root.rotation.y = this.facing;
+    // loin du joueur : caché au-delà de 80 m, animation 4 fois moins souvent au-delà de 30 m (téléphone)
+    const far = Math.hypot(player.x - this.pos.x, player.z - this.pos.z);
+    this.char.root.visible = far < 80;
+    if (far >= 80) return;
+    this._acc = (this._acc || 0) + dt;
+    if (far > 30 && ++this._skip % 4) return;
+    const step = this._acc; this._acc = 0;
     const head = this.talking ? new THREE.Vector3(player.x, player.y + 1.5, player.z) : null;
-    this.char.update(dt, { speed: this.speed, walkSpeed: 1.3, runSpeed: 4, talking: this.talking, look: head ? this._lookObj(head) : null });
+    this.char.update(step, { speed: this.speed, walkSpeed: 1.3, runSpeed: 4, talking: this.talking, look: head ? this._lookObj(head) : null });
   }
 
   _lookObj(p) { (this._lo ??= new THREE.Object3D()).position.copy(p); return this._lo; }
@@ -79,24 +87,25 @@ export class NPC {
 }
 
 // crée les PNJ de la ville devant les vrais commerces
-export async function spawnNPCs({ city, world, scene, onProgress }) {
+export async function spawnNPCs({ city, world, scene, onProgress, style = '3d' }) {
   const spots = pickSpots(world, city.npc);
   const npcs = [];
   for (let i = 0; i < city.npc.length; i++) {
     const info = { ...city.npc[i] };
     const spot = spots[i];
     info.place = spot.place;
-    // ton modèle 3D s'il existe (models/npc_<id>.glb|.vrm), sinon ta fiche dessinée, sinon un VRM de l'appli
+    // ton modèle 3D s'il existe (models/npc_<id>.glb|.vrm), sinon un VRM de l'appli habillé comme sa planche (ou la planche dessinée, au choix)
     let char = null;
     const own = info.paper ? await firstOf(MANIFEST.npc.pattern('npc_' + info.paper)) : null;
-    if (!own && info.paper) {
+    if (!own && info.paper && style === 'dessin') {
       try { char = await PaperCharacter.load({ id: info.paper, height: info.height, sideFaces: info.sideFaces }); char.setTint(city.tint || 0xffffff); } catch (e) { console.warn('dessin', info.paper, e); }
     }
     if (!char) {
       char = await Character.load({
         urls: own ? [own] : MANIFEST.npc.pattern(info.model || 'npc_' + info.paper),
-        fallbackUrl: MANIFEST.npc.fallback[info.fallback],
+        fallbackUrl: MANIFEST.npc.fallback[baseOf(info.paper) === 'm' ? 'samir' : baseOf(info.paper) === 'f' ? 'scheherazade' : info.fallback],
         animBase: 'animations/', prefix: MANIFEST.npc.animPrefix, height: info.height || 1.68, clone: true,
+        look: info.paper, fitHeight: true,
       });
     }
     scene.add(char.root);

@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { dress } from './looks.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { MANIFEST, exists, firstOf } from '../assets/assetManifest.js';
@@ -89,7 +90,7 @@ export class Character {
     return c;
   }
 
-  async _load({ urls = [], fallbackUrl, animBase = 'animations/', height = 1.7, clone = false, prefix = '' }) {
+  async _load({ urls = [], fallbackUrl, animBase = 'animations/', height = 1.7, clone = false, prefix = '', look = null, fitHeight = false }) {
     const url = (await firstOf(urls)) || fallbackUrl;
     this.source = url;
     let gltf;
@@ -123,6 +124,10 @@ export class Character {
     root.add(model);
     this.root = root; this.model = model;
     this.height = this.vrm ? h : height;
+    // tenue d'après la planche du personnage (modèles de l'appli seulement, pas ton propre hero.glb)
+    this.look = look && this.vrm && /models\/|fallback\//.test(url) && !/models\/(hero|npc_)/.test(url) ? (dress(this, look) ? look : null) : null;
+    // les enfants et les grands n'ont pas la même taille : le VRM est mis à l'échelle de la planche
+    if (this.vrm && fitHeight && height) { const s = height / h; model.scale.setScalar(s); this.height = height; }
 
     // --- clips ---
     this.mixer = new THREE.AnimationMixer(model);

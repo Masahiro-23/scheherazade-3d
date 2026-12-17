@@ -20,11 +20,14 @@ const fallbackModels = () => ({
 export default defineConfig({
   base: './',
   plugins: [fallbackModels()],
+  // costume.js (appli principale) doit utiliser le même three que le jeu
+  resolve: { alias: [{ find: /^three$/, replacement: path.resolve(__dirname, 'node_modules/three/build/three.module.js') }] },
   build: {
     outDir: '../public/openworld',
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
   },
-  server: { host: true },
+  // les tenues 3D viennent de l'appli principale (../src/costume.js)
+  server: { host: true, fs: { allow: ['..'] } },
 });
