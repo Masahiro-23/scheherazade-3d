@@ -146,7 +146,7 @@ export function loadKeys() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem('sz3d') || '{}') || {}; } catch (_) {}
   const gemini = s.key || ENV.VITE_GEMINI_KEY || '', gmaps = s.gkey || ENV.VITE_GOOGLE_MAPS_KEY || '';
-  return { gemini, gmaps, useGoogle: s.g3d !== false && !!gmaps, level: s.owLevel || 'A2', hero: s.owHero || 'dessin' };
+  return { gemini, gmaps, useGoogle: s.g3d !== false && !!gmaps, level: s.owLevel || 'A2', hero: s.owStyle || '3d' };
 }
 export function saveKeys({ gemini, gmaps, useGoogle, level, hero }) {
   let s = {};
@@ -155,7 +155,7 @@ export function saveKeys({ gemini, gmaps, useGoogle, level, hero }) {
   if (gmaps !== undefined) s.gkey = gmaps;
   if (useGoogle !== undefined) s.g3d = useGoogle;
   if (level !== undefined) s.owLevel = level;
-  if (hero !== undefined) s.owHero = hero;
+  if (hero !== undefined) s.owStyle = hero; // '3d' (animés, par défaut) ou 'dessin'
   localStorage.setItem('sz3d', JSON.stringify(s));
 }
 

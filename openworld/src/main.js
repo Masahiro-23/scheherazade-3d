@@ -99,13 +99,13 @@ async function loadCity(id) {
 
   // 2. le héros
   showLoading(true, 'Ton voyageur…', 0.55);
-  // ton hero.glb/.vrm s'il existe ; sinon ton voyageur dessiné (ou le 3D, au choix dans ⚙️)
+  // ton hero.glb/.vrm s'il existe ; sinon le voyageur en 3D animé (ou dessiné, au choix dans ⚙️)
   let hero = null;
   const ownHero = await firstOf(MANIFEST.hero.files);
-  if (!ownHero && keys.hero !== '3d') {
+  if (!ownHero && keys.hero === 'dessin') {
     try { hero = await PaperCharacter.load(HERO_PAPER); hero.setTint(city.tint || 0xffffff); } catch (e) { console.warn('voyageur', e); }
   }
-  if (!hero) hero = await Character.load({ urls: MANIFEST.hero.files, fallbackUrl: MANIFEST.hero.fallback, animBase: 'animations/', height: 1.72 });
+  if (!hero) hero = await Character.load({ urls: MANIFEST.hero.files, fallbackUrl: MANIFEST.hero.fallback, animBase: 'animations/', height: HERO_PAPER.height, look: HERO_PAPER.id, fitHeight: true });
   scene.add(hero.root);
   G.hero = hero;
   const loco = new Locomotion({ character: hero, camera, input, world });
@@ -113,7 +113,7 @@ async function loadCity(id) {
   G.loco = loco; dialogue.loco = loco;
 
   // 3. les habitants, devant les vrais commerces
-  G.npcs = await spawnNPCs({ city, world, scene, onProgress: (p) => showLoading(true, 'Les habitants…', 0.65 + p * 0.3) });
+  G.npcs = await spawnNPCs({ city, world, scene, style: keys.hero, onProgress: (p) => showLoading(true, 'Les habitants…', 0.65 + p * 0.3) });
   // 4. décors et circulation (seulement avec de vrais modèles de public/props/)
   G.life = new StreetLife({ scene, world, city, cityId: id });
   try { await G.life.start(G.npcs); } catch (e) { console.warn('vie de rue', e); }

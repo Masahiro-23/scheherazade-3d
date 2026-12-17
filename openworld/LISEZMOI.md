@@ -42,14 +42,18 @@ openworld/
     ui/Hud.js                 joystick, boutons, clavier, mini-carte
 ```
 
-## Tes personnages (dessins)
+## Tes personnages (3D animés)
 
-Tes 23 fiches de personnage (Gemini) sont dans `public/characters/<id>-front|side|back|face.webp`, découpées
-sans fond. Dans la ville, chaque personnage est ton dessin posé comme une carte qui se tourne vers la caméra
-(technique des jeux 2,5D) : de face, de profil (miroir pour l'autre côté) ou de dos selon l'angle, avec un
-rebond de marche réglé sur la distance parcourue. Le visage s'affiche dans le panneau de dialogue.
-Le héros est ton voyageur (⚙️ > Ton héros pour passer au personnage 3D). Un `models/npc_<id>.glb|.vrm`
-(ex. `npc_tarik.glb`) remplace automatiquement le dessin par ton modèle 3D.
+Par défaut, tout le monde est en 3D avec de vraies animations (marche, course, attente capturées en
+mocap, vitesse des pieds calée sur le déplacement) : les deux modèles animés de l'appli (Samir et
+Shérazade) habillés d'après tes 23 planches, avec le système de costumes de l'appli (`../src/costume.js`) :
+couleurs des vêtements, djellabas et robes, foulards, sacoches, chaussures, turbans, chéchia, chapeau
+tyrolien, couleur de peau et de cheveux, taille (les enfants sont plus petits). Les tenues sont dans
+`src/player/looks.js`. ⚙️ > Les personnages > « En dessin » remet tes planches en cartes 2,5D.
+
+Tes planches sont dans `public/characters/<id>-front|side|back|face.webp`, découpées sans fond ; le visage
+s'affiche dans le panneau de dialogue. Un `models/npc_<id>.glb|.vrm` (ex. `npc_tarik.glb`) ou
+`models/hero.glb|.vrm` remplace automatiquement le personnage par ton propre modèle 3D.
 
 Villes et habitants (Shérazade, la guide, est dans chaque ville et parle français) :
 Marrakech (Brahim, Tarik, Zineb, Rayan) · Paris (Manon, Lucas) · Tokyo (Kenji, Yuki, Emma en anglais) ·
