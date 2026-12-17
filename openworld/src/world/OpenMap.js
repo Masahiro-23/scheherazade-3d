@@ -113,7 +113,7 @@ export class OpenMap {
       if (w) rasterLine(s.pts, Math.min(w, 4.5), R, n, (i) => { occ[i] = 0; });
     }
     // 4. commerces réels (cafés, marchés, boutiques) pour placer les PNJ
-    this.places = (doc.places || []).map((p) => ({ x: p.x + this.ox, z: p.z + this.oz, name: p.name || '', type: placeKind(p.cat) }))
+    this.places = (doc.places || []).map((p) => ({ x: p.x + this.ox, z: p.z + this.oz, name: p.name || '', cat: p.cat || '', type: placeKind(p.cat) }))
       .filter((p) => p.type && this.walkable(p.x, p.z, 3) !== null);
     // départ : le point GPS de la ville (ramené dans la zone couverte), dans une rue ouverte
     const lim = this.R - 30;

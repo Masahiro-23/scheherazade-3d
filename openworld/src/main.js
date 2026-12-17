@@ -1,12 +1,14 @@
 // Shérazade 3D Open-World — boucle principale et sélecteur de ville.
 import * as THREE from 'three';
-import { CITIES, LEVELS, loadKeys, saveKeys, MOBILE } from './config.js';
+import { CITIES, LEVELS, HERO_PAPER, loadKeys, saveKeys, MOBILE } from './config.js';
 import { MANIFEST, diagnose } from './assets/assetManifest.js';
 import { StreetLife } from './world/StreetLife.js';
 import { GoogleMaps3D } from './world/GoogleMaps3D.js';
 import { OpenMap } from './world/OpenMap.js';
 import { AnimePipeline, makeLights, makeSky } from './shaders/AnimePipeline.js';
 import { Character } from './player/Character.js';
+import { PaperCharacter } from './player/PaperCharacter.js';
+import { firstOf } from './assets/assetManifest.js';
 import { Locomotion } from './player/Locomotion.js';
 import { spawnNPCs, nearestNPC, DialogueAgent, loadNotebook } from './npc/DialogueAgent.js';
 import { Input, Minimap } from './ui/Hud.js';
@@ -97,7 +99,13 @@ async function loadCity(id) {
 
   // 2. le héros
   showLoading(true, 'Ton voyageur…', 0.55);
-  const hero = await Character.load({ urls: MANIFEST.hero.files, fallbackUrl: MANIFEST.hero.fallback, animBase: 'animations/', height: 1.72 });
+  // ton hero.glb/.vrm s'il existe ; sinon ton voyageur dessiné (ou le 3D, au choix dans ⚙️)
+  let hero = null;
+  const ownHero = await firstOf(MANIFEST.hero.files);
+  if (!ownHero && keys.hero !== '3d') {
+    try { hero = await PaperCharacter.load(HERO_PAPER); hero.setTint(city.tint || 0xffffff); } catch (e) { console.warn('voyageur', e); }
+  }
+  if (!hero) hero = await Character.load({ urls: MANIFEST.hero.files, fallbackUrl: MANIFEST.hero.fallback, animBase: 'animations/', height: 1.72 });
   scene.add(hero.root);
   G.hero = hero;
   const loco = new Locomotion({ character: hero, camera, input, world });
@@ -162,22 +170,22 @@ function showAttribution(world) {
 
 // sélecteur de ville
 const sel = $('#city');
-for (const [id, c] of Object.entries(CITIES)) sel.add(new Option(c.label, id));
+for (const [id, c] of Object.entries(CITIES)) sel.add(new Option((c.flag ? c.flag + ' ' : '') + c.label, id));
 sel.addEventListener('change', () => { loadCity(sel.value); sel.blur(); });
 
 // réglages (clés)
 $('#gear').addEventListener('click', () => {
   const k = loadKeys();
   $('#kGemini').value = k.gemini; $('#kMaps').value = k.gmaps; $('#kUseG').checked = k.useGoogle || (!!k.gmaps && k.useGoogle !== false);
-  $('#kLevel').value = k.level;
+  $('#kLevel').value = k.level; $('#kHero').value = k.hero;
   $('#settings').showModal();
 });
 $('#settingsForm').addEventListener('submit', (e) => {
   if (e.submitter && e.submitter.value === 'cancel') return;
   const before = loadKeys();
-  saveKeys({ gemini: $('#kGemini').value.trim(), gmaps: $('#kMaps').value.trim(), useGoogle: $('#kUseG').checked, level: $('#kLevel').value });
+  saveKeys({ gemini: $('#kGemini').value.trim(), gmaps: $('#kMaps').value.trim(), useGoogle: $('#kUseG').checked, level: $('#kLevel').value, hero: $('#kHero').value });
   const after = loadKeys();
-  if (before.gmaps !== after.gmaps || before.useGoogle !== after.useGoogle) loadCity(G.cityId);
+  if (before.gmaps !== after.gmaps || before.useGoogle !== after.useGoogle || before.hero !== after.hero) loadCity(G.cityId);
 });
 
 for (const l of LEVELS) $('#kLevel').add(new Option(l, l));
@@ -234,6 +242,9 @@ function makeDialogueUI() {
     open(info, city, mission, done) {
       box.classList.add('show'); $('#hud').classList.add('talking');
       $('#dlgName').textContent = info.name;
+      const face = $('#dlgFace');
+      face.style.display = info.paper ? '' : 'none';
+      if (info.paper) face.src = 'characters/' + info.paper + '-face.webp';
       $('#dlgRole').textContent = info.role + (info.place && info.place.name ? ' · ' + info.place.name : '');
       $('#dlgLine').textContent = '…'; $('#dlgPhon').textContent = ''; $('#dlgTr').textContent = '';
       $('#dlgYou').textContent = ''; $('#dlgStatus').textContent = '';
