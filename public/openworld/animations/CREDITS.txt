@@ -1,0 +1,2 @@
+mixamo-library.glb : animations idle / walk / run / agree / headShake extraites (sans le maillage) de Xbot.glb,
+modèle d'exemple du dépôt three.js (examples/models/gltf/Xbot.glb, mouvements Mixamo).

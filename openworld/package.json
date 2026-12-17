@@ -1,0 +1,22 @@
+{
+  "name": "scheherazade-openworld",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shérazade 3D Open-World : exploration linguistique dans de vraies villes (Google Photorealistic 3D Tiles ou carte libre Overture), rendu animé, PNJ parlants (Gemini)",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "3d-tiles-renderer": "^0.5.5",
+    "@pixiv/three-vrm": "^3.6.1",
+    "postprocessing": "^6.39.6",
+    "three": "~0.187.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
