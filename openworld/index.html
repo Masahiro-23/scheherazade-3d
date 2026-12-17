@@ -44,7 +44,10 @@
   /* dialogue façon JRPG */
   #dialog { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translate(-50%, 130%); width: min(720px, calc(100vw - 24px)); background: linear-gradient(180deg, rgba(28, 20, 50, .92), rgba(18, 12, 34, .95)); border: 2px solid rgba(255, 211, 77, .7); border-radius: 18px; padding: 14px 16px 12px; transition: transform .35s cubic-bezier(.2,.9,.3,1.2); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
   #dialog.show { transform: translate(-50%, 0); }
-  #dlgHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  #dlgFace { position: absolute; left: 14px; top: -58px; width: 92px; height: 92px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; background: #fff6e6; border: 3px solid rgba(255, 211, 77, .9); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  #dialog:has(#dlgFace[style*="none"]) #dlgHead { padding-left: 0; }
+  #dialog:not(.show) #dlgFace { visibility: hidden; }
+  #dlgHead { display: flex; padding-left: 100px; align-items: baseline; gap: 10px; margin-bottom: 6px; }
   #dlgName { font-weight: 800; color: var(--gold); font-size: 17px; }
   #dlgRole { font-size: 12px; opacity: .7; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #closeDlg { background: none; border: 0; color: #fff; font-size: 22px; opacity: .8; }
@@ -113,7 +116,7 @@
 </div>
 
 <div id="dialog">
-  <div id="dlgHead"><span id="dlgName"></span><span id="dlgRole"></span><button id="closeDlg" aria-label="Terminer">✕</button></div>
+  <img id="dlgFace" alt="" /><div id="dlgHead"><span id="dlgName"></span><span id="dlgRole"></span><button id="closeDlg" aria-label="Terminer">✕</button></div>
   <div id="dlgMission"></div>
   <div id="dlgLine"></div>
   <div id="dlgPhon"></div>
@@ -138,6 +141,9 @@
     <input id="kMaps" type="password" autocomplete="off" placeholder="AIza… (Map Tiles API + Places API New)" />
     <small>Google demande un compte de facturation sur le projet Cloud pour Map Tiles, même dans la partie gratuite. Sans cette clé, le jeu utilise la carte libre (vrais bâtiments OpenStreetMap / Overture), gratuite.</small>
     <label><input id="kUseG" type="checkbox" /> Utiliser Google Maps 3D quand la clé fonctionne</label>
+    <label for="kHero">Ton héros</label>
+    <select id="kHero"><option value="dessin">Ton voyageur (dessin)</option><option value="3d">Personnage 3D animé</option></select>
+    <small>Si tu ajoutes models/hero.glb ou hero.vrm, c'est lui qui est utilisé.</small>
     <label for="kLevel">Ton niveau (les habitants s'adaptent)</label>
     <select id="kLevel"></select>
     <div class="row left"><button type="button" id="openNotebook">📒 Carnet de vocabulaire</button><button type="button" id="openDiag">🩺 Diagnostic des fichiers</button></div>

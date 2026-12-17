@@ -6,8 +6,9 @@
 //    Gemini -> réplique affichée (texte, phonétique, traduction) + lue à voix haute.
 import * as THREE from 'three';
 import { Character } from '../player/Character.js';
-import { MANIFEST } from '../assets/assetManifest.js';
-import { MISSIONS } from '../config.js';
+import { MANIFEST, firstOf } from '../assets/assetManifest.js';
+import { MISSIONS, LANGS } from '../config.js';
+import { PaperCharacter } from '../player/PaperCharacter.js';
 
 const TALK_R = 3;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -64,7 +65,7 @@ export class NPC {
   // un petit trajet de 3 à 7 m autour du commerce, seulement si le chemin est libre
   _pickTarget() {
     for (let i = 0; i < 6; i++) {
-      const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 4;
+      const a = Math.random() * Math.PI * 2, r = (this.info.guide ? 1 : 3) + Math.random() * (this.info.guide ? 2 : 4);
       const x = this.home.x + Math.cos(a) * r, z = this.home.z + Math.sin(a) * r;
       let ok = true;
       for (let s = 1; s <= 6 && ok; s++) {
@@ -79,17 +80,25 @@ export class NPC {
 
 // crée les PNJ de la ville devant les vrais commerces
 export async function spawnNPCs({ city, world, scene, onProgress }) {
-  const spots = pickSpots(world, city.npc.length);
+  const spots = pickSpots(world, city.npc);
   const npcs = [];
   for (let i = 0; i < city.npc.length; i++) {
     const info = { ...city.npc[i] };
     const spot = spots[i];
     info.place = spot.place;
-    const char = await Character.load({
-      urls: MANIFEST.npc.pattern(info.model),
-      fallbackUrl: MANIFEST.npc.fallback[info.fallback],
-      animBase: 'animations/', prefix: MANIFEST.npc.animPrefix, height: 1.68, clone: true,
-    });
+    // ton modèle 3D s'il existe (models/npc_<id>.glb|.vrm), sinon ta fiche dessinée, sinon un VRM de l'appli
+    let char = null;
+    const own = info.paper ? await firstOf(MANIFEST.npc.pattern('npc_' + info.paper)) : null;
+    if (!own && info.paper) {
+      try { char = await PaperCharacter.load({ id: info.paper, height: info.height, sideFaces: info.sideFaces }); char.setTint(city.tint || 0xffffff); } catch (e) { console.warn('dessin', info.paper, e); }
+    }
+    if (!char) {
+      char = await Character.load({
+        urls: own ? [own] : MANIFEST.npc.pattern(info.model || 'npc_' + info.paper),
+        fallbackUrl: MANIFEST.npc.fallback[info.fallback],
+        animBase: 'animations/', prefix: MANIFEST.npc.animPrefix, height: info.height || 1.68, clone: true,
+      });
+    }
     scene.add(char.root);
     npcs.push(new NPC(char, info, spot.pos, world));
     onProgress && onProgress((i + 1) / city.npc.length);
@@ -97,27 +106,38 @@ export async function spawnNPCs({ city, world, scene, onProgress }) {
   return npcs;
 }
 
-function pickSpots(world, n) {
+function pickSpots(world, npcs) {
   const sp = world.spawn;
   const out = [];
+  const taken = (pos) => out.some((o) => o && o.pos.distanceTo(pos) < 6);
   const places = [...(world.places || [])]
     .map((p) => ({ ...p, d: Math.hypot(p.x - sp.x, p.z - sp.z) }))
-    .filter((p) => p.d > 4 && p.d < 70)
+    .filter((p) => p.d > 5 && p.d < 90)
     .sort((a, b) => a.d - b.d);
-  for (const p of places) {
-    if (out.length >= n) break;
-    if (out.some((o) => o.pos.distanceTo(new THREE.Vector3(p.x, o.pos.y, p.z)) < 6)) continue;
-    const pos = world.walkable ? world.walkable(p.x, p.z, 6) : groundPoint(world, p.x, p.z);
-    if (pos) out.push({ pos, place: p });
+  const used = new Set();
+  const at = (x, z, r) => (world.walkable ? world.walkable(x, z, r) : groundPoint(world, x, z));
+  for (const info of npcs) {
+    let spot = null;
+    if (info.guide) {
+      // Shérazade t'attend à deux pas du départ
+      const pos = at(sp.x + 2.5, sp.z - 2.5, 6);
+      if (pos) spot = { pos, place: null };
+    } else {
+      // un vrai commerce du bon genre (café pour le maître du thé, marché pour l'épicier…), sinon le plus proche
+      const re = info.shop ? new RegExp(info.shop, 'i') : null;
+      const cands = places.filter((p) => !used.has(p) && (!re || re.test((p.cat || '') + ' ' + (p.type || '') + ' ' + (p.name || ''))));
+      for (const p of cands.concat(re ? places.filter((p) => !used.has(p)) : [])) {
+        const pos = at(p.x, p.z, 6);
+        if (pos && !taken(pos)) { spot = { pos, place: p }; used.add(p); break; }
+      }
+    }
+    for (let k = 0; !spot && k < 40; k++) {
+      const a = k * 2.4 + out.length, r = 6 + k * 0.8;
+      const pos = at(sp.x + Math.cos(a) * r, sp.z + Math.sin(a) * r, 4);
+      if (pos && !taken(pos)) spot = { pos, place: null };
+    }
+    out.push(spot || { pos: sp.clone().add(new THREE.Vector3(3 * out.length, 0, 3)), place: null });
   }
-  // pas assez de commerces trouvés : autour du point de départ
-  for (let k = 0; out.length < n && k < 40; k++) {
-    const a = k * 2.4, r = 6 + k * 0.8;
-    const x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r;
-    const pos = world.walkable ? world.walkable(x, z, 4) : groundPoint(world, x, z);
-    if (pos && !out.some((o) => o.pos.distanceTo(pos) < 5)) out.push({ pos, place: null });
-  }
-  while (out.length < n) out.push({ pos: sp.clone().add(new THREE.Vector3(3 * out.length, 0, 3)), place: null });
   return out;
 }
 function groundPoint(world, x, z) {
@@ -151,6 +171,10 @@ export class DialogueAgent {
 
   async start(npc, city) {
     if (this.active) return;
+    // les touristes et la guide parlent leur propre langue
+    const lang = npc.info.lang || city.lang, LG = LANGS[lang] || {};
+    city = { ...city, lang, langName: LG.name || city.langName, phonetic: LG.phonetic || city.phonetic, translateTo: LG.tr || city.translateTo, script: LG.script ?? '', cityLang: city.langName };
+    this.cityNpcs = city.npc || [];
     this.active = npc; this.city = city; this.history = [];
     npc.talking = true;
     const L = this.loco;
@@ -184,7 +208,7 @@ export class DialogueAgent {
     if (!this.SR) { this.ui.status('Micro vocal non disponible ici : écris ta réponse.'); this.ui.text.focus(); return; }
     speechSynthesis.cancel(); this.active.char.speaking = false;
     const rec = (this.rec = new this.SR());
-    rec.lang = this.city.lang; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.lang = this.city.lang === 'fr-SN' ? 'fr-FR' : this.city.lang; rec.interimResults = true; rec.maxAlternatives = 1;
     let final = '';
     this.ui.listening(true);
     rec.onresult = (e) => {
@@ -203,15 +227,15 @@ export class DialogueAgent {
   }
 
   systemPrompt(npc, city) {
-    const place = npc.info.place && npc.info.place.name ? ` Tu travailles à « ${npc.info.place.name} »${npc.info.place.type ? ' (' + npc.info.place.type + ')' : ''}, un vrai lieu de ce quartier.` : '';
+    const place = npc.info.place && npc.info.place.name && !npc.info.guide ? ` Tu travailles à « ${npc.info.place.name} »${npc.info.place.type ? ' (' + npc.info.place.type + ')' : ''}, un vrai lieu de ce quartier.` : '';
     const level = this.getLevel();
     const mission = MISSIONS[npc.info.mission] || MISSIONS.presenter;
     const known = loadNotebook().words.filter((w) => w.lang === city.lang).slice(-20).map((w) => w.word).join(', ');
     return `Tu es ${npc.info.name}, ${npc.info.role}, dans le quartier ${city.label} (vraie ville).${place}
 Un jeune voyageur (le joueur) apprend la langue locale en se promenant. Son niveau : ${level} (CECRL). Parle UNIQUEMENT en ${city.langName}, de façon naturelle, chaleureuse et vivante, comme dans la vraie vie, adaptée à son niveau (A1 : mots très simples, phrases de 5 à 8 mots ; C2 : langue riche et idiomatique). 1 à 2 phrases, puis une question pour le faire parler.
 Mission du joueur avec toi : ${mission}. Guide la conversation vers cette mission sans la dire. S'il fait des fautes, reformule correctement sa phrase dans ta réponse sans faire de cours.${known ? ' Mots déjà appris (réutilise-les) : ' + known + '.' : ''}
-Réponds en JSON :
-"reply" = ta réplique en ${city.langName}${city.lang === 'ar-MA' ? ' écrite en arabe' : city.lang === 'ja-JP' ? ' en japonais (kana/kanji)' : ''} ;
+${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, et tu lui apprends 1 ou 2 expressions utiles en ${city.cityLang} (avec leur prononciation) pour parler aux habitants. Les habitants de ce quartier : ${(this.cityNpcs || []).filter((n) => !n.guide).map((n) => n.name + ' (' + n.role + ')').join(', ')}.\n` : ''}Réponds en JSON :
+"reply" = ta réplique en ${city.langName}${city.script || ''} ;
 "phonetic" = ${city.phonetic} ;
 "translation" = traduction en ${city.translateTo} ;
 "mission_done" = true seulement quand le joueur a vraiment accompli la mission en ${city.langName} ;
@@ -225,12 +249,12 @@ Réponds en JSON :
     const key = this.getKey();
     let out;
     if (!key) {
-      out = offlineLine(city, this.history.length);
+      out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length);
       this.ui.status('Ajoute ta clé Gemini (⚙️) pour une vraie conversation.');
     } else {
       this.ui.thinking(true);
       try { out = await this.ask(key, npc, city); }
-      catch (e) { out = offlineLine(city, this.history.length); this.ui.status('Gemini : ' + e.message); }
+      catch (e) { out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length); this.ui.status('Gemini : ' + e.message); }
       this.ui.thinking(false);
     }
     if (this.active !== npc) return;
@@ -311,9 +335,17 @@ export function loadNotebook() {
 function saveNotebook(n) { try { localStorage.setItem(NB, JSON.stringify(n)); } catch (_) {} }
 function missionKey(npc, city) { return city.label + '|' + npc.info.name + '|' + npc.info.mission; }
 
+// Shérazade sans clé Gemini : elle présente les habitants du quartier
+function guideLine(city, npcs, i) {
+  const others = (npcs || []).filter((n) => !n.guide);
+  const n = others[Math.floor(i / 2) % Math.max(1, others.length)];
+  if (i === 0) return { reply: `Bienvenue à ${city.label} ! Ici, on parle ${city.cityLang}. Va dire bonjour aux habitants, je t'aide si tu bloques.`, phonetic: '', translation: '' };
+  return { reply: n ? `Va voir ${n.name}, ${n.role}. Les points roses sur la carte, ce sont les habitants.` : 'Promène-toi, les habitants sont les points roses sur la carte.', phonetic: '', translation: '' };
+}
+
 // sans clé Gemini : quelques répliques écrites pour que le jeu reste jouable
 function offlineLine(city, i) {
-  const L = {
+  const T = {
     'ar-MA': [
       { reply: 'السلام عليكم! مرحبا بيك فالسوق. شنو بغيتي؟', phonetic: 'salam 3alikoum ! merhba bik f souq. chnou bghiti ?', translation: 'Bonjour ! Bienvenue au souk. Qu\'est-ce que tu veux ?' },
       { reply: 'عندي توابل زوينين بزاف. بغيتي تشم الكمون؟', phonetic: '3endi twabel zwinin bezzaf. bghiti tchemm l-kamoun ?', translation: 'J\'ai de très belles épices. Tu veux sentir le cumin ?' },
@@ -329,6 +361,23 @@ function offlineLine(city, i) {
       { reply: '何かお探しですか？', phonetic: 'nanika osagashi desu ka?', translation: 'Vous cherchez quelque chose ?' },
       { reply: 'こちらは人気のお菓子ですよ。', phonetic: 'kochira wa ninki no okashi desu yo.', translation: 'Ceci est une friandise très populaire.' },
     ],
-  }[city.lang];
+    'en': [
+      { reply: 'Hi there! Lovely to meet you. Where are you from?', phonetic: 'haï zèr ! lov-li tou mit you. wèr ar you from ?', translation: 'Salut ! Ravi(e) de te rencontrer. Tu viens d\'où ?' },
+      { reply: 'Oh, how wonderful! Is it your first time here?', phonetic: 'o, haou wonn-deur-foul ! iz it yor feurst taïm hir ?', translation: 'Oh, c\'est génial ! C\'est ta première fois ici ?' },
+    ],
+    'de-DE': [
+      { reply: 'Grüß Gott! Schön, dich kennenzulernen. Woher kommst du?', phonetic: 'grüss gott ! cheun, dich kè-nenn-tsou-lèr-nenn. vo-hèr kommst dou ?', translation: 'Bonjour ! Ravi de te rencontrer. Tu viens d\'où ?' },
+    ],
+    'ar-TN': [
+      { reply: 'عسلامة! مرحبا بيك في سيدي بوسعيد. شنوة أحوالك؟', phonetic: '3aslema ! marhba bik fi sidi bou sa3id. chnouwa a7walek ?', translation: 'Salut ! Bienvenue à Sidi Bou Saïd. Comment ça va ?' },
+    ],
+    'ar-DZ': [
+      { reply: 'السلام! مرحبا بيك في القصبة. واش راك؟', phonetic: 'salam ! marhba bik fel qasba. wach rak ?', translation: 'Salut ! Bienvenue à la Casbah. Comment tu vas ?' },
+    ],
+    'fr-SN': [
+      { reply: 'Nanga def ? Ça veut dire « comment ça va ? » en wolof. Bienvenue à Sandaga !', phonetic: 'nan-ga dèf ? sa veu dir ko-man sa va an wo-lof', translation: 'How are you? That means « how are you? » in Wolof. Welcome to Sandaga!' },
+    ],
+  };
+  const L = T[city.lang] || T[city.lang.slice(0, 2)] || T['fr-FR'];
   return L[Math.floor(i / 2) % L.length];
 }

@@ -42,6 +42,20 @@ openworld/
     ui/Hud.js                 joystick, boutons, clavier, mini-carte
 ```
 
+## Tes personnages (dessins)
+
+Tes 23 fiches de personnage (Gemini) sont dans `public/characters/<id>-front|side|back|face.webp`, découpées
+sans fond. Dans la ville, chaque personnage est ton dessin posé comme une carte qui se tourne vers la caméra
+(technique des jeux 2,5D) : de face, de profil (miroir pour l'autre côté) ou de dos selon l'angle, avec un
+rebond de marche réglé sur la distance parcourue. Le visage s'affiche dans le panneau de dialogue.
+Le héros est ton voyageur (⚙️ > Ton héros pour passer au personnage 3D). Un `models/npc_<id>.glb|.vrm`
+(ex. `npc_tarik.glb`) remplace automatiquement le dessin par ton modèle 3D.
+
+Villes et habitants (Shérazade, la guide, est dans chaque ville et parle français) :
+Marrakech (Brahim, Tarik, Zineb, Rayan) · Paris (Manon, Lucas) · Tokyo (Kenji, Yuki, Emma en anglais) ·
+Sidi Bou Saïd (Fatima, Amm Habib, Yasmine) · Alger (Farid, Amira, Lalla Khadija) · Dakar (Souleymane, Moussa) ·
+Munich (Lukas, Dieter) · Londres (Beatrice, Chloe en anglais américain).
+
 ## Ce qui marche sans rien fournir
 
 - **Carte** : sans clé Google Maps, la carte libre (vraies empreintes de bâtiments et vraies rues du quartier,
