@@ -18,6 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Google API calls go straight to the network
+  if (url.pathname.includes('/openworld/')) return; // le jeu Open-World a ses propres fichiers
   if (/\.(vrm|glb)$/.test(url.pathname) || /\/(thumbs|portraits|decors|sounds)\//.test(url.pathname)) {
     // characters, portraits and scenery: cache first, they never change for a given name
     e.respondWith(caches.open('sz3d-models').then(async (c) => {

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1b1430" />
+<title>Shérazade 3D · Open-World</title>
+<link rel="icon" href="../icons/icon-192.png" />
+<style>
+  :root { --ui: rgba(20, 16, 36, .62); --line: rgba(255,255,255,.22); --gold: #ffd34d; --txt: #fff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1430; color: var(--txt); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  /* mini-carte ronde en haut à gauche */
+  #mapWrap { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 132px; height: 132px; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 4px 18px rgba(0,0,0,.35), inset 0 0 0 2px rgba(0,0,0,.25); overflow: hidden; background: var(--ui); }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #modeTag { position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 140px); font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--ui); border: 1px solid var(--line); width: 132px; text-align: center; }
+  /* ville + réglages en haut à droite */
+  #topRight { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; }
+  #city { appearance: none; font: 600 14px system-ui; color: #fff; background: var(--ui); border: 1px solid var(--line); border-radius: 99px; padding: 10px 16px; backdrop-filter: blur(6px); }
+  #city option { color: #000; }
+  #gear { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--ui); color: #fff; font-size: 19px; }
+  /* joystick analogique */
+  #stick { position: absolute; left: calc(max(24px, env(safe-area-inset-left)) + 8px); bottom: calc(max(24px, env(safe-area-inset-bottom)) + 8px); width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04) 70%); border: 2px solid rgba(255,255,255,.35); touch-action: none; display: grid; place-items: center; }
+  #knob { width: 62px; height: 62px; border-radius: 50%; background: rgba(255,255,255,.82); box-shadow: 0 3px 12px rgba(0,0,0,.35); pointer-events: none; transition: transform .05s; }
+  /* 3 boutons à droite */
+  #btns { position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 6px); bottom: calc(max(24px, env(safe-area-inset-bottom)) + 6px); width: 190px; height: 190px; }
+  .rb { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); background: var(--ui); color: #fff; font: 700 12px system-ui; display: grid; place-items: center; backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,.3); touch-action: none; }
+  .rb .ic { font-size: 24px; line-height: 1; display: block; }
+  .rb:active { transform: scale(.93); }
+  #jumpBtn { right: 0; bottom: 0; width: 86px; height: 86px; }
+  #runBtn { right: 100px; bottom: 0; width: 70px; height: 70px; }
+  #runBtn.on { background: rgba(63, 208, 255, .55); border-color: #3fd0ff; }
+  #talkBtn { right: 8px; bottom: 102px; width: 78px; height: 78px; background: linear-gradient(160deg, #ffb347, #ff6b8b); border-color: #fff; opacity: 0; transform: scale(.6); pointer-events: none; transition: opacity .2s, transform .2s; }
+  #talkBtn.show { opacity: 1; transform: scale(1); pointer-events: auto; animation: pulse 1.6s infinite; }
+  #talkName { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; text-shadow: 0 1px 3px #000; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(255, 179, 71, .0), 0 0 22px rgba(255,140,90,.8); } }
+  #hud.talking #stick, #hud.talking #btns { opacity: 0; pointer-events: none; }
+  /* attributions de la carte (obligatoires) */
+  #attrBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(4px, env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: center; font-size: 10px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px #000; pointer-events: none; max-width: 60vw; }
+  #gLogo { height: 16px; }
+  /* dialogue façon JRPG */
+  #dialog { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translate(-50%, 130%); width: min(720px, calc(100vw - 24px)); background: linear-gradient(180deg, rgba(28, 20, 50, .92), rgba(18, 12, 34, .95)); border: 2px solid rgba(255, 211, 77, .7); border-radius: 18px; padding: 14px 16px 12px; transition: transform .35s cubic-bezier(.2,.9,.3,1.2); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #dialog.show { transform: translate(-50%, 0); }
+  #dlgHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  #dlgName { font-weight: 800; color: var(--gold); font-size: 17px; }
+  #dlgRole { font-size: 12px; opacity: .7; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #closeDlg { background: none; border: 0; color: #fff; font-size: 22px; opacity: .8; }
+  #dlgLine { font-size: 21px; line-height: 1.35; min-height: 1.4em; }
+  #dlgPhon { font-size: 14px; color: #9fe3ff; font-style: italic; margin-top: 4px; }
+  #dlgTr { font-size: 14px; opacity: .75; margin-top: 2px; display: none; }
+  #dialog.showTr #dlgTr { display: block; }
+  #dlgMission { font-size: 12px; color: #ffd34d; margin-bottom: 4px; } #dlgMission.done { color: #9dff9d; }
+  #dlgWords { font-size: 13px; color: #ffe9a8; max-height: 0; overflow: hidden; transition: max-height .3s; } #dlgWords.show { max-height: 60px; margin-top: 6px; }
+  #dlgTools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #dlgTools button { flex: 1; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: #fff; font: 600 12px system-ui; }
+  #dlgYou { font-size: 14px; margin-top: 8px; color: #c8ffb0; } #dlgYou.interim { opacity: .6; }
+  #dlgStatus { font-size: 12px; color: #ffb3a0; min-height: 1em; margin-top: 4px; }
+  #dialog.thinking #dlgLine::after { content: ' …'; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  #dlgForm { display: flex; gap: 8px; margin-top: 10px; }
+  #dlgText { flex: 1; min-width: 0; font: 15px system-ui; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: #fff; user-select: text; -webkit-user-select: text; }
+  #micBtn { width: 54px; height: 44px; border-radius: 12px; border: 0; background: linear-gradient(160deg, #ffb347, #ff6b8b); font-size: 20px; }
+  #micBtn.on { background: #ff3b5c; animation: pulse 1s infinite; }
+  /* chargement */
+  #loading { position: fixed; inset: 0; display: none; place-items: center; background: radial-gradient(circle at 50% 40%, #3b2a6b, #140e26); z-index: 10; }
+  #loading.show { display: grid; }
+  #loading .box { text-align: center; width: min(320px, 80vw); }
+  #loading h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .5px; }
+  #loading p { opacity: .8; margin: 0 0 16px; font-size: 14px; }
+  #loadTrack { height: 6px; border-radius: 9px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #loadBar { height: 100%; width: 0; background: linear-gradient(90deg, #ffd34d, #ff6b8b); transition: width .3s; }
+  #toast { position: fixed; top: 70px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: .3s; background: rgba(0,0,0,.75); padding: 10px 16px; border-radius: 12px; font-size: 13px; max-width: 90vw; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  dialog#settings { border: 1px solid var(--line); border-radius: 18px; background: #1f1838; color: #fff; width: min(460px, 92vw); padding: 18px; }
+  dialog#settings::backdrop { background: rgba(0,0,0,.5); }
+  #settings label { display: block; font-size: 13px; margin: 12px 0 4px; opacity: .85; }
+  #settings input[type=password], #settings input[type=text] { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: #fff; font: 14px system-ui; user-select: text; }
+  #settings small { display: block; opacity: .6; font-size: 11px; margin-top: 4px; line-height: 1.4; }
+  #settings .row, .sheet .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  #settings .row.left { justify-content: flex-start; } #settings .row.left button { background: rgba(255,255,255,.12); color: #fff; }
+  #settings select { width: 100%; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.07); color: #fff; border: 1px solid var(--line); font: 14px system-ui; } #settings select option { color: #000; }
+  dialog.sheet { border: 1px solid var(--line); border-radius: 18px; background: #1f1838; color: #fff; width: min(560px, 94vw); max-height: 86vh; padding: 18px; }
+  dialog.sheet::backdrop { background: rgba(0,0,0,.5); } .sheet small { display: block; opacity: .65; font-size: 12px; margin: 4px 0 8px; }
+  .sheet button { padding: 10px 16px; border-radius: 10px; border: 0; font: 600 14px system-ui; background: var(--gold); }
+  .muted { opacity: .65; font-size: 13px; }
+  .nbRow { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); } .nbRow b { font-size: 17px; } .nbRow i { color: #9fe3ff; font-size: 13px; } .nbRow small { opacity: .5; font-size: 11px; grid-column: 1 / -1; margin: 0; }
+  .sheet h4 { margin: 14px 0 4px; font-size: 13px; color: var(--gold); }
+  .dRow { display: grid; grid-template-columns: 22px 1fr; gap: 0 6px; font-size: 13px; padding: 3px 0; } .dRow code { font-size: 12px; word-break: break-all; } .dRow small { grid-column: 2; margin: 0; } .dRow.ok small { display: none; }
+  #settings button { padding: 10px 16px; border-radius: 10px; border: 0; font: 600 14px system-ui; }
+  #settings button[value=ok] { background: var(--gold); }
+  @media (max-height: 480px) { #mapWrap { width: 100px; height: 100px; } #modeTag { top: calc(max(12px, env(safe-area-inset-top)) + 106px); width: 100px; } #stick { width: 124px; height: 124px; } #btns { transform: scale(.85); transform-origin: right bottom; } #dlgLine { font-size: 18px; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="mapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
+  <div id="modeTag">…</div>
+  <div id="topRight">
+    <select id="city" aria-label="Ville"></select>
+    <button id="gear" aria-label="Réglages">⚙️</button>
+  </div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns">
+    <button class="rb" id="talkBtn"><span><span class="ic">💬</span>Parler</span><span id="talkName"></span></button>
+    <button class="rb" id="runBtn"><span><span class="ic">🏃</span>Courir</span></button>
+    <button class="rb" id="jumpBtn"><span><span class="ic">⤴︎</span>Sauter</span></button>
+  </div>
+  <div id="attrBar"><img id="gLogo" alt="Google" style="display:none" /><span id="attr"></span></div>
+</div>
+
+<div id="dialog">
+  <div id="dlgHead"><span id="dlgName"></span><span id="dlgRole"></span><button id="closeDlg" aria-label="Terminer">✕</button></div>
+  <div id="dlgMission"></div>
+  <div id="dlgLine"></div>
+  <div id="dlgPhon"></div>
+  <div id="dlgTr"></div>
+  <div id="dlgWords"></div>
+  <div id="dlgTools"><button type="button" id="slowBtn">🐢 Lentement</button><button type="button" id="repeatBtn">🔁 Répéter</button><button type="button" id="trBtn">🌐 Traduire</button></div>
+  <div id="dlgYou"></div>
+  <div id="dlgStatus"></div>
+  <form id="dlgForm"><input id="dlgText" autocomplete="off" /><button type="button" id="micBtn" aria-label="Parler au micro">🎤</button></form>
+</div>
+
+<div id="loading" class="show"><div class="box"><h1>Shérazade 3D · Open-World</h1><p id="loadText">Chargement…</p><div id="loadTrack"><div id="loadBar"></div></div></div></div>
+<div id="toast"></div>
+
+<dialog id="settings">
+  <form id="settingsForm" method="dialog">
+    <b>Réglages</b>
+    <label for="kGemini">Clé Gemini (conversations vocales)</label>
+    <input id="kGemini" type="password" autocomplete="off" placeholder="AIza…" />
+    <small>La même que dans l'appli Shérazade 3D. Gratuite sur aistudio.google.com, sans carte bancaire.</small>
+    <label for="kMaps">Clé Google Maps (ville en 3D photoréaliste)</label>
+    <input id="kMaps" type="password" autocomplete="off" placeholder="AIza… (Map Tiles API + Places API New)" />
+    <small>Google demande un compte de facturation sur le projet Cloud pour Map Tiles, même dans la partie gratuite. Sans cette clé, le jeu utilise la carte libre (vrais bâtiments OpenStreetMap / Overture), gratuite.</small>
+    <label><input id="kUseG" type="checkbox" /> Utiliser Google Maps 3D quand la clé fonctionne</label>
+    <label for="kLevel">Ton niveau (les habitants s'adaptent)</label>
+    <select id="kLevel"></select>
+    <div class="row left"><button type="button" id="openNotebook">📒 Carnet de vocabulaire</button><button type="button" id="openDiag">🩺 Diagnostic des fichiers</button></div>
+    <div class="row"><button value="cancel" formnovalidate>Annuler</button><button value="ok">Enregistrer</button></div>
+  </form>
+</dialog>
+<dialog id="notebook" class="sheet"><form method="dialog"><b>📒 Carnet de vocabulaire</b> <small id="nbMissions"></small><div id="nbList"></div><div class="row"><button value="ok">Fermer</button></div></form></dialog>
+<dialog id="diag" class="sheet"><form method="dialog"><b>🩺 Diagnostic des fichiers</b><small>Ce qui manque est remplacé par un autre vrai modèle ou n'est pas affiché, jamais par des cubes. Dépose tes fichiers dans public/models, public/animations, public/props.</small><div id="diagList"></div><div class="row"><button value="ok">Fermer</button></div></form></dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

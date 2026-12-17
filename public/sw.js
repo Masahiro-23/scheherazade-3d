@@ -1,6 +1,6 @@
 // Offline cache: the app opens instantly, the 3D characters are downloaded only once.
-const VERSION = 'sz3d-202612161634';
-const SHELL = ['./', 'index.html', 'app.js?v=202612161634', 'style.css?v=202612161634', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
+const VERSION = 'sz3d-202612172026';
+const SHELL = ['./', 'index.html', 'app.js?v=202612172026', 'style.css?v=202612172026', 'worklets.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'models/scheherazade.vrm'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -18,6 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Google API calls go straight to the network
+  if (url.pathname.includes('/openworld/')) return; // le jeu Open-World a ses propres fichiers
   if (/\.(vrm|glb)$/.test(url.pathname) || /\/(thumbs|portraits|decors|sounds)\//.test(url.pathname)) {
     // characters, portraits and scenery: cache first, they never change for a given name
     e.respondWith(caches.open('sz3d-models').then(async (c) => {
