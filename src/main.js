@@ -121,7 +121,9 @@ function applyLook() {
 }
 const usesPicture = (def) => !!(def && def.img && (def.no3d || !S.as3d[def.id]));
 // which of Hakim's pictures the character wears (several pictures = several outfits)
-function picId(def) { return def.id; }
+// the picture shown for a character: Louis's first picture was a plain blue hologram, his coloured one is used instead
+const PIC_MAIN = { louis: 'louis2' };
+function picId(def) { return PIC_MAIN[def.id] || def.id; }
 // clothes colours ('orig' = as drawn / as designed, or any '#rrggbb' from the colour picker)
 const GARMENT_COLORS = [
   ['orig', 'D’origine', null], ['bleu', 'Bleu nuit', '#1f3f9a'], ['ciel', 'Bleu ciel', '#5fb2ee'], ['vert', 'Émeraude', '#16956b'],
@@ -696,7 +698,7 @@ async function renderSettings() {
     for (const id of ids) {
       const c = CHARACTERS[id];
       const kind = c.kind || (c.age === 'child' ? (c.base === 'f' ? 'fille' : 'garçon') : (c.base === 'f' ? 'femme' : 'homme'));
-      grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + id + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
+      grid.appendChild(tile({ label: c.name, sub: COUNTRIES[c.country].label + ' · ' + kind, img: asset('thumbs/' + picId(c) + '.webp'), flag: COUNTRIES[c.country].flag, pressed: S.character === id, onClick: () => pickCharacter(id) }));
     }
   }
   if (hasCustom && !cont) grid.appendChild(tile({ label: (customChar && customChar.name) || 'Mon personnage', sub: 'Importé', icon: '★', pressed: S.character === 'custom', onClick: () => pickCharacter('custom') }));
@@ -722,7 +724,7 @@ async function renderSettings() {
   const dg = $('decorGrid'); dg.textContent = '';
   for (const d of DECORS) {
     const label = d.id === 'nuit' && pic ? 'Salle d’origine' : d.label;
-    const img = asset(d.file ? 'thumbs/decor-' + d.id + '.webp' : pic ? 'thumbs/' + def.id + '.webp' : null);
+    const img = asset(d.file ? 'thumbs/decor-' + d.id + '.webp' : pic ? 'thumbs/' + picId(def) + '.webp' : null);
     dg.appendChild(tile({ label, img, icon: '✦', pressed: S.decor === d.id, onClick: () => { if (S.decor === d.id) return; S.decor = d.id; save(); applyDecor(); if (usesPicture(currentChar())) loadCharacter(); renderSettings(); } }));
   }
   $('decorDim').value = S.decorDim;
@@ -832,7 +834,7 @@ function setFP(on) {
   $('fpBtn').setAttribute('aria-pressed', S.fp ? 'true' : 'false');
   $('fpToggle').checked = S.fp;
   const def = currentChar();
-  if (usesPicture(def) && wasCut !== ((decorId() !== 'nuit' || S.fp) && !!CUTOUTS[def.id])) loadCharacter();
+  if (usesPicture(def) && wasCut !== ((decorId() !== 'nuit' || S.fp) && !!CUTOUTS[picId(def)])) loadCharacter();
   if (S.fp && S.fpTips < 3) {
     S.fpTips++; save();
     toast(matchMedia('(pointer: fine)').matches
@@ -1079,7 +1081,7 @@ function renderScenes() {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'scard';
       const best = progress.best[sc.id];
-      b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + sc.char + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span><span class="defis">🎯 ${sm(sc).length} défis au niveau ${S.level}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
+      b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + (CHARACTERS[sc.char] ? picId(CHARACTERS[sc.char]) : sc.char) + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span><span class="defis">🎯 ${sm(sc).length} défis au niveau ${S.level}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
       b.addEventListener('click', () => startScene(sc.id));
       sec.appendChild(b);
     }

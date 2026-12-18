@@ -204,7 +204,7 @@ export const VOICES = [
 // Several of Hakim's pictures for the same character: chosen in the Outfits tab like clothes.
 export const PIC_VARIANTS = {
   hedi: [['hedi', 'Gilet bordeaux'], ['hedi2', 'Gilet brodé']],
-  louis: [['louis', 'Hologramme bleu'], ['louis2', 'Marinière en couleurs']],
+  louis: [['louis2', 'Marinière en couleurs'], ['louis', 'Hologramme bleu']],
   yukito: [['yukito', 'Kimono'], ['yukito2', 'Kimono, autre version']],
   sakura: [['sakura', 'Kimono rose'], ['sakura2', 'Kimono, autre version']],
   javier: [['javier', 'Costume andalou'], ['javier2', 'Costume, autre version']],
