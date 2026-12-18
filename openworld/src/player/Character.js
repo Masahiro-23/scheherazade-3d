@@ -205,7 +205,8 @@ export class Character {
       if (own && prop === 'position' && node !== 'mixamorigHips') return false;
       return true;
     });
-    return ok.length > clip.tracks.length * 0.5 ? new THREE.AnimationClip(clip.name, clip.duration, ok) : null;
+    const matched = clip.tracks.filter((t) => names.has(t.name.split('.')[0])).length;
+    return matched > clip.tracks.length * 0.5 ? new THREE.AnimationClip(clip.name, clip.duration, ok) : null;
   }
 
   // anti-patinage : vitesse au sol du clip = vitesse du pied le plus bas (pied d'appui) qui recule
