@@ -65,9 +65,10 @@ export function dress(char, id) {
   let cid = L.costume;
   if (L.spec) {
     cid = 'ow_' + id;
-    const spec = { label: id, hats: [], ...L.spec };
-    // le modèle Samir est pieds nus sous sa combinaison : chaussures de la couleur de la planche
-    if (L.base === 'm' && !spec.boots) spec.boots = { color: L.shoes || 0x5a3418 };
+    // seulement les tissus repeints sur le vrai modèle : plus aucune pièce ajoutée (robe en panneaux,
+    // sacoche, bottes, chapeaux) qui donnait un aspect « en cubes » que Hakim n'aime pas
+    const { top, bottom, paint, stride } = L.spec;
+    const spec = { label: id, hats: [], top, bottom, paint, stride };
     COSTUMES[cid] = { [L.base]: spec };
   }
   try {

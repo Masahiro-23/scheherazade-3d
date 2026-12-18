@@ -91,6 +91,9 @@ export class GoogleMaps3D {
       await new Promise((r) => setTimeout(r, 120));
     }
     this.spawn = this.findSpawn();
+    // Google n'a pas de relief (bâtiments) partout : dans certaines médinas il n'y a que le sol satellite.
+    // Pas de façades autour du joueur => on prend la carte libre du quartier à la place.
+    if (!this.hasBuildings()) throw new Error('Google 3D n\'a pas encore ce quartier en relief');
     try { this.places = await this.fetchPlaces(); } catch (e) { console.warn('Places', e); this.places = []; }
   }
 
@@ -105,6 +108,17 @@ export class GoogleMaps3D {
       }
     }
     return new THREE.Vector3(0, 0, 0);
+  }
+
+  hasBuildings() {
+    const y0 = this.spawn.y;
+    let tall = 0;
+    for (const r of [12, 25, 40]) for (let a = 0; a < 12; a++) {
+      const x = this.spawn.x + Math.cos(a / 12 * Math.PI * 2) * r, z = this.spawn.z + Math.sin(a / 12 * Math.PI * 2) * r;
+      const h = this._cast(x, z, y0 + 300);
+      if (h !== null && h - y0 > 4) tall++;
+    }
+    return tall >= 3;
   }
 
   _cast(x, z, from) {

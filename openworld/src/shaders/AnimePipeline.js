@@ -147,13 +147,14 @@ export class AnimePipeline {
     u.get('shadowTint').value.set(...L.shadowTint);
     u.get('inkColor').value.set(L.ink);
     u.get('lumaEdge').value = kind === 'google' ? 0.38 : 0.95; // carte libre : façades déjà encrées à la main
-    u.get('normalEdge').value = kind === 'google' ? 0.9 : 0.6;
+    u.get('normalEdge').value = kind === 'google' ? 0.35 : 0.6; // maillage photo Google bosselé : peu de traits d'après les normales
     // décor peint : le rendu anime ne touche que les personnages (encre, aplats), pas la peinture
     const painted = kind === 'painted';
     u.get("keepBackground").value = painted ? 2 : 0; // décor peint : tout est déjà dessiné (peinture, héros, habitants), rien à retoucher
     if (painted) { u.get('saturation').value = 1.08; u.get('lumaEdge').value = 0.45; u.get('normalEdge').value = 0.5; u.get('inkColor').value.set(0x2a1a22); }
-    const b = !painted && L.bloom > 0;
-    this.bloom.intensity = painted ? 0 : L.bloom;
+    const noBloom = painted || kind === 'google'; // les photos Google « brillaient » avec le halo
+    const b = !noBloom && L.bloom > 0;
+    this.bloom.intensity = noBloom ? 0 : L.bloom;
     if (b !== this.hasBloom) this._build(b);
   }
   setSize(w, h) { this.composer.setSize(w, h); }
