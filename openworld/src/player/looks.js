@@ -15,7 +15,9 @@ const paintM = (sleeve, legs, trousers) => ({ m: { body_bake: suit(sleeve, legs)
 
 // base, peau, cheveux, puis la tenue (mêmes clés que les costumes de l'appli)
 export const LOOKS = {
-  voyageur: { base: 'm', skin: 'tan', hair: '#1c1a19', costume: 'voyageur' },
+  // héros : comme sur l'illustration de Hakim (tunique bleu nuit à galons dorés, manches crème,
+  // ceinture beige, pantalon sombre, bottes et sacoche en cuir)
+  voyageur: { base: 'm', skin: 'tan', hair: '#16130f', shoes: 0x7a4a26, spec: { top: { pattern: 'traveler', a: '#283250', b: '#1a2036', c: '#c9a45a' }, bottom: { pattern: 'plain', a: '#2c2c30' }, skirt: { fabric: { pattern: 'traveler', a: '#283250', b: '#1a2036', c: '#c9a45a' }, len: 'knee', flare: 1.18, raise: 0.03, rep: 1, topScale: 1.06 }, sash: { color: 0xc8a878, h: 0.05, raise: 0.03 }, satchel: {}, boots: { color: 0x7a4a26 }, paint: paintM('#e8dcc0', '#2c2c30', '#2c2c30'), stride: 0.75 } },
   sherazade: { base: 'f', skin: 'olive', hair: '#2a1d16', spec: { top: { pattern: 'traveler', a: '#26336c', b: '#f1e8d4', c: '#d6b25a' }, skirt: { fabric: { pattern: 'traveler', a: '#26336c', b: '#f1e8d4', c: '#d6b25a' }, len: 'calf', flare: 1.35, rep: 1 }, sash: { color: 0x6b4022, h: 0.035 }, scarf: { color: 0xe9dcc0, big: true }, satchel: {}, boots: {}, stride: 0.55 } },
   // Marrakech
   epicier: { base: 'm', shoes: 0xd8b040, skin: 'tan', hair: '#1a1614', spec: { top: { pattern: 'gold', a: '#d18a2c', c: '#f0d79a' }, bottom: { pattern: 'plain', a: '#c9802a' }, skirt: { fabric: { pattern: 'gold', a: '#d18a2c', c: '#f0d79a' }, len: 'ankle', flare: 1.35, raise: 0.05, rep: 1 }, sash: { color: 0x7a4a24, h: 0.04 }, satchel: {}, hats: [['turban', { color: 0xf1ead8 }]], paint: paintM('#d18a2c', '#c9802a'), stride: 0.5 } },

@@ -9,6 +9,10 @@ import { OpenMap } from './world/OpenMap.js';
 import { AnimePipeline, makeLights, makeSky } from './shaders/AnimePipeline.js';
 import { Character } from './player/Character.js';
 import { PaperCharacter } from './player/PaperCharacter.js';
+import { PuppetCharacter } from './player/PuppetCharacter.js';
+import { setEndpointForTests } from '../../src/live.js';
+// tests automatiques : faux serveur Gemini Live (?mockws=ws://…)
+{ const q = new URLSearchParams(location.search); if (q.get('mockws')) setEndpointForTests(q.get('mockws'), q.get('mockapi')); }
 import { firstOf } from './assets/assetManifest.js';
 import { Locomotion } from './player/Locomotion.js';
 import { spawnNPCs, nearestNPC, DialogueAgent, loadNotebook } from './npc/DialogueAgent.js';
@@ -111,7 +115,11 @@ async function loadCity(id) {
   // ton hero.glb/.vrm s'il existe ; sinon le voyageur en 3D animé (ou dessiné, au choix dans ⚙️)
   let hero = null;
   const ownHero = await firstOf(MANIFEST.hero.files);
-  if (!ownHero && keys.hero === 'dessin') {
+  // décor peint : le héros est celui de ton illustration, découpé et animé (pas un modèle 3D)
+  if (!ownHero && city.painted) {
+    try { hero = await PuppetCharacter.load(); } catch (e) { console.warn('héros peint', e); }
+  }
+  if (!hero && !ownHero && keys.hero === 'dessin') {
     try { hero = await PaperCharacter.load(HERO_PAPER); hero.setTint(city.tint || 0xffffff); } catch (e) { console.warn('voyageur', e); }
   }
   if (!hero) hero = await Character.load({ urls: MANIFEST.hero.files, fallbackUrl: MANIFEST.hero.fallback, animBase: 'animations/', height: HERO_PAPER.height, look: HERO_PAPER.id, fitHeight: true });
@@ -122,7 +130,7 @@ async function loadCity(id) {
   G.loco = loco; dialogue.loco = loco;
 
   // 3. les habitants, devant les vrais commerces
-  G.npcs = await spawnNPCs({ city, world, scene, style: keys.hero, onProgress: (p) => showLoading(true, 'Les habitants…', 0.65 + p * 0.3) });
+  G.npcs = await spawnNPCs({ city, world, scene, style: city.painted ? 'dessin' : keys.hero, onProgress: (p) => showLoading(true, 'Les habitants…', 0.65 + p * 0.3) });
   // 4. décors et circulation (seulement avec de vrais modèles de public/props/)
   if (!city.painted) {
     G.life = new StreetLife({ scene, world, city, cityId: id });
@@ -161,8 +169,7 @@ function frame() {
   if (input.consume('talkPressed') && near) dialogue.start(near, G.city);
   minimap.draw(p, G.loco.yaw, G.npcs, near);
   if (G.world.kind === 'google' && (frame.n = (frame.n || 0) + 1) % 60 === 0) showAttribution(G.world);
-  if (G.world && G.world.kind === 'painted') renderer.render(G.scene, camera); // la peinture reste telle quelle
-  else pipeline.render(dt);
+  pipeline.render(dt);
 }
 requestAnimationFrame(frame);
 

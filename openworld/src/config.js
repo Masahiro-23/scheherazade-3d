@@ -62,7 +62,7 @@ export const CITIES = {
   tokyopeint: {
     label: 'Tokyo · carrefour (décor peint)', flag: '🎨',
     lat: 35.6595, lon: 139.7004, geo: 'shibuya', lang: 'ja-JP',
-    sky: [0xff8a5a, 0x232f6e], fog: 0x6e5a7e, fogNear: 400, fogFar: 4000, tint: 0xffe6dc,
+    sky: [0xff8a5a, 0x232f6e], fog: 0x6e5a7e, fogNear: 400, fogFar: 4000, tint: 0xe4d0d6,
     palette: { wall: [0xd8d2da], roof: 0x6d7588, ground: 0x4a4a52, road: 0x4a4a52 },
     sun: { color: 0xffb070, intensity: 1.9, dir: [-0.7, 1.0, 0.8] }, hemi: 0.95,
     painted: {
