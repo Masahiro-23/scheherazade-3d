@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { toonRamp } from '../shaders/AnimePipeline.js';
+import { STYLE_OF, facadeMaterial, facadeAtlas, GROUND_OF, groundTex, roadTex, zebraTex } from './Facades.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -56,50 +57,106 @@ export class OpenMap {
       if (!m.isMesh) return;
       let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
       if (g.index) g = g.toNonIndexed();
-      const wall = walls[hash(m.name || String(geos.length)) % walls.length];
-      const n = g.attributes.normal, cnt = g.attributes.position.count, col = new Float32Array(cnt * 3);
-      for (let i = 0; i < cnt; i++) {
-        const c = n.getY(i) > 0.7 ? roof : wall;
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      const hb = hash(m.name || String(geos.length));
+      const wall = walls[hb % walls.length];
+      const n = g.attributes.normal, p = g.attributes.position, cnt = p.count, col = new Float32Array(cnt * 3);
+      const fuv = new Float32Array(cnt * 2), fac = new Float32Array(cnt);
+      // façade peinte : u = distance le long du mur (normale de la face), v = hauteur
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c3 = new THREE.Vector3(), fn = new THREE.Vector3();
+      for (let t = 0; t + 2 < cnt; t += 3) {
+        a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1); c3.fromBufferAttribute(p, t + 2);
+        fn.subVectors(c3, b).cross(a.clone().sub(b)).normalize();
+        const isRoof = Math.abs(fn.y) > 0.7;
+        const L = Math.hypot(fn.x, fn.z) || 1, tx = -fn.z / L, tz = fn.x / L;
+        for (let k = 0; k < 3; k++) {
+          const i = t + k, cc = isRoof ? roof : wall;
+          col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+          const px = p.getX(i) + this.ox, pz = p.getZ(i) + this.oz;
+          fuv[i * 2] = px * tx + pz * tz; fuv[i * 2 + 1] = p.getY(i);
+          fac[i] = isRoof ? -1 : hb % 4;
+        }
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+      g.setAttribute('fuv', new THREE.BufferAttribute(fuv, 2));
+      g.setAttribute('fac', new THREE.BufferAttribute(fac, 1));
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'fuv', 'fac'].includes(k)) g.deleteAttribute(k);
       geos.push(g);
     });
     const merged = mergeGeometries(geos, false);
     merged.translate(this.ox, 0, this.oz);
     merged.computeBoundsTree();
-    const bmat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() });
+    const style = (this.style = STYLE_OF[id] || 'medina');
+    // brique / béton (Londres, Tokyo) : la peinture couvre tout le mur, l'enduit de palette ne se voit pas
+    const bmat = facadeMaterial(style, toonRamp());
     const buildings = new THREE.Mesh(merged, bmat);
     buildings.castShadow = buildings.receiveShadow = true;
     this.group.add(buildings);
     this.collision.push(buildings);
 
     // 2. sol + rubans de rues (géométrie construite depuis les tracés réels)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.R * 2 + 400, this.R * 2 + 400), new THREE.MeshToonMaterial({ color: P.ground, gradientMap: toonRamp() }));
+    const gsize = this.R * 2 + 400;
+    const gtex = groundTex(GROUND_OF[style] || 'cobble', P.ground).clone();
+    gtex.needsUpdate = true; gtex.repeat.set(gsize / 4, gsize / 4);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(gsize, gsize), new THREE.MeshToonMaterial({ map: gtex, gradientMap: toonRamp() }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(this.ox, 0, this.oz); ground.receiveShadow = true;
     this.group.add(ground);
     this.ground = ground;
-    const pos = [];
+    // rues : asphalte avec lignes pour les voitures, dalles / pavés pour les piétons (souk : tout piéton)
+    const FOOT = /footway|pedestrian|steps|path|cycleway|track/;
+    const parts = { car: { pos: [], uv: [] }, foot: { pos: [], uv: [] } };
+    const nodes = new Map(); const key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
     this.roads = [];
     for (const s of doc.segments) {
       if (s.kind !== 'road') continue;
       const w = (SUB_W[s.sub] || WALK_W[s.cls] || 3) * (s.cls === 'footway' || s.cls === 'pedestrian' ? 0.8 : 0.7);
       const pts = s.pts.map(([x, z]) => [x + this.ox, z + this.oz]);
       this.roads.push({ pts, w, cls: s.cls });
+      const kind = style !== 'medina' && style !== 'sidibou' && !FOOT.test(s.cls) && !s.sub ? 'car' : 'foot';
+      const R0 = parts[kind];
+      let along = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
         const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
-        pos.push(ax + nx, 0, az + nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz, ax + nx, 0, az + nz, bx - nx, 0, bz - nz, ax - nx, 0, az - nz);
+        const v0 = along / 8, v1 = (along + L) / 8; along += L;
+        R0.pos.push(ax + nx, 0, az + nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz, ax + nx, 0, az + nz, bx - nx, 0, bz - nz, ax - nx, 0, az - nz);
+        R0.uv.push(0, v0, 0, v1, 1, v1, 0, v0, 1, v1, 1, v0);
+      }
+      if (kind === 'car') for (const [end, nxt] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) {
+        const k = key(end[0], end[1]); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push({ end, nxt, w });
       }
     }
-    if (pos.length) {
+    for (const kind of ['car', 'foot']) {
+      const R0 = parts[kind]; if (!R0.pos.length) continue;
       const rg = new THREE.BufferGeometry();
-      rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      rg.setAttribute('position', new THREE.Float32BufferAttribute(R0.pos, 3));
+      rg.setAttribute('uv', new THREE.Float32BufferAttribute(R0.uv, 2));
       rg.computeVertexNormals();
-      const rm = new THREE.Mesh(rg, new THREE.MeshToonMaterial({ color: P.road, gradientMap: toonRamp(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
-      rm.position.y = 0.02; rm.receiveShadow = true;
+      const rtex = roadTex(kind, P.road);
+      const rm = new THREE.Mesh(rg, new THREE.MeshToonMaterial({ map: rtex, gradientMap: toonRamp(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: kind === 'car' ? -2 : -1 }));
+      rm.position.y = kind === 'car' ? 0.03 : 0.02; rm.receiveShadow = true;
       this.group.add(rm);
+    }
+    // passages piétons à chaque carrefour (comme à Shibuya)
+    const zpos = [], zuv = [];
+    for (const list of nodes.values()) {
+      if (list.length < 3) continue;
+      for (const { end, nxt, w } of list) {
+        const dx = nxt[0] - end[0], dz = nxt[1] - end[1], L = Math.hypot(dx, dz); if (L < 9) continue;
+        const ux = dx / L, uz = dz / L, px = -uz * w / 2, pz = ux * w / 2;
+        const c0 = [end[0] + ux * (w / 2 + 1), end[1] + uz * (w / 2 + 1)], c1 = [c0[0] + ux * 3, c0[1] + uz * 3];
+        zpos.push(c0[0] + px, 0, c0[1] + pz, c1[0] + px, 0, c1[1] + pz, c1[0] - px, 0, c1[1] - pz, c0[0] + px, 0, c0[1] + pz, c1[0] - px, 0, c1[1] - pz, c0[0] - px, 0, c0[1] - pz);
+        zuv.push(0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0);
+      }
+    }
+    if (zpos.length) {
+      const zg = new THREE.BufferGeometry();
+      zg.setAttribute('position', new THREE.Float32BufferAttribute(zpos, 3));
+      zg.setAttribute('uv', new THREE.Float32BufferAttribute(zuv, 2));
+      zg.computeVertexNormals();
+      const zt = zebraTex(); zt.rotation = 0;
+      const zm = new THREE.Mesh(zg, new THREE.MeshToonMaterial({ map: zt, transparent: true, gradientMap: toonRamp(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false }));
+      zm.position.y = 0.04; zm.receiveShadow = true;
+      this.group.add(zm);
     }
 
     // 3. grille de collision 0,5 m : bâtiments pleins, ruelles du souk recreusées
@@ -119,6 +176,22 @@ export class OpenMap {
     const lim = this.R - 30;
     const sx = this.ox + THREE.MathUtils.clamp(-this.ox, -lim, lim), sz = this.oz + THREE.MathUtils.clamp(-this.oz, -lim, lim);
     this.spawn = this.nearestFree(sx, sz) || new THREE.Vector3(this.ox, 0, this.oz);
+    // médinas : on démarre dans une vraie ruelle du souk (murs des deux côtés), pas au milieu de la place
+    if (this.city.startInAlley) {
+      let best = null;
+      for (const r of this.roads) {
+        if (r.w > 4.5 || r.w < 2.4) continue;
+        for (let i = 0; i + 1 < r.pts.length; i++) {
+          const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
+          if (L < 20) continue;
+          const cx = (ax + bx) / 2, cz = (az + bz) / 2, nx = -(bz - az) / L, nz = (bx - ax) / L, o = r.w / 2 + 1.2;
+          const d = Math.hypot(cx - this.spawn.x, cz - this.spawn.z);
+          if (d > 140 || this.free(cx + nx * o, cz + nz * o) || this.free(cx - nx * o, cz - nz * o) || !this.free(cx, cz)) continue;
+          if ((!best || d < best.d) && this._regionSize(cx, cz, 4000) >= 4000) best = { d, x: cx, z: cz, yaw: Math.atan2(-(bx - ax), -(bz - az)) };
+        }
+      }
+      if (best) { this.spawn = new THREE.Vector3(best.x, 0, best.z); this.spawnYaw = best.yaw; } // regard dans l'axe de la ruelle
+    }
     this.attributionText = '© OpenStreetMap contributors, Overture Maps Foundation (ODbL)';
   }
 

@@ -39,6 +39,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float step = floor(l * bands) / bands;
   float q = step + smoothstep(0.42, 0.58, fract(l * bands)) / bands;
   q = max(q, 0.07);
+  // façades et sols sont déjà peints : paliers adoucis pour ne pas faire de taches sur les détails
+  q = mix(l, q, 0.5);
   vec3 cel = c * (q / max(l, 1e-3));
   // ombres teintées bleu-violet, lumières dorées
   float lit = smoothstep(0.25, 0.75, q);
@@ -73,7 +75,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float br = luma(texture2D(inputBuffer, uv + t * vec2(1.0, -1.0)).rgb);
   float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
   float gy = -bl - 2.0 * bc - br + tl + 2.0 * tc + tr;
-  float eLuma = smoothstep(lumaEdge, lumaEdge * 2.2, length(vec2(gx, gy)));
+  float eLuma = smoothstep(lumaEdge, lumaEdge * 2.2, length(vec2(gx, gy))) * (1.0 - smoothstep(6.0, 22.0, z)); // de près seulement (personnages)
 
   float fade = 1.0 - smoothstep(far * 0.3, far, z);     // horizon propre : traits atténués au loin
   float ink = max(max(eDepth * mix(0.35, 1.0, fade), eNorm * 0.8), eLuma * 0.6 * fade) * inkStrength;
@@ -141,7 +143,7 @@ export class AnimePipeline {
     u.get('lightTint').value.set(...L.lightTint);
     u.get('shadowTint').value.set(...L.shadowTint);
     u.get('inkColor').value.set(L.ink);
-    u.get('lumaEdge').value = kind === 'google' ? 0.38 : 0.6;
+    u.get('lumaEdge').value = kind === 'google' ? 0.38 : 0.95; // carte libre : façades déjà encrées à la main
     u.get('normalEdge').value = kind === 'google' ? 0.9 : 0.6;
     const b = L.bloom > 0;
     this.bloom.intensity = L.bloom;

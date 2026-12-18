@@ -21,7 +21,7 @@ const GUIDE = { name: 'Shérazade', role: 'ta guide de voyage, conteuse, qui t\'
 export const CITIES = {
   marrakech: {
     label: 'Marrakech · Souk', flag: '🇲🇦',
-    lat: 31.6258, lon: -7.9891, geo: 'ma', lang: 'ar-MA',
+    lat: 31.6258, lon: -7.9891, geo: 'ma', lang: 'ar-MA', startInAlley: true,
     // soleil haut doré, ombres chaudes, légère brume ocre
     sky: [0xf3c98e, 0x6fb0e8], fog: 0xe9c48f, fogNear: 60, fogFar: 650, tint: 0xfff4e6,
     palette: { wall: [0xdcaa82, 0xd0946e, 0xe6bc98, 0xc98a66], roof: 0xb87a5c, ground: 0xead3ae, road: 0xd9b88e },
@@ -49,9 +49,9 @@ export const CITIES = {
     label: 'Tokyo · Shibuya', flag: '🇯🇵',
     lat: 35.6595, lon: 139.7004, geo: 'shibuya', lang: 'ja-JP',
     // crépuscule bleu-orangé, néons
-    sky: [0xff9a62, 0x34478f], fog: 0xb98a95, fogNear: 70, fogFar: 800, tint: 0xffe6dc,
+    sky: [0xff8a5a, 0x232f6e], fog: 0x6e5a7e, fogNear: 60, fogFar: 600, tint: 0xffe6dc,
     palette: { wall: [0xd8d2da, 0xc4c8d6, 0xe8e2e6, 0xb6bccc], roof: 0x6d7588, ground: 0xd9d2cc, road: 0x8c8e98 },
-    sun: { color: 0xffa575, intensity: 2.6, dir: [0.85, 0.45, -0.4] }, hemi: 1.35,
+    sun: { color: 0xff9a66, intensity: 1.7, dir: [0.85, 0.35, -0.4] }, hemi: 1.0,
     npc: [
       { name: 'Kenji', role: 'chef d\'un petit restaurant de ramen, bandeau sur la tête', mission: 'commander', paper: 'ramen', sideFaces: 'right', height: 1.72, shop: 'ramen|noodle|restaurant|japanese|food', fallback: 'samir' },
       { name: 'Yuki', role: 'lycéenne de Tokyo, enthousiaste et curieuse', mission: 'presenter', paper: 'yuki', height: 1.58, fallback: 'scheherazade' },
@@ -72,7 +72,7 @@ export const CITIES = {
   },
   alger: {
     label: 'Alger · la Casbah', flag: '🇩🇿',
-    lat: 36.7853, lon: 3.0612, geo: 'dz', lang: 'ar-DZ',
+    lat: 36.7853, lon: 3.0612, geo: 'dz', lang: 'ar-DZ', startInAlley: true,
     sky: [0xf4e2c4, 0x5a9be0], fog: 0xe8e2d6, fogNear: 80, fogFar: 800, tint: 0xfff8ee,
     palette: { wall: [0xf2ede2, 0xe8e0d0, 0xf8f4ea, 0xdcd2c0], roof: 0xb9a68a, ground: 0xe4dac6, road: 0xc4b8a2 },
     sun: { color: 0xffe9c8, intensity: 2.5, dir: [-0.4, 1.3, 0.4] },

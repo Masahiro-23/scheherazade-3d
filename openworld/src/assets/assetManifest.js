@@ -29,6 +29,33 @@ export const MANIFEST = {
   props: {
     label: 'Décors de rue (facultatif)',
     files: {
+      etal: 'props/ft-stall-red.glb',
+      lanterne: 'props/ft-lantern.glb',
+      taxi: 'props/car-taxi.glb',
+      passant: 'props/qm-Male_Casual.glb',
+      passante: 'props/qw-Female_Dress.glb',
+    },
+    hint: 'Tripo3D / Meshy (image → .glb) ou VRoid Studio (.vrm)',
+  },
+  animations: {
+    label: 'Animations du héros (Mixamo, « In Place »)',
+    files: { idle: 'animations/idle', walk: 'animations/walk', run: 'animations/run', jump: 'animations/jump', talking: 'animations/talking' },
+    ext: ['glb', 'fbx'],
+    // bibliothèque de mouvements capturés (idle / walk / run au format Mixamo) livrée avec le jeu,
+    // reciblée automatiquement sur n'importe quel VRM ou modèle Mixamo
+    library: 'animations/mixamo-library.glb',
+    hint: 'Mixamo : télécharge en FBX (ou convertis en .glb), coche In Place',
+  },
+  npc: {
+    label: 'Habitants (PNJ)',
+    // chaque ville cherche models/npc_<ville>.glb, npc_<ville>_2, npc_<ville>_3 (.glb ou .vrm)
+    pattern: (name) => [`models/${name}.glb`, `models/${name}.vrm`],
+    fallback: { samir: FB + 'samir.vrm', scheherazade: FB + 'scheherazade.vrm' },
+    animPrefix: 'npc_', // animations/npc_idle.glb… sinon celles du héros / la bibliothèque
+  },
+  props: {
+    label: 'Décors de rue (facultatif)',
+    files: {
       spice_stall: 'props/spice_stall.glb',
       cafe_table: 'props/cafe_table.glb',
       lantern: 'props/lantern.glb',
@@ -36,7 +63,7 @@ export const MANIFEST = {
       car: 'props/car.glb',
       pedestrian: 'props/pedestrian.glb',
     },
-    hint: 'Sketchfab (Downloadable + Free, .glb) ou Poly Pizza',
+    hint: 'Kenney et Quaternius (CC0), 58 modèles dans public/props/',
   },
   sounds: {
     // ambiances déjà présentes dans l'appli Shérazade 3D
