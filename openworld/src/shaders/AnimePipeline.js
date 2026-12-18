@@ -16,6 +16,7 @@ uniform float inkStrength;
 uniform float depthEdge;
 uniform float normalEdge;
 uniform float lumaEdge;
+uniform float lumaFar;
 uniform float keepBackground;
 uniform float far;
 uniform mat4 projInv;
@@ -77,7 +78,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float br = luma(texture2D(inputBuffer, uv + t * vec2(1.0, -1.0)).rgb);
   float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
   float gy = -bl - 2.0 * bc - br + tl + 2.0 * tc + tr;
-  float eLuma = smoothstep(lumaEdge, lumaEdge * 2.2, length(vec2(gx, gy))) * (1.0 - smoothstep(6.0, 22.0, z)); // de près seulement (personnages)
+  float eLuma = smoothstep(lumaEdge, lumaEdge * 2.2, length(vec2(gx, gy))) * (1.0 - smoothstep(lumaFar * 0.3, lumaFar, z)); // carte libre : de près seulement ; Google : contours des aplats peints jusqu'au loin
 
   float fade = 1.0 - smoothstep(far * 0.3, far, z);     // horizon propre : traits atténués au loin
   float ink = max(max(eDepth * mix(0.35, 1.0, fade), eNorm * 0.8), eLuma * 0.6 * fade) * inkStrength;
@@ -86,11 +87,61 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 }
 `;
 
+
+// --- Google 3D : filtre « peinture » (Kuwahara à 4 secteurs) ---
+// Les tuiles Google sont des photos aériennes plaquées sur un maillage bosselé : ce filtre remplace le
+// grain de la photo par des aplats aux bords nets, comme des coups de pinceau (rendu dessin animé peint).
+// Seulement sur la ville (pas le ciel, pas les personnages tout près de la caméra).
+const PAINT_FRAG = /* glsl */ `
+uniform float radius;
+uniform float nearFade;
+void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  if (depth >= 0.99999) { outputColor = inputColor; return; }
+  float z = -getViewZ(depth);
+  vec2 t = texelSize;
+  vec3 m[4]; vec3 s[4];
+  for (int k = 0; k < 4; k++) { m[k] = vec3(0.0); s[k] = vec3(0.0); }
+  int R = int(radius);
+  float n = 0.0;
+  for (int j = 0; j <= 4; j++) {
+    if (j > R) break;
+    for (int i = 0; i <= 4; i++) {
+      if (i > R) break;
+      vec3 a = texture2D(inputBuffer, uv + vec2(-float(i), -float(j)) * t).rgb;
+      vec3 b = texture2D(inputBuffer, uv + vec2( float(i), -float(j)) * t).rgb;
+      vec3 c = texture2D(inputBuffer, uv + vec2(-float(i),  float(j)) * t).rgb;
+      vec3 d = texture2D(inputBuffer, uv + vec2( float(i),  float(j)) * t).rgb;
+      m[0] += a; s[0] += a * a; m[1] += b; s[1] += b * b; m[2] += c; s[2] += c * c; m[3] += d; s[3] += d * d;
+      n += 1.0;
+    }
+  }
+  float best = 1e9; vec3 col = inputColor.rgb;
+  for (int k = 0; k < 4; k++) {
+    vec3 mu = m[k] / n; vec3 v = abs(s[k] / n - mu * mu);
+    float sig = v.r + v.g + v.b;
+    if (sig < best) { best = sig; col = mu; }
+  }
+  // tout près (le héros, les habitants) : on garde le modèle net
+  outputColor = vec4(mix(inputColor.rgb, col, smoothstep(nearFade, nearFade + 5.0, z)), inputColor.a);
+}
+`;
+export class PaintEffect extends Effect {
+  constructor({ radius = 3, nearFade = 6 } = {}) {
+    super('PaintEffect', PAINT_FRAG, {
+      attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
+      blendFunction: BlendFunction.NORMAL,
+      uniforms: new Map([['radius', new THREE.Uniform(radius)], ['nearFade', new THREE.Uniform(nearFade)]]),
+    });
+  }
+}
+
 // ambiances par ville
 export const LOOKS = {
   marrakech: { saturation: 1.3, lightTint: [1.08, 1.0, 0.86], shadowTint: [0.86, 0.82, 1.0], ink: 0x3a2030, bloom: 0 },
   paris: { saturation: 1.25, lightTint: [1.04, 1.02, 0.96], shadowTint: [0.84, 0.88, 1.04], ink: 0x2a2440, bloom: 0 },
   tokyo: { saturation: 1.35, lightTint: [1.08, 0.96, 0.92], shadowTint: [0.8, 0.8, 1.1], ink: 0x241a3e, bloom: 0.9 },
+  // Google 3D à Tokyo : l'heure bleue de l'illustration de Hakim (lumières orangées, ombres violettes, néons qui brillent)
+  tokyo_google: { saturation: 1.4, lightTint: [1.1, 0.9, 0.8], shadowTint: [0.62, 0.6, 0.95], ink: 0x1e1636, bloom: 0.8, threshold: 0.7 },
 };
 
 export class AnimeEffect extends Effect {
@@ -108,6 +159,7 @@ export class AnimeEffect extends Effect {
         ['depthEdge', new THREE.Uniform(depthEdge)],
         ['normalEdge', new THREE.Uniform(normalEdge)],
         ['lumaEdge', new THREE.Uniform(lumaEdge)],
+        ['lumaFar', new THREE.Uniform(22)],
         ['keepBackground', new THREE.Uniform(0)],
         ['far', new THREE.Uniform(far)],
         ['projInv', new THREE.Uniform(new THREE.Matrix4())],
@@ -128,6 +180,10 @@ export class AnimePipeline {
     this.anime.camera = camera;
     this.bloom = new BloomEffect({ luminanceThreshold: 0.78, luminanceSmoothing: 0.12, intensity: 0.9, mipmapBlur: true, radius: 0.6 });
     this.smaa = mobile ? null : new SMAAEffect();
+    this.paint = new PaintEffect({ radius: mobile ? 2 : 3 });
+    this.paintPass = new EffectPass(camera, this.paint);
+    this.paintPass.enabled = false;
+    this.composer.addPass(this.paintPass);
     this._build(false);
   }
   _build(bloom) {
@@ -141,7 +197,9 @@ export class AnimePipeline {
   }
   // réglages selon la ville et la source de la carte (les photos Google veulent des traits plus discrets)
   setStyle(kind, cityId) {
-    const u = this.anime.uniforms, L = LOOKS[cityId] || LOOKS.marrakech;
+    const u = this.anime.uniforms, L = (kind === 'google' && LOOKS[cityId + '_google']) || LOOKS[cityId] || LOOKS.marrakech;
+    this.paintPass.enabled = kind === 'google';
+    u.get('lumaFar').value = kind === 'google' ? 160 : 22;
     u.get('saturation').value = kind === 'google' ? L.saturation : 1 + (L.saturation - 1) * 0.35;
     u.get('lightTint').value.set(...L.lightTint);
     u.get('shadowTint').value.set(...L.shadowTint);
@@ -152,7 +210,8 @@ export class AnimePipeline {
     const painted = kind === 'painted';
     u.get("keepBackground").value = painted ? 2 : 0; // décor peint : tout est déjà dessiné (peinture, héros, habitants), rien à retoucher
     if (painted) { u.get('saturation').value = 1.08; u.get('lumaEdge').value = 0.45; u.get('normalEdge').value = 0.5; u.get('inkColor').value.set(0x2a1a22); }
-    const noBloom = painted || kind === 'google'; // les photos Google « brillaient » avec le halo
+    const noBloom = painted || (kind === 'google' && !L.threshold); // halo seulement sur les vraies lumières (néons) en Google 3D
+    this.bloom.luminanceMaterial.threshold = L.threshold || 0.78;
     const b = !noBloom && L.bloom > 0;
     this.bloom.intensity = noBloom ? 0 : L.bloom;
     if (b !== this.hasBloom) this._build(b);
