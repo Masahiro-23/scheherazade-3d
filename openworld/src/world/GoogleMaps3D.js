@@ -75,7 +75,12 @@ export class GoogleMaps3D {
   }
 
   async start(onProgress) {
-    await this.ready;
+    // la boucle du jeu n'appelle update() qu'une fois le monde prêt : ici on fait tourner le chargement
+    // nous-mêmes, sinon la racine des tuiles n'est jamais demandée
+    let settled = false;
+    const wait = this.ready.finally(() => { settled = true; });
+    while (!settled) { this.update(); await new Promise((r) => setTimeout(r, 100)); }
+    await wait;
     // attend que la rue sous le point de départ soit chargée, puis la met à y = 0
     const t0 = performance.now();
     while (performance.now() - t0 < 25000) {

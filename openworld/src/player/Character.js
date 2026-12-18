@@ -195,7 +195,16 @@ export class Character {
   _adapt(srcRoot, clip, model) {
     if (this.vrm) return retargetMixamoToVRM(srcRoot, clip, this.vrm);
     const names = new Set(); model.traverse((o) => names.add(o.name));
-    const ok = clip.tracks.filter((t) => names.has(t.name.split('.')[0]));
+    // modèle au squelette Mixamo mais aux proportions propres (héros fait d'après ton dessin) : on garde les
+    // rotations et le déplacement du bassin, pas les longueurs d'os du modèle d'origine
+    const own = model.userData.ownProportions || (model.getObjectByName('mixamorigHips')?.userData?.ownProportions);
+    const ok = clip.tracks.filter((t) => {
+      const [node, prop] = t.name.split('.');
+      if (!names.has(node)) return false;
+      if (own && prop === 'scale') return false;
+      if (own && prop === 'position' && node !== 'mixamorigHips') return false;
+      return true;
+    });
     return ok.length > clip.tracks.length * 0.5 ? new THREE.AnimationClip(clip.name, clip.duration, ok) : null;
   }
 
