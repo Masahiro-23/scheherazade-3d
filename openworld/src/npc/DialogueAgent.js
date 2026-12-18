@@ -116,6 +116,8 @@ export async function spawnNPCs({ city, world, scene, onProgress, style = '3d' }
 }
 
 function pickSpots(world, npcs) {
+  // décor peint : places choisies sur l'image (près des boutiques peintes)
+  if (world.spots) return npcs.map((n, i) => ({ pos: (world.spots[i] || world.spawn).clone(), place: null }));
   const sp = world.spawn;
   const out = [];
   const taken = (pos) => out.some((o) => o && o.pos.distanceTo(pos) < 6);

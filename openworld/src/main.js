@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CITIES, LEVELS, HERO_PAPER, loadKeys, saveKeys, MOBILE } from './config.js';
 import { MANIFEST, diagnose } from './assets/assetManifest.js';
 import { StreetLife } from './world/StreetLife.js';
+import { PaintedWorld } from './world/PaintedWorld.js';
 import { GoogleMaps3D } from './world/GoogleMaps3D.js';
 import { OpenMap } from './world/OpenMap.js';
 import { AnimePipeline, makeLights, makeSky } from './shaders/AnimePipeline.js';
@@ -47,6 +48,7 @@ addEventListener('pointerdown', () => { if (ambience.pending) { ambience.pending
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); pipeline.setSize(innerWidth, innerHeight);
+  if (G.world && G.world.fit) G.world.fit();
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 });
 
@@ -73,7 +75,7 @@ async function loadCity(id) {
   // 1. la carte : Google 3D si une clé est réglée, sinon (ou en cas de refus) la carte libre
   const keys = loadKeys();
   let world = null;
-  if (keys.useGoogle && keys.gmaps) {
+  if (keys.useGoogle && keys.gmaps && !city.painted) {
     try {
       showLoading(true, 'Google Maps 3D…', 0.05);
       world = new GoogleMaps3D({ key: keys.gmaps, city, renderer, camera, mobile: MOBILE });
@@ -87,7 +89,14 @@ async function loadCity(id) {
       world = null;
     }
   }
-  if (!world) {
+  if (city.painted) {
+    // décor peint : l'illustration en fond, caméra fixe calée sur sa perspective, pas de ciel ni de brume
+    world = new PaintedWorld({ city, renderer, camera });
+    scene.add(world.group);
+    await world.start((p) => showLoading(true, 'Le décor…', p * 0.5));
+    scene.background = world.tex; scene.fog = null;
+    if (G.sky) G.sky.visible = false;
+  } else if (!world) {
     world = new OpenMap({ city });
     scene.add(world.group);
     await world.start((p) => showLoading(true, 'Carte du quartier…', p * 0.5));
@@ -115,12 +124,16 @@ async function loadCity(id) {
   // 3. les habitants, devant les vrais commerces
   G.npcs = await spawnNPCs({ city, world, scene, style: keys.hero, onProgress: (p) => showLoading(true, 'Les habitants…', 0.65 + p * 0.3) });
   // 4. décors et circulation (seulement avec de vrais modèles de public/props/)
-  G.life = new StreetLife({ scene, world, city, cityId: id });
-  try { await G.life.start(G.npcs); } catch (e) { console.warn('vie de rue', e); }
-  ambience.play(id);
+  if (!city.painted) {
+    G.life = new StreetLife({ scene, world, city, cityId: id });
+    try { await G.life.start(G.npcs); } catch (e) { console.warn('vie de rue', e); }
+  }
+  ambience.play(city.painted ? 'tokyo' : id);
   if (world.spawnYaw !== undefined) loco.yaw = world.spawnYaw;
   else if (G.npcs[0]) { const n = G.npcs[0].pos; loco.yaw = Math.atan2(-(n.x - loco.pos.x), -(n.z - loco.pos.z)); }
   $('#modeTag').textContent = world.kind === 'google' ? 'Google 3D' : 'Carte libre';
+  $('#mapWrap').style.display = $('#modeTag').style.display = world.kind === 'painted' ? 'none' : ''; // décor peint : une seule rue, pas de carte
+  if (world.fixedCamera) loco.facing = Math.PI; // de dos, il regarde vers le fond de la peinture
   showLoading(false);
   G.loading = false;
 }
@@ -148,7 +161,8 @@ function frame() {
   if (input.consume('talkPressed') && near) dialogue.start(near, G.city);
   minimap.draw(p, G.loco.yaw, G.npcs, near);
   if (G.world.kind === 'google' && (frame.n = (frame.n || 0) + 1) % 60 === 0) showAttribution(G.world);
-  pipeline.render(dt);
+  if (G.world && G.world.kind === 'painted') renderer.render(G.scene, camera); // la peinture reste telle quelle
+  else pipeline.render(dt);
 }
 requestAnimationFrame(frame);
 

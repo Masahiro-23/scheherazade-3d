@@ -36,7 +36,9 @@ export class Locomotion {
   update(dt) {
     const inp = this.frozen ? { x: 0, y: 0, mag: 0, run: false } : this.input.read();
     const look = this.input.consumeLook();
-    if (!this.override) {
+    const fixed = this.world.fixedCamera;
+    if (fixed) this.yaw = fixed.yaw;
+    else if (!this.override) {
       this.yaw -= look.dx * 0.0062;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.dy * 0.0045, -0.15, 1.1);
       this.dist = THREE.MathUtils.clamp(this.dist + look.zoom * 0.4, 2.2, 9);
@@ -102,6 +104,7 @@ export class Locomotion {
 
   updateCamera(dt, sp) {
     const cam = this.camera;
+    if (this.world.fixedCamera) { cam.position.copy(this.world.fixedCamera.pos); cam.rotation.set(0, this.world.fixedCamera.yaw, 0); return; } // décor peint : caméra de la peinture
     if (this.override) {
       // plan rapproché JRPG : la caméra glisse vers la position donnée par le dialogue
       const o = this.override;
