@@ -118,7 +118,8 @@ async function loadCity(id) {
   G.life = new StreetLife({ scene, world, city, cityId: id });
   try { await G.life.start(G.npcs); } catch (e) { console.warn('vie de rue', e); }
   ambience.play(id);
-  if (G.npcs[0]) { const n = G.npcs[0].pos; loco.yaw = Math.atan2(-(n.x - loco.pos.x), -(n.z - loco.pos.z)); }
+  if (world.spawnYaw !== undefined) loco.yaw = world.spawnYaw;
+  else if (G.npcs[0]) { const n = G.npcs[0].pos; loco.yaw = Math.atan2(-(n.x - loco.pos.x), -(n.z - loco.pos.z)); }
   $('#modeTag').textContent = world.kind === 'google' ? 'Google 3D' : 'Carte libre';
   showLoading(false);
   G.loading = false;
@@ -133,7 +134,7 @@ function frame() {
   G.loco.update(dt);
   const p = G.loco.pos;
   for (const n of G.npcs) n.update(dt, p);
-  if (G.life) G.life.update(dt);
+  if (G.life) G.life.update(dt, p);
   G.world.update();
   G.lights.follow(p);
   G.sky.position.copy(camera.position);

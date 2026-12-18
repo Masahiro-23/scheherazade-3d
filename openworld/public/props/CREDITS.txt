@@ -1,0 +1,6 @@
+Décors de rue, véhicules et passants du jeu (tous libres d'usage, y compris commercial) :
+- Kenney (kenney.nl) : Fantasy Town Kit, City Kit Roads, City Kit Commercial, Car Kit, Food Kit, Mini Shop — CC0 1.0.
+- Quaternius (quaternius.com) : Medieval Village, Public Transport, Furniture, Animated Men / Women — CC0 1.0.
+Fichiers .glb repris du jeu de données Hugging Face codepawl/kenney-glb et codepawl/quaternius-glb.
+Préfixes : ft = fantasy town, rd = city roads, cc = city commercial, car = car kit, fd = food, ms = mini shop,
+mv = medieval village, pt = public transport, fu = furniture, qm/qw = passants animés.
