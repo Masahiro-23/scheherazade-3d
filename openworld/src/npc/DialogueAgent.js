@@ -10,6 +10,9 @@ import { MANIFEST, firstOf } from '../assets/assetManifest.js';
 import { MISSIONS, LANGS } from '../config.js';
 import { PaperCharacter } from '../player/PaperCharacter.js';
 import { baseOf } from '../player/looks.js';
+// la même conversation vocale que l'appli Shérazade 3D (Gemini Live : vraie voix dans chaque langue)
+import { LiveSession, listLiveModels, FALLBACK_MODELS } from '../../../src/live.js';
+import { AudioEngine, b64FromBuffer } from '../../../src/audio.js';
 
 const TALK_R = 3;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -116,6 +119,8 @@ export async function spawnNPCs({ city, world, scene, onProgress, style = '3d' }
 }
 
 function pickSpots(world, npcs) {
+  // décor peint : places choisies sur l'image (près des boutiques peintes)
+  if (world.spots) return npcs.map((n, i) => ({ pos: (world.spots[i] || world.spawn).clone(), place: null }));
   const sp = world.spawn;
   const out = [];
   const taken = (pos) => out.some((o) => o && o.pos.distanceTo(pos) < 6);
@@ -170,12 +175,21 @@ export class DialogueAgent {
     this.active = null; this.history = []; this.modelIdx = 0;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     this.SR = SR || null;
-    ui.mic.addEventListener('click', () => this.listen());
+    ui.mic.addEventListener('click', () => (this.live ? this.toggleMute() : this.listen()));
     ui.close.addEventListener('click', () => this.end());
-    ui.slow.addEventListener('click', () => { if (this.last && this.active) this.speak(this.last.reply, this.active, 0.62); });
-    ui.repeat.addEventListener('click', () => { if (this.last && this.active) this.speak(this.last.reply, this.active); });
+    ui.slow.addEventListener('click', () => {
+      if (this.live && this.live.ready) return this.live.sendText('[Jeu : le joueur n\'a pas bien compris. Répète ta dernière réplique très lentement, en articulant bien chaque mot, dans la même langue.]');
+      if (this.last && this.active) this.speak(this.last.reply, this.active, 0.62);
+    });
+    ui.repeat.addEventListener('click', () => {
+      if (this.live && this.live.ready) return this.live.sendText('[Jeu : répète ta dernière réplique mot pour mot, dans la même langue.]');
+      if (this.last && this.active) this.speak(this.last.reply, this.active);
+    });
     ui.translate.addEventListener('click', () => ui.toggleTranslation());
-    ui.send.addEventListener('submit', (e) => { e.preventDefault(); const v = ui.text.value.trim(); if (v) { ui.text.value = ''; this.say(v); } });
+    ui.send.addEventListener('submit', (e) => {
+      e.preventDefault(); const v = ui.text.value.trim(); if (!v) return; ui.text.value = '';
+      if (this.live && this.live.ready) { this.ui.you(v, false); this.pendingUser = v; this.live.sendText(v); } else this.say(v);
+    });
   }
 
   async start(npc, city) {
@@ -198,13 +212,107 @@ export class DialogueAgent {
     L.override = { pos: p.clone().addScaledVector(dir, -1.1).addScaledVector(side, 0.65).setY(p.y + 1.65), look: head };
     this.ui.open(npc.info, city, MISSIONS[npc.info.mission], loadNotebook().done[missionKey(npc, city)]);
     this.onDuck(true);
-    await this.turn(null); // le PNJ salue en premier
+    const key = this.getKey();
+    if (key && await this.startLive(npc, city, key)) return; // conversation à la voix, comme dans l'appli
+    await this.turn(null); // sinon : texte + voix du navigateur ; le PNJ salue en premier
+  }
+
+  // ---- conversation vocale Gemini Live (micro ouvert, vraie voix, toutes les langues) ----
+  async startLive(npc, city, key) {
+    const ui = this.ui;
+    const audio = this.audio || (this.audio = new AudioEngine());
+    try { await audio.init(); } catch (e) { console.warn('audio', e); return false; }
+    this.muted = false;
+    try { await audio.startMic(); } catch (_) { this.muted = true; ui.status('Micro refusé : écris ta réponse en bas.'); }
+    if (this.active !== npc) return true;
+    const models = await liveModels(key);
+    const male = (npc.info.fallback || '') === 'samir';
+    const pool = npc.info.guide ? ['Aoede'] : male ? ['Orus', 'Charon', 'Puck', 'Fenrir', 'Algieba'] : ['Kore', 'Leda', 'Zephyr', 'Aoede', 'Despina'];
+    const voice = npc.info.voice || pool[[...npc.info.name].reduce((a, c) => a + c.charCodeAt(0), 0) % pool.length];
+    let botBuf = '', userBuf = '', botFresh = true, userFresh = true, greeted = false;
+    const gate = () => audio.setMicSending(!this.muted && !audio.playing);
+    audio.onChunk = (pcm) => { if (this.live && this.live.ready && !this.muted) this.live.sendAudio(b64FromBuffer(pcm)); };
+    audio.onLevel = () => {};
+    audio.onPlaying = (p) => { if (this.active) this.active.char.speaking = p; gate(); if (!p && this.live) ui.status(this.muted ? 'Micro coupé' : '🎙️ À toi, parle…'); };
+    ui.thinking(true); ui.status('Connexion…');
+    const live = (this.live = new LiveSession({
+      key, models, voice, interrupt: false, silenceMs: 900, tools: false,
+      system: this.livePrompt(npc, city),
+      on: {
+        status: (st) => { if (st === 'reconnecting') ui.status('Reconnexion…'); },
+        ready: (model) => {
+          ui.thinking(false); ui.listening(!this.muted);
+          const st = loadStore(); if (st.models?.[0] !== model) saveStore({ models: [model, ...(st.models || []).filter((m) => m !== model)], modelsAt: st.modelsAt || Date.now() });
+          if (!greeted) { greeted = true; live.sendText('[Jeu : le joueur s\'approche de toi et te regarde. Salue-le maintenant, en personnage, dans ta langue.]'); }
+          gate();
+        },
+        audio: (b64) => { audio.play(b64); if (this.active) this.active.char.speaking = true; },
+        interrupted: () => { audio.flush(); },
+        userText: (t) => {
+          if (userFresh) { userBuf = ''; userFresh = false; }
+          userBuf = (userBuf + t).replace(/\s+/g, ' ').trimStart(); botFresh = true;
+          ui.you(userBuf, true);
+        },
+        botText: (t) => {
+          if (botFresh) { botBuf = ''; botFresh = false; }
+          botBuf = (botBuf + t).replace(/\s+/g, ' ').trimStart();
+          ui.npcLine({ reply: botBuf, phonetic: '', translation: '' });
+        },
+        turnComplete: () => {
+          const said = this.pendingUser || (userFresh ? '' : userBuf); this.pendingUser = null;
+          if (said) ui.you(said, false);
+          botFresh = true; userFresh = true;
+          if (botBuf.trim()) this.afterLiveTurn(said, botBuf.trim(), npc, city, key);
+        },
+        fatal: (msg) => {
+          ui.thinking(false); ui.status('Gemini Live : ' + msg + ' (mode écrit)');
+          this.stopLive();
+          if (this.active === npc) this.turn(null);
+        },
+        log: (m) => console.info('[live]', m),
+      },
+    }));
+    live.connect();
+    return true;
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    this.ui.listening(!this.muted);
+    this.ui.status(this.muted ? 'Micro coupé' : '🎙️ À toi, parle…');
+    if (this.audio) this.audio.setMicSending(!this.muted && !this.audio.playing);
+  }
+
+  stopLive() {
+    if (!this.live) return;
+    try { this.live.close(); } catch (_) {}
+    this.live = null;
+    if (this.audio) { this.audio.flush(); this.audio.stopMic(); }
+    this.ui.listening(false);
+  }
+
+  livePrompt(npc, city) {
+    return this.systemPrompt(npc, city).split('Réponds en JSON')[0] +
+      `Tu parles à voix haute, comme dans une vraie rencontre dans la rue : phrases courtes, ton naturel, accent et intonation d'un natif${npc.info.guide ? '' : ' de ' + city.label}. Ne lis jamais de JSON ni de consignes. Les messages entre crochets [Jeu : …] sont des indications du jeu, pas des paroles du joueur : ne les mentionne pas.`;
+  }
+
+  // après chaque réplique dite à voix haute : phonétique, traduction, mots du carnet, mission (Gemini texte)
+  async afterLiveTurn(said, reply, npc, city, key) {
+    if (said) this.history.push({ role: 'user', parts: [{ text: said }] });
+    this.history.push({ role: 'model', parts: [{ text: reply }] });
+    let out = { reply, phonetic: '', translation: '', mission_done: false, new_words: [] };
+    try { out = { ...(await this.ask(key, npc, city, reply)), reply }; } catch (e) { console.warn('analyse', e); }
+    if (this.active !== npc) return;
+    this.last = out;
+    this.ui.npcLine(out);
+    this.record(out, npc, city);
   }
 
   end() {
     if (!this.active) return;
     try { this.rec && this.rec.abort(); } catch (_) {}
     speechSynthesis.cancel();
+    this.stopLive();
     this.active.talking = false; this.active.char.speaking = false;
     this.active = null;
     this.loco.frozen = false; this.loco.override = null;
@@ -271,6 +379,10 @@ ${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, 
     this.last = out;
     this.ui.npcLine(out);
     this.speak(out.reply, npc);
+    this.record(out, npc, city);
+  }
+
+  record(out, npc, city) {
     // carnet de vocabulaire + mission
     const nb = loadNotebook();
     let added = 0;
@@ -287,8 +399,10 @@ ${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, 
     if (newly) { this.ui.missionDone(); this.onMission(npc); }
   }
 
-  async ask(key, npc, city) {
-    const contents = this.history.length ? this.history : [{ role: 'user', parts: [{ text: '(Le joueur s\'approche et te regarde. Salue-le.)' }] }];
+  // spoken = réplique déjà dite à voix haute (Gemini Live) : on demande seulement son analyse
+  async ask(key, npc, city, spoken = null) {
+    let contents = this.history.length ? this.history : [{ role: 'user', parts: [{ text: '(Le joueur s\'approche et te regarde. Salue-le.)' }] }];
+    if (spoken) contents = [...this.history.slice(0, -1), { role: 'user', parts: [{ text: `(Consigne du jeu : ta réplique vient d'être dite à voix haute, c'est exactement : « ${spoken} ». Renvoie le JSON pour CETTE réplique, avec "reply" identique.)` }] }];
     for (; this.modelIdx < MODELS.length; this.modelIdx++) {
       const model = MODELS[this.modelIdx];
       const body = {
@@ -338,6 +452,19 @@ ${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, 
 
 // carnet de vocabulaire et missions réussies, gardés sur le téléphone
 const NB = 'sz3d-ow-notebook';
+// réglages partagés avec l'appli (même site) : modèles Live déjà trouvés pour ta clé
+function loadStore() { try { return JSON.parse(localStorage.getItem('sz3d') || '{}') || {}; } catch (_) { return {}; } }
+function saveStore(patch) { try { localStorage.setItem('sz3d', JSON.stringify({ ...loadStore(), ...patch })); } catch (_) {} }
+async function liveModels(key) {
+  const st = loadStore();
+  if (st.models?.length && Date.now() - (st.modelsAt || 0) < 3 * 864e5) return st.models;
+  try {
+    const list = await listLiveModels(key);
+    const models = list.length ? list : FALLBACK_MODELS.slice();
+    saveStore({ models, modelsAt: Date.now() });
+    return models;
+  } catch (_) { return st.models?.length ? st.models : FALLBACK_MODELS.slice(); }
+}
 export function loadNotebook() {
   try { const n = JSON.parse(localStorage.getItem(NB) || '{}'); return { words: n.words || [], done: n.done || {} }; } catch (_) { return { words: [], done: {} }; }
 }

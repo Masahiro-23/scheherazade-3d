@@ -16,6 +16,7 @@ uniform float inkStrength;
 uniform float depthEdge;
 uniform float normalEdge;
 uniform float lumaEdge;
+uniform float keepBackground;
 uniform float far;
 uniform mat4 projInv;
 
@@ -33,6 +34,7 @@ vec3 normalAt(vec2 uv, vec2 t) {
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  if (keepBackground > 1.5 || (depth >= 0.99999 && keepBackground > 0.5)) { outputColor = inputColor; return; } // décor peint : la peinture reste intacte
   vec3 c = inputColor.rgb;
   // --- cel-shading : 4 paliers nets de luminance, la teinte est gardée ---
   float l = luma(c);
@@ -106,6 +108,7 @@ export class AnimeEffect extends Effect {
         ['depthEdge', new THREE.Uniform(depthEdge)],
         ['normalEdge', new THREE.Uniform(normalEdge)],
         ['lumaEdge', new THREE.Uniform(lumaEdge)],
+        ['keepBackground', new THREE.Uniform(0)],
         ['far', new THREE.Uniform(far)],
         ['projInv', new THREE.Uniform(new THREE.Matrix4())],
       ]),
@@ -145,8 +148,12 @@ export class AnimePipeline {
     u.get('inkColor').value.set(L.ink);
     u.get('lumaEdge').value = kind === 'google' ? 0.38 : 0.95; // carte libre : façades déjà encrées à la main
     u.get('normalEdge').value = kind === 'google' ? 0.9 : 0.6;
-    const b = L.bloom > 0;
-    this.bloom.intensity = L.bloom;
+    // décor peint : le rendu anime ne touche que les personnages (encre, aplats), pas la peinture
+    const painted = kind === 'painted';
+    u.get("keepBackground").value = painted ? 2 : 0; // décor peint : tout est déjà dessiné (peinture, héros, habitants), rien à retoucher
+    if (painted) { u.get('saturation').value = 1.08; u.get('lumaEdge').value = 0.45; u.get('normalEdge').value = 0.5; u.get('inkColor').value.set(0x2a1a22); }
+    const b = !painted && L.bloom > 0;
+    this.bloom.intensity = painted ? 0 : L.bloom;
     if (b !== this.hasBloom) this._build(b);
   }
   setSize(w, h) { this.composer.setSize(w, h); }

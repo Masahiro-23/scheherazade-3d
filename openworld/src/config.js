@@ -58,6 +58,23 @@ export const CITIES = {
       { name: 'Emma', role: 'voyageuse new-yorkaise perdue à Shibuya qui cherche le carrefour et la statue de Hachikō', mission: 'chemin', paper: 'emma', height: 1.68, lang: 'en-US', fallback: 'scheherazade' },
     ],
   },
+  // Décor peint jouable : ton illustration de Tokyo, perspective calée dessus (horizon, point de fuite, yeux)
+  tokyopeint: {
+    label: 'Tokyo · carrefour (décor peint)', flag: '🎨',
+    lat: 35.6595, lon: 139.7004, geo: 'shibuya', lang: 'ja-JP',
+    sky: [0xff8a5a, 0x232f6e], fog: 0x6e5a7e, fogNear: 400, fogFar: 4000, tint: 0xe4d0d6,
+    palette: { wall: [0xd8d2da], roof: 0x6d7588, ground: 0x4a4a52, road: 0x4a4a52 },
+    sun: { color: 0xffb070, intensity: 1.9, dir: [-0.7, 1.0, 0.8] }, hemi: 0.95,
+    painted: {
+      image: 'painted/tokyo-carrefour.webp', w: 2720, h: 1530,
+      horizonY: 591, vpX: 1457, f: 1847, eye: 1.544, focusY: 900,
+      spawn: [1365, 1475],
+      walk: [[0, 1530], [0, 905], [330, 880], [700, 850], [1000, 820], [1240, 775], [1330, 705], [1600, 705], [1720, 780], [2000, 800], [2400, 830], [2720, 860], [2720, 1530]],
+      spots: [[1750, 1250], [600, 885], [2150, 870], [950, 1010]],
+      credit: 'Décor : illustration de Hakim',
+    },
+    npc: null,
+  },
   tunis: {
     label: 'Sidi Bou Saïd', flag: '🇹🇳',
     lat: 36.87085, lon: 10.34715, geo: 'tn', lang: 'ar-TN',
@@ -118,6 +135,8 @@ export const CITIES = {
 };
 
 // la guide et le reste des réglages communs à chaque ville
+// le décor peint de Tokyo reprend les habitants de Tokyo
+CITIES.tokyopeint.npc = CITIES.tokyo.npc.map((n) => ({ ...n }));
 for (const c of Object.values(CITIES)) {
   c.npc.unshift({ ...GUIDE });
   const L = LANGS[c.lang];
