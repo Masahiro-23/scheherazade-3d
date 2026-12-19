@@ -110,7 +110,9 @@ export class OpenMap {
     this.roads = [];
     for (const s of doc.segments) {
       if (s.kind !== 'road') continue;
-      const w = (SUB_W[s.sub] || WALK_W[s.cls] || 3) * (s.cls === 'footway' || s.cls === 'pedestrian' ? 0.8 : 0.7);
+      // largeur réelle si la carte la donne (width, ou nombre de voies), sinon une largeur type selon la classe
+      const real = s.width || (s.lanes ? s.lanes * 3.1 + 1 : 0) || (this.city.roadWidths && this.city.roadWidths[s.cls]) || 0;
+      const w = real || (SUB_W[s.sub] || WALK_W[s.cls] || 3) * (s.cls === 'footway' || s.cls === 'pedestrian' ? 0.8 : 0.7);
       const pts = s.pts.map(([x, z]) => [x + this.ox, z + this.oz]);
       this.roads.push({ pts, w, cls: s.cls });
       const kind = style !== 'medina' && style !== 'sidibou' && !FOOT.test(s.cls) && !s.sub ? 'car' : 'foot';

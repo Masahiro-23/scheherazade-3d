@@ -64,7 +64,9 @@ export const CITIES = {
   daimon: {
     label: 'Tokyo · Daimon (anglais)', flag: '🗼',
     lat: 35.6569, lon: 139.7537, geo: 'daimon', lang: 'en-US', look: 'tokyo', ambience: 'tokyo', english: true, npcRadius: 150,
-    spawnAt: [35.65677, 139.75436], faceLandmark: 'tokyoTower', spawnPitch: 0.04, // trottoir sud de Daimon-dōri : la tour au bout de l'avenue
+    spawnAt: [35.656850, 139.753844], tokyoStreet: true, life: { junction: null, crowd: 40, carCount: 20, cars: ['car-taxi', 'car-sedan', 'car-taxi', 'car-van', 'car-delivery', 'car-hatchback-sports'] }, footbridge: [35.65690, 139.75330],
+    // largeurs de chaussée réelles (Daimon-dōri à 4 voies, Daiichi Keihin à 6) : OSM n'a pas la largeur ici
+    roadWidths: { trunk: 20, primary: 16, secondary: 14, tertiary: 13, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.2 }, faceLandmark: 'tokyoTower', spawnPitch: 0.04, // sur le passage piéton de Daimon-dōri : la tour au bout de l'avenue, comme sur l'illustration
     // fin de journée : soleil bas orangé dans l'axe de l'avenue (vers la tour, à l'ouest), ciel qui bleuit
     sky: [0xffa070, 0x2b3a7a], fog: 0x8a6e86, fogNear: 90, fogFar: 900, tint: 0xffe8dc,
     palette: { wall: [0xd8d2da, 0xc4c8d6, 0xe8e2e6, 0xb6bccc], roof: 0x6d7588, ground: 0xd9d2cc, road: 0x8c8e98 },

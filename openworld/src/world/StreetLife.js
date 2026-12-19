@@ -116,7 +116,7 @@ export class StreetLife {
   _reserve(x, z, r = 0.6) { const W = this.world; if (!W.occ) return; for (let dx = -r; dx <= r; dx += 0.5) for (let dz = -r; dz <= r; dz += 0.5) { const c = W._cell(x + dx, z + dz); if (c >= 0) W.occ[c] = 1; } }
 
   async start(npcs) {
-    const W = this.world, D = DRESS[this.style] || DRESS.medina;
+    const W = this.world, D = { ...(DRESS[this.style] || DRESS.medina), ...((this.city && this.city.life) || {}) };
     const roads = W.roads || (await loadRoads(this.city));
     const sp = W.spawn || new THREE.Vector3();
     const keepClear = [sp, ...npcs.map((n) => n.home)];
@@ -207,7 +207,7 @@ export class StreetLife {
     if (canopies.length) this._canopies(canopies.slice(0, 140));
     // voitures et foule
     const carRoads = roads.filter((r) => CAR_ROADS.has(r.cls) && !FOOT.test(r.cls));
-    for (const c of D.cars) await this._fleet(c, carRoads, { count: c === 'pt-Bus' ? 2 : Math.max(2, Math.round(12 / D.cars.length)), speed: [5, 9] });
+    for (const c of D.cars) await this._fleet(c, carRoads, { count: c === 'pt-Bus' ? 2 : Math.max(2, Math.round((D.carCount || 12) / D.cars.length)), speed: [5, 9] });
     await this._crowd(roads, D.crowd, keepClear);
   }
 
@@ -264,7 +264,9 @@ export class StreetLife {
     this.group.add(mesh);
     const sp = this.world.spawn || new THREE.Vector3();
     const near = roads.filter((r) => r.pts.some(([x, z]) => Math.hypot(x - sp.x, z - sp.z) < 160));
-    const list = near.length ? near : roads;
+    const base = near.length ? near : roads;
+    // les grandes avenues ont plus de circulation que les ruelles
+    const list = base.flatMap((r) => ((r.w || 6) >= 10 ? [r, r, r, r] : [r]));
     for (let i = 0; i < count; i++) {
       const r = list[Math.floor(Math.random() * list.length)];
       const side = ((r.w || 6) / 4) * (Math.random() < 0.5 ? 1 : -1);
