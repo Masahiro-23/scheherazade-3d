@@ -7,6 +7,7 @@ import { PaintedWorld } from './world/PaintedWorld.js';
 import { GoogleMaps3D } from './world/GoogleMaps3D.js';
 import { OpenMap } from './world/OpenMap.js';
 import { Landmarks } from './world/Landmarks.js';
+import { TokyoDress } from './world/TokyoDress.js';
 import { AnimePipeline, makeLights, makeSky } from './shaders/AnimePipeline.js';
 import { Character } from './player/Character.js';
 import { PaperCharacter } from './player/PaperCharacter.js';
@@ -108,6 +109,8 @@ async function loadCity(id) {
   }
   // repères célèbres à leur vraie place (tour de Tokyo, porte du Daimon…) sur la carte libre
   if (city.landmarks) try { new Landmarks({ city, world }).start(); } catch (e) { console.warn('repères', e); }
+  // rue de Tokyo comme sur l'illustration : fils électriques, enseignes en japonais, passerelle, flaques, barrières
+  if (city.tokyoStreet) try { G.dress = new TokyoDress({ city, world }).start(); } catch (e) { console.warn('habillage Tokyo', e); }
   G.world = world;
   pipeline.setStyle(world.kind, city.look || id);
   showAttribution(world);

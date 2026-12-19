@@ -88,7 +88,8 @@ for (const e of osm.elements) {
     if (!inside(pts)) continue;
     const sub = t.footway === 'sidewalk' ? 'sidewalk' : t.footway === 'crossing' ? 'crosswalk' : t.service === 'alley' ? 'alley' : null;
     const cls = t.highway.replace(/_link$/, '');
-    segments.push({ id: `osm-w${e.id}`, kind: 'road', cls, sub, pts, name: t['name:en'] || t.name || null });
+    const width = parseFloat(t.width) || null, lanes = parseInt(t.lanes) || null; // largeur réelle de la chaussée quand OSM la donne
+    segments.push({ id: `osm-w${e.id}`, kind: 'road', cls, sub, pts, name: t['name:en'] || t.name || null, ...(width ? { width } : {}), ...(lanes ? { lanes } : {}) });
   } else if (t.railway && e.type === 'way' && e.geometry) {
     if (t.tunnel === 'yes') continue;
     const pts = e.geometry.map((g) => loc(g.lat, g.lon));
