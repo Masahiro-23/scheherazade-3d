@@ -58,6 +58,30 @@ export const CITIES = {
       { name: 'Emma', role: 'voyageuse new-yorkaise perdue à Shibuya qui cherche le carrefour et la statue de Hachikō', mission: 'chemin', paper: 'emma', height: 1.68, lang: 'en-US', fallback: 'scheherazade' },
     ],
   },
+  // Mode « Tokyo 3D » de l'appli d'anglais : un vrai carrefour de Tokyo (avenue Daimon-dōri, Minato), tout le monde
+  // parle anglais. Le joueur est Azur, le voyageur à la sacoche ; Shérazade l'accompagne et l'aide en anglais simple.
+  // Carte : public/geo/daimon.* (OpenStreetMap, tools/osm_geo.mjs). Repères au loin : la tour de Tokyo et le Daimon de Zōjō-ji.
+  daimon: {
+    label: 'Tokyo · Daimon (anglais)', flag: '🗼',
+    lat: 35.6569, lon: 139.7537, geo: 'daimon', lang: 'en-US', look: 'tokyo', ambience: 'tokyo', english: true, npcRadius: 150,
+    spawnAt: [35.65677, 139.75436], faceLandmark: 'tokyoTower', spawnPitch: 0.04, // trottoir sud de Daimon-dōri : la tour au bout de l'avenue
+    // fin de journée : soleil bas orangé dans l'axe de l'avenue (vers la tour, à l'ouest), ciel qui bleuit
+    sky: [0xffa070, 0x2b3a7a], fog: 0x8a6e86, fogNear: 90, fogFar: 900, tint: 0xffe8dc,
+    palette: { wall: [0xd8d2da, 0xc4c8d6, 0xe8e2e6, 0xb6bccc], roof: 0x6d7588, ground: 0xd9d2cc, road: 0x8c8e98 },
+    sun: { color: 0xffa266, intensity: 1.8, dir: [-0.9, 0.38, -0.15] }, hemi: 1.0,
+    landmarks: [
+      { kind: 'tokyoTower', lat: 35.65856, lon: 139.74544, name: 'Tokyo Tower' },
+      { kind: 'daimonGate', lat: 35.65701, lon: 139.75257, yaw: 0, name: 'Daimon Gate (Zōjō-ji)' },
+    ],
+    guide: { lang: 'en-US', role: 'ton amie et guide à Tokyo, conteuse ; elle te parle en anglais simple et te souffle quoi dire aux habitants' },
+    npc: [
+      { name: 'Haruto', role: 'lycéen japonais en uniforme, devant les distributeurs de boissons, qui parle bien anglais', mission: 'distributeur', paper: 'haruto', height: 1.66, shop: 'vending', placeName: 'the drink vending machines', fallback: 'samir' },
+      { name: 'Aiko', role: 'caissière souriante d\'un konbini (supérette japonaise ouverte 24 h/24)', mission: 'konbini', paper: 'aiko', height: 1.6, shop: 'convenience', placeName: 'Konbini 24', fallback: 'scheherazade' },
+      { name: 'Kenji', role: 'patron d\'un petit restaurant de ramen, bandeau sur la tête, qui parle anglais avec les touristes', mission: 'ramen', paper: 'ramen', sideFaces: 'right', height: 1.72, shop: 'ramen', placeName: 'Kenji Ramen', fallback: 'samir' },
+      { name: 'Emma', role: 'touriste new-yorkaise perdue qui cherche la tour de Tokyo', mission: 'tour', paper: 'emma', height: 1.68, near: [35.65684, 139.75485], fallback: 'scheherazade' }, // au carrefour de la station Daimon
+      { name: 'Takeshi', role: 'photographe de rue tokyoïte, appareil photo autour du cou, curieux des voyageurs', mission: 'photo', paper: 'takeshi', height: 1.75, near: [35.65712, 139.75315], fallback: 'samir' }, // près de la porte du Daimon
+    ],
+  },
   // Décor peint jouable : ton illustration de Tokyo, perspective calée dessus (horizon, point de fuite, yeux)
   tokyopeint: {
     label: 'Tokyo · carrefour (décor peint)', flag: '🎨',
@@ -138,13 +162,13 @@ export const CITIES = {
 // le décor peint de Tokyo reprend les habitants de Tokyo
 CITIES.tokyopeint.npc = CITIES.tokyo.npc.map((n) => ({ ...n }));
 for (const c of Object.values(CITIES)) {
-  c.npc.unshift({ ...GUIDE });
+  c.npc.unshift({ ...GUIDE, ...(c.guide || {}) });
   const L = LANGS[c.lang];
   c.langName = L.name; c.phonetic = L.phonetic; c.translateTo = L.tr;
 }
 
 // le héros : ton voyageur dessiné, ou le personnage 3D (réglage ⚙️)
-export const HERO_PAPER = { id: 'voyageur', height: 1.72 };
+export const HERO_PAPER = { id: 'voyageur', height: 1.72, name: 'Azur' };
 
 // Réglages partagés avec l'appli Shérazade 3D (même site => même stockage) : clé Gemini et clé Google Maps.
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -156,6 +180,12 @@ export const MISSIONS = {
   chemin: 'demander son chemin vers un lieu célèbre du quartier et comprendre la réponse',
   presenter: 'se présenter et faire connaissance (prénom, pays, ce qu\'on visite)',
   guide: 'demander à Shérazade conseil : qui aller voir, quoi dire, comment saluer dans la langue de la ville',
+  // Tokyo · Daimon (anglais)
+  distributeur: 'demander comment marchent les distributeurs (pièces, carte IC Suica), choisir une boisson chaude ou froide et la payer',
+  konbini: 'acheter un onigiri et une boisson au konbini, dire si on veut un sac et le faire réchauffer, puis payer',
+  ramen: 'lire le menu, commander un ramen (bouillon, taille, garniture), puis demander l\'addition',
+  tour: 'expliquer à la touriste perdue le chemin vers la tour de Tokyo (tout droit sur l\'avenue, passer sous la grande porte rouge du Daimon, puis à droite après le temple Zōjō-ji)',
+  photo: 'parler de Tokyo avec le photographe, se présenter, dire d\'où on vient et ce qu\'on aime dans sa ville',
 };
 
 // clés du fichier .env (facultatif) : VITE_GEMINI_KEY, VITE_GOOGLE_MAPS_KEY

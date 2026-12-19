@@ -8,7 +8,7 @@ import * as THREE from 'three';
 export const BAY = 3.5, GROUND_H = 3.6, FLOOR_H = 3.2, VARIANTS = 4;
 const T = 256; // pixels par travée
 
-export const STYLE_OF = { ma: 'medina', dz: 'medina', tn: 'sidibou', shibuya: 'tokyo', eiffel: 'paris', sn: 'dakar', de: 'munich', gb: 'london' };
+export const STYLE_OF = { ma: 'medina', dz: 'medina', tn: 'sidibou', shibuya: 'tokyo', daimon: 'tokyo', eiffel: 'paris', sn: 'dakar', de: 'munich', gb: 'london' };
 
 // --- petits outils de dessin (trait encré, comme une illustration) ---
 const INK = 'rgba(52,34,40,0.9)';

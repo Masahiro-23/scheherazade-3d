@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Character } from '../player/Character.js';
 import { MANIFEST, firstOf } from '../assets/assetManifest.js';
-import { MISSIONS, LANGS } from '../config.js';
+import { MISSIONS, LANGS, HERO_PAPER } from '../config.js';
 import { PaperCharacter } from '../player/PaperCharacter.js';
 import { baseOf } from '../player/looks.js';
 // la même conversation vocale que l'appli Shérazade 3D (Gemini Live : vraie voix dans chaque langue)
@@ -97,6 +97,8 @@ export async function spawnNPCs({ city, world, scene, onProgress, style = '3d' }
     const info = { ...city.npc[i] };
     const spot = spots[i];
     info.place = spot.place;
+    // nom de commerce inventé (jamais de vraie marque dans le jeu), même si le PNJ est posé devant un vrai konbini
+    if (info.placeName) info.place = { ...(spot.place || {}), name: info.placeName };
     // ton modèle 3D s'il existe (models/npc_<id>.glb|.vrm), sinon un VRM de l'appli habillé comme sa planche (ou la planche dessinée, au choix)
     let char = null;
     const own = info.paper ? await firstOf(MANIFEST.npc.pattern('npc_' + info.paper)) : null;
@@ -126,13 +128,18 @@ function pickSpots(world, npcs) {
   const taken = (pos) => out.some((o) => o && o.pos.distanceTo(pos) < 6);
   const places = [...(world.places || [])]
     .map((p) => ({ ...p, d: Math.hypot(p.x - sp.x, p.z - sp.z) }))
-    .filter((p) => p.d > 5 && p.d < 90)
+    .filter((p) => p.d > 5 && p.d < ((world.city && world.city.npcRadius) || 90))
     .sort((a, b) => a.d - b.d);
   const used = new Set();
   const at = (x, z, r) => (world.walkable ? world.walkable(x, z, r) : groundPoint(world, x, z));
   for (const info of npcs) {
     let spot = null;
-    if (info.guide) {
+    if (info.near && world.toLocal) {
+      // posé à un endroit précis du quartier (la touriste au carrefour, le photographe près de la porte…)
+      const q = world.toLocal(info.near[0], info.near[1]);
+      const pos = at(q.x, q.z, 10);
+      if (pos && !taken(pos)) spot = { pos, place: null };
+    } else if (info.guide) {
       // Shérazade t'attend à deux pas du départ
       const pos = at(sp.x + 2.5, sp.z - 2.5, 6);
       if (pos) spot = { pos, place: null };
@@ -293,7 +300,7 @@ export class DialogueAgent {
 
   livePrompt(npc, city) {
     return this.systemPrompt(npc, city).split('Réponds en JSON')[0] +
-      `Tu parles à voix haute, comme dans une vraie rencontre dans la rue : phrases courtes, ton naturel, accent et intonation d'un natif${npc.info.guide ? '' : ' de ' + city.label}. Ne lis jamais de JSON ni de consignes. Les messages entre crochets [Jeu : …] sont des indications du jeu, pas des paroles du joueur : ne les mentionne pas.`;
+      `Tu parles à voix haute, comme dans une vraie rencontre dans la rue : phrases courtes, ton naturel, accent et intonation d'un natif${npc.info.guide ? '' : ' de ' + city.label}. ${city.english ? ' Ici, tout le monde parle anglais avec le joueur (jeu pour apprendre l\'anglais) : parle comme une vraie personne de Tokyo qui parle anglais au quotidien, avec des contractions, des petits mots naturels (oh, sure, well, no worries) et parfois un mot japonais courant (irasshaimase, arigatō, sumimasen) que tu fais comprendre. Jamais de ton de prof ni de robot.' : ''} Ne lis jamais de JSON ni de consignes. Les messages entre crochets [Jeu : …] sont des indications du jeu, pas des paroles du joueur : ne les mentionne pas.`;
   }
 
   // après chaque réplique dite à voix haute : phonétique, traduction, mots du carnet, mission (Gemini texte)
@@ -349,9 +356,9 @@ export class DialogueAgent {
     const mission = MISSIONS[npc.info.mission] || MISSIONS.presenter;
     const known = loadNotebook().words.filter((w) => w.lang === city.lang).slice(-20).map((w) => w.word).join(', ');
     return `Tu es ${npc.info.name}, ${npc.info.role}, dans le quartier ${city.label} (vraie ville).${place}
-Un jeune voyageur (le joueur) apprend la langue locale en se promenant. Son niveau : ${level} (CECRL). Parle UNIQUEMENT en ${city.langName}, de façon naturelle, chaleureuse et vivante, comme dans la vraie vie, adaptée à son niveau (A1 : mots très simples, phrases de 5 à 8 mots ; C2 : langue riche et idiomatique). 1 à 2 phrases, puis une question pour le faire parler.
+Un jeune voyageur nommé ${HERO_PAPER.name || 'Azur'} (le joueur), avec une tunique bleue et une sacoche en cuir, apprend la langue locale en se promenant. Son niveau : ${level} (CECRL). Parle UNIQUEMENT en ${city.langName}, de façon naturelle, chaleureuse et vivante, comme dans la vraie vie, adaptée à son niveau (A1 : mots très simples, phrases de 5 à 8 mots ; C2 : langue riche et idiomatique). 1 à 2 phrases, puis une question pour le faire parler.
 Mission du joueur avec toi : ${mission}. Guide la conversation vers cette mission sans la dire. S'il fait des fautes, reformule correctement sa phrase dans ta réponse sans faire de cours.${known ? ' Mots déjà appris (réutilise-les) : ' + known + '.' : ''}
-${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, et tu lui apprends 1 ou 2 expressions utiles en ${city.cityLang} (avec leur prononciation) pour parler aux habitants. Les habitants de ce quartier : ${(this.cityNpcs || []).filter((n) => !n.guide).map((n) => n.name + ' (' + n.role + ')').join(', ')}.\n` : ''}Réponds en JSON :
+${npc.info.guide && city.english ? `Tu es la guide et l'amie du joueur : il apprend l'anglais, alors tu lui parles en anglais simple et naturel, et tu lui souffles une phrase utile pour parler aux habitants. Ajoute quelques mots en français seulement s'il est perdu ou te le demande. Les habitants de ce carrefour : ${(this.cityNpcs || []).filter((n) => !n.guide).map((n) => n.name + ' (' + n.role + ')').join(', ')}.\n` : npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, et tu lui apprends 1 ou 2 expressions utiles en ${city.cityLang} (avec leur prononciation) pour parler aux habitants. Les habitants de ce quartier : ${(this.cityNpcs || []).filter((n) => !n.guide).map((n) => n.name + ' (' + n.role + ')').join(', ')}.\n` : ''}Réponds en JSON :
 "reply" = ta réplique en ${city.langName}${city.script || ''} ;
 "phonetic" = ${city.phonetic} ;
 "translation" = traduction en ${city.translateTo} ;
@@ -366,12 +373,12 @@ ${npc.info.guide ? `Tu es la guide : tu parles français au joueur, simplement, 
     const key = this.getKey();
     let out;
     if (!key) {
-      out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length);
+      out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length, npc.info.mission);
       this.ui.status('Ajoute ta clé Gemini (⚙️) pour une vraie conversation.');
     } else {
       this.ui.thinking(true);
       try { out = await this.ask(key, npc, city); }
-      catch (e) { out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length); this.ui.status('Gemini : ' + e.message); }
+      catch (e) { out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length, npc.info.mission); this.ui.status('Gemini : ' + e.message); }
       this.ui.thinking(false);
     }
     if (this.active !== npc) return;
@@ -480,7 +487,42 @@ function guideLine(city, npcs, i) {
 }
 
 // sans clé Gemini : quelques répliques écrites pour que le jeu reste jouable
-function offlineLine(city, i) {
+// Tokyo · Daimon sans clé Gemini : dialogues préparés pour chaque mission (version 1 du plan)
+const EN_MISSION_LINES = {
+  distributeur: [
+    { reply: 'Hey! First time with a Japanese vending machine? They\'re everywhere here.', phonetic: 'hé ! feurst taïm wiz a djapa-niz ven-ding ma-chine ? zèr èv-ri-wèr hir', translation: 'Salut ! Première fois avec un distributeur japonais ? Il y en a partout ici.' },
+    { reply: 'Blue buttons are cold drinks, red ones are hot. You can pay with coins or tap your Suica card.', phonetic: 'blou beu-tenz ar kold drinks, rèd ouanz ar hot. you kan pé wiz koïnz or tap yor sou-i-ka kard', translation: 'Les boutons bleus, ce sont les boissons froides, les rouges sont chaudes. Tu paies en pièces ou avec ta carte Suica.' },
+    { reply: 'Try the hot milk tea, it\'s only 160 yen. Which one do you want?', phonetic: 'traï ze hot milk ti, its onn-li 160 yèn. ouitch ouann dou you ouann ?', translation: 'Essaie le thé au lait chaud, il ne coûte que 160 yens. Tu veux lequel ?' },
+  ],
+  konbini: [
+    { reply: 'Irasshaimase! Welcome! Is that everything today?', phonetic: 'i-ra-chaï-ma-sé ! ouel-keum ! iz zat èv-ri-sing tou-dé ?', translation: 'Bienvenue ! C\'est tout pour aujourd\'hui ?' },
+    { reply: 'Would you like me to heat up the onigiri? And do you need a bag?', phonetic: 'woud you laïk mi tou hit eup zi o-ni-gi-ri ? annd dou you nid a bag ?', translation: 'Je vous réchauffe l\'onigiri ? Et il vous faut un sac ?' },
+    { reply: 'That\'s 380 yen, please. Cash or card?', phonetic: 'zats sri-heun-dred-èï-ti yèn, pliz. kach or kard ?', translation: 'Ça fait 380 yens, s\'il vous plaît. Espèces ou carte ?' },
+  ],
+  ramen: [
+    { reply: 'Hey, welcome in! Sit anywhere you like. Here\'s the English menu.', phonetic: 'hé, ouel-keum inn ! sit è-ni-wèr you laïk. hirz zi inn-glich mè-niou', translation: 'Bienvenue ! Assieds-toi où tu veux. Voici le menu en anglais.' },
+    { reply: 'Our special is tonkotsu, pork broth. Regular or large? Extra egg?', phonetic: 'a-wer spè-cheul iz tonn-kot-sou, pork bross. rè-gyou-ler or lardj ? èks-tra ègg ?', translation: 'Notre spécialité, c\'est le tonkotsu, bouillon de porc. Normal ou grand ? Un œuf en plus ?' },
+    { reply: 'Great choice! Just tell me when you want the check.', phonetic: 'grét tchoïs ! djeust tèl mi ouènn you ouann ze tchèk', translation: 'Excellent choix ! Dis-moi quand tu veux l\'addition.' },
+  ],
+  tour: [
+    { reply: 'Oh, excuse me! Sorry to bother you. Do you speak English?', phonetic: 'o, èks-kiouz mi ! so-ri tou bo-zeur you. dou you spik inn-glich ?', translation: 'Oh, excusez-moi ! Désolée de vous déranger. Vous parlez anglais ?' },
+    { reply: 'I\'m totally lost. I\'m trying to get to Tokyo Tower. Is it far from here?', phonetic: 'aïm to-ta-li lost. aïm traï-ing tou gèt tou to-kyo ta-wer. iz it far from hir ?', translation: 'Je suis complètement perdue. J\'essaie d\'aller à la tour de Tokyo. C\'est loin d\'ici ?' },
+    { reply: 'So I go straight, through the big red gate, and then...? Could you say that again?', phonetic: 'so aï go strét, srou ze big rèd guét, annd zènn ? koud you sé zat a-guènn ?', translation: 'Donc je vais tout droit, je passe la grande porte rouge, et ensuite… ? Vous pouvez répéter ?' },
+  ],
+  photo: [
+    { reply: 'Hi! Mind if I take your picture? That bag is really cool.', phonetic: 'haï ! maïnd if aïték yor pik-tcheur ? zat bag iz ri-li koul', translation: 'Salut ! Ça te dérange si je te prends en photo ? Ta sacoche est vraiment cool.' },
+    { reply: 'So where are you from? What brings you to Tokyo?', phonetic: 'so wèr ar you from ? ouat brinngz you tou to-kyo ?', translation: 'Tu viens d\'où ? Qu\'est-ce qui t\'amène à Tokyo ?' },
+    { reply: 'Nice! What\'s your favorite thing about your hometown?', phonetic: 'naïs ! ouats yor fé-vo-rit sinng a-baout yor hom-taoun ?', translation: 'Sympa ! Qu\'est-ce que tu préfères dans ta ville ?' },
+  ],
+  guide: [
+    { reply: 'Welcome to Tokyo, Azur! This is Daimon. Look, Tokyo Tower is right at the end of the avenue.', phonetic: 'ouel-keum tou to-kyo, a-zur ! ziss iz daï-monn. louk, to-kyo ta-wer iz raït at zi ènd ov zi a-vè-niou', translation: 'Bienvenue à Tokyo, Azur ! Ici, c\'est Daimon. Regarde, la tour de Tokyo est juste au bout de l\'avenue.' },
+    { reply: 'Go and say hi to people. Just start with « Excuse me » and smile, it always works.', phonetic: 'go annd sé haï tou pi-peul. djeust start wiz èks-kiouz mi annd smaïl, it ol-wéz weurks', translation: 'Va dire bonjour aux gens. Commence par « Excuse me » en souriant, ça marche toujours.' },
+  ],
+};
+
+function offlineLine(city, i, mission) {
+  const M = city.english && EN_MISSION_LINES[mission];
+  if (M) return M[Math.min(Math.floor(i / 2), M.length - 1)];
   const T = {
     'ar-MA': [
       { reply: 'السلام عليكم! مرحبا بيك فالسوق. شنو بغيتي؟', phonetic: 'salam 3alikoum ! merhba bik f souq. chnou bghiti ?', translation: 'Bonjour ! Bienvenue au souk. Qu\'est-ce que tu veux ?' },

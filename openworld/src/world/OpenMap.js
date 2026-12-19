@@ -20,6 +20,8 @@ const SUB_W = { alley: 2.6, sidewalk: 2.2, crosswalk: 3 };
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 export function placeKind(cat) {
   if (!cat) return null;
+  if (/vending/.test(cat)) return 'distributeurs';
+  if (/convenience/.test(cat)) return 'konbini';
   if (/restaurant|cafe|coffee|eatery|bar|tea|juice|bakery|dessert|ice_cream|food/.test(cat)) return 'café / restaurant';
   if (/market|grocer|fruit|spice|butcher/.test(cat)) return 'marché';
   if (/store|shop|boutique|craft|gift|souvenir|apparel|jewel|antique|carpet|book|florist|shopping/.test(cat)) return 'boutique';
@@ -176,6 +178,8 @@ export class OpenMap {
     const lim = this.R - 30;
     const sx = this.ox + THREE.MathUtils.clamp(-this.ox, -lim, lim), sz = this.oz + THREE.MathUtils.clamp(-this.oz, -lim, lim);
     this.spawn = this.nearestFree(sx, sz) || new THREE.Vector3(this.ox, 0, this.oz);
+    // point de départ choisi (ex. Daimon : le trottoir d'où l'on voit la tour de Tokyo au bout de l'avenue)
+    if (this.city.spawnAt) { const q = this.toLocal(this.city.spawnAt[0], this.city.spawnAt[1]); this.spawn = this.nearestFree(q.x, q.z) || this.spawn; }
     // médinas : on démarre dans une vraie ruelle du souk (murs des deux côtés), pas au milieu de la place
     if (this.city.startInAlley) {
       let best = null;
@@ -192,7 +196,7 @@ export class OpenMap {
       }
       if (best) { this.spawn = new THREE.Vector3(best.x, 0, best.z); this.spawnYaw = best.yaw; } // regard dans l'axe de la ruelle
     }
-    this.attributionText = '© OpenStreetMap contributors, Overture Maps Foundation (ODbL)';
+    this.attributionText = /OpenStreetMap \(Overpass/.test(doc.release || '') ? '© OpenStreetMap contributors (ODbL)' : '© OpenStreetMap contributors, Overture Maps Foundation (ODbL)';
   }
 
   // index de cellule pour un point local (ville) ; -1 hors carte
