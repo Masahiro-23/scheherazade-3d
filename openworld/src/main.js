@@ -6,6 +6,7 @@ import { StreetLife } from './world/StreetLife.js';
 import { PaintedWorld } from './world/PaintedWorld.js';
 import { GoogleMaps3D } from './world/GoogleMaps3D.js';
 import { OpenMap } from './world/OpenMap.js';
+import { Landmarks } from './world/Landmarks.js';
 import { AnimePipeline, makeLights, makeSky } from './shaders/AnimePipeline.js';
 import { Character } from './player/Character.js';
 import { PaperCharacter } from './player/PaperCharacter.js';
@@ -105,8 +106,10 @@ async function loadCity(id) {
     scene.add(world.group);
     await world.start((p) => showLoading(true, 'Carte du quartier…', p * 0.5));
   }
+  // repères célèbres à leur vraie place (tour de Tokyo, porte du Daimon…) sur la carte libre
+  if (city.landmarks) try { new Landmarks({ city, world }).start(); } catch (e) { console.warn('repères', e); }
   G.world = world;
-  pipeline.setStyle(world.kind, id);
+  pipeline.setStyle(world.kind, city.look || id);
   showAttribution(world);
   minimap.setWorld(world, city);
 
@@ -136,8 +139,9 @@ async function loadCity(id) {
     G.life = new StreetLife({ scene, world, city, cityId: id });
     try { await G.life.start(G.npcs); } catch (e) { console.warn('vie de rue', e); }
   }
-  ambience.play(city.painted ? 'tokyo' : id);
+  ambience.play(city.ambience || (city.painted ? 'tokyo' : id));
   if (world.spawnYaw !== undefined) loco.yaw = world.spawnYaw;
+  if (city.spawnPitch !== undefined) loco.pitch = city.spawnPitch; // regard levé (Daimon : la tour au bout de l'avenue)
   else if (G.npcs[0]) { const n = G.npcs[0].pos; loco.yaw = Math.atan2(-(n.x - loco.pos.x), -(n.z - loco.pos.z)); }
   $('#modeTag').textContent = world.kind === 'google' ? 'Google 3D' : 'Carte libre';
   $('#mapWrap').style.display = $('#modeTag').style.display = world.kind === 'painted' ? 'none' : ''; // décor peint : une seule rue, pas de carte
@@ -266,6 +270,7 @@ function makeDialogueUI() {
       $('#dlgName').textContent = info.name;
       const face = $('#dlgFace');
       face.style.display = info.paper ? '' : 'none';
+      face.onerror = () => { face.style.display = 'none'; }; // pas encore de planche dessinée pour ce personnage
       if (info.paper) face.src = 'characters/' + info.paper + '-face.webp';
       $('#dlgRole').textContent = info.role + (info.place && info.place.name ? ' · ' + info.place.name : '');
       $('#dlgLine').textContent = '…'; $('#dlgPhon').textContent = ''; $('#dlgTr').textContent = '';

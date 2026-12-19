@@ -1,1 +1,2 @@
 Bâtiments et rues : Overture Maps 2026-11-18.0 — ODbL (© OpenStreetMap contributors, Overture Maps Foundation), CDLA-Permissive-2.0 / Apache-2.0.
+Tokyo · Daimon (daimon.json/.glb) : © OpenStreetMap contributors, ODbL, extrait avec tools/osm_geo.mjs (API Overpass).

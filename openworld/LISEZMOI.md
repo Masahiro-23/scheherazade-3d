@@ -42,6 +42,21 @@ openworld/
     ui/Hud.js                 joystick, boutons, clavier, mini-carte
 ```
 
+## Mode Tokyo 3D en anglais (Daimon)
+
+`#daimon` à la fin de l'adresse, ou « 🗼 Tokyo · Daimon (anglais) » dans le sélecteur. Un vrai carrefour de Tokyo :
+l'avenue Daimon-dōri (Minato), entre la station Daimon et la grande porte rouge du Daimon de Zōjō-ji, avec la
+tour de Tokyo au bout de l'avenue. Tout le monde y parle anglais, comme au quotidien.
+
+- **Azur**, le voyageur à la sacoche, est le héros joué par l'élève. **Shérazade** l'attend au départ et l'aide en anglais simple.
+- Cinq habitants, chacun avec sa mission : Haruto aux distributeurs de boissons, Aiko au konbini « Konbini 24 »,
+  Kenji dans son restaurant de ramen, Emma la touriste perdue au carrefour (lui expliquer le chemin vers la tour),
+  Takeshi le photographe près de la porte (parler de soi et de sa ville).
+- Sans clé Gemini : dialogues préparés pour chaque mission (avec prononciation et traduction). Avec la clé : vraie conversation vocale.
+- Carte : 647 vrais bâtiments, rues, konbini, restaurants et distributeurs d'OpenStreetMap, refaite avec
+  `node tools/osm_geo.mjs daimon 35.6569 139.7537 230 "Tokyo · Daimon"`. Les marques (FamilyMart, 7-Eleven…) sont
+  remplacées par des noms inventés. La tour de Tokyo et la porte du Daimon sont modélisées dans `src/world/Landmarks.js`.
+
 ## Tes personnages (3D animés)
 
 Par défaut, tout le monde est en 3D avec de vraies animations (marche, course, attente capturées en
