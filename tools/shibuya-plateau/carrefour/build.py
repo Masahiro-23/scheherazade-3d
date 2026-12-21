@@ -54,7 +54,7 @@ for j, (z0, z1) in enumerate([(-90, -130), (-130, -200), (-200, -320)]):
 
 # Îlots (façades orientées vers la rue)
 H1 = 24
-wall('NO_sud', (-40, -24.8), (-6.6, -24.8), 0, H1, fb='facade1')      # distributeurs, rideau
+wall('NO_sud', (-40, -24.8), (-6.6, -24.8), 0, H1, fb='facade2')      # distributeurs, rideau
 wall('NO_est', (-6.6, -24.8), (-6.6, -58), 0, H1, fb='facade0')        # ramen, enseignes
 wall('NO_est2', (-6.6, -58), (-6.6, -76), 0, H1, fb='facade3')
 wall('SO_nord', (-40, -9.2), (-6.2, -9.2), 0, 18, fb='facade2')
@@ -67,7 +67,7 @@ wall('NE_ouest', (8.73, -30.5), (8.73, -40), 0, 26, fb='facade3')
 wall('NE_ouest2', (8.73, -40), (16.5, -40), 0, 26, fb='facade2')
 wall('NE_ouest3', (16.5, -40), (16.5, -76), 0, 26, fb='facade0')
 # fermetures en bout de rue (hors image : façades de l'atlas)
-wall('finS', (-6.2, 40), (8.8, 40), 0, 18, fb='facade1')
+wall('finS', (-6.2, 40), (8.8, 40), 0, 18, fb='facade3')
 wall('finO', (-40, -24.8), (-40, -9.2), 0, 18, fb='facade0')
 wall('finE', (40, -25.4), (40, -9.6), 0, 18, fb='facade3')
 # au-delà de la passerelle : silhouettes découpées sur le ciel
