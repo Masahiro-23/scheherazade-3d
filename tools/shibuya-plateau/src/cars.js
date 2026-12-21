@@ -8,13 +8,13 @@ layout(location=1) in vec3 n;
 layout(location=2) in vec2 uv;
 uniform vec3 eye;
 uniform vec4 obj,view;
-uniform float aspect,mirror;
+uniform float aspect,mirror,lift;
 out vec3 world,nor;
 out vec2 st;
 void main(){
  st=uv;
  nor=vec3(n.x*obj.z+n.z*obj.w,n.y,n.z*obj.z-n.x*obj.w);
- world=vec3(obj.x+p.x*obj.z+p.z*obj.w,p.y,obj.y+p.z*obj.z-p.x*obj.w);
+ world=vec3(obj.x+p.x*obj.z+p.z*obj.w,p.y+lift,obj.y+p.z*obj.z-p.x*obj.w);
  vec3 d=world*vec3(1.,mirror,1.)-eye;
  float x=d.x*view.x+d.z*view.y,z=d.x*view.y-d.z*view.x;
  float depth=z*view.z-d.y*view.w;
@@ -46,7 +46,7 @@ void main(){
  color=vec4(mix(c,haze,fog*.87),1.);
 }`
 const cprog=program(cVert,cFrag),CU={}
-for(let k of ['eye','view','obj','mirror','aspect','tex','paint'])CU[k]=gl.getUniformLocation(cprog,k)
+for(let k of ['eye','view','obj','mirror','aspect','tex','paint','lift'])CU[k]=gl.getUniformLocation(cprog,k)
 async function carsInit(){
  try{
   const s=document.getElementById('taxi-data');if(!s)return
@@ -65,6 +65,9 @@ function drawCars(all,sign,eye){
  if(!CARS.ok)return
  gl.useProgram(cprog);CARS.drawn=0
  gl.uniform3f(CU.eye,eye[0],eye[1],eye[2]);gl.uniform4f(CU.view,cos(yaw),sin(yaw),cos(pitch),sin(pitch));gl.uniform1f(CU.aspect,w/h);gl.uniform1f(CU.mirror,sign)
+ // voitures en contrebas (passerelle) : pas de reflet sur le tablier
+ const lift=(typeof SCENE!='undefined'&&SCENE&&SCENE.meta.carlift)||0;if(lift&&sign<0){gl.useProgram(prog);return}
+ gl.uniform1f(CU.lift,lift)
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,CARS.tex);gl.uniform1i(CU.tex,7);gl.bindVertexArray(CARS.vao)
  const R=CARS.ranges
  for(const o of all){if(o[0]!=cityCount+5)continue

@@ -3,7 +3,7 @@
  leurs textures sont l'image elle-même projetée depuis la caméra de référence (héros, voitures, passants et poteaux
  effacés puis refaits en 3D). Les faces que l'image ne montre pas reprennent l'atlas « quatre façades au crépuscule ». */
 // ?lieu=carrefour : passage piéton de la planche ; ?lieu=ramens : rue des ramens (même chaîne de fabrication)
-const LIEU=typeof location!='undefined'&&((location.search.match(/[?&]lieu=(carrefour|ramens)/)||[])[1]||null)
+const LIEU=typeof location!='undefined'&&((location.search.match(/[?&]lieu=(carrefour|ramens|passerelle)/)||[])[1]||null)
 const SCENE_ON=!!LIEU
 const SC={ok:false,groups:{},tex:{},meta:null,cars:[],t0:0,audit:{draws:0}}
 const scVert=`#version 300 es
@@ -93,9 +93,10 @@ void main(){
   float lum=dot(f,vec3(.3,.59,.11));
   c=f*vec3(.56,.55,.68)+f*smoothstep(.55,.85,lum)*vec3(.5,.38,.2);   // crépuscule : murs bleutés, fenêtres chaudes
  }else if(k<6.5){c=vec3(.27,.31,.33);}
- else if(k>7.5&&k<9.5){
+ else if(k>7.5&&k<10.5){
   if(vw()>=.5)discard;                                // vu comme sur la planche : c'est l'image qui s'affiche
   if(k<8.5)c=vec3(.13,.22,.17)*(.8+.4*fract(world.y*.9));
+  else if(k>9.5)c=vec3(.42,.44,.48)*(.75+.25*smoothstep(1.2,1.36,world.y))+vec3(.18,.12,.06)*smoothstep(.6,1.,fract(world.z*.25));
   else{vec2 hq=vec2(world.z,world.y+world.x)*6.;float n=vnoise(hq)*.6+vnoise(hq*2.7)*.4;
    c=mix(vec3(.05,.10,.06),vec3(.20,.27,.12),n)+vec3(.30,.20,.06)*smoothstep(.7,.95,n);}
  }
