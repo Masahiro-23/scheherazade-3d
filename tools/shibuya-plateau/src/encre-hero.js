@@ -3,8 +3,9 @@
 const inkPlates={},inkPart={data:new Float32Array(48)},inkAudit={frames:0,last:null}
 let inkReady=false,inkSector=0
 const inkBrowser=typeof document!=='undefined'
-let illustrated=inkBrowser&&!/heros=volume/.test(location.search)&&localStorage.getItem('szHeros')!=='volume'
-function toggleHero(){illustrated=!illustrated;localStorage.setItem('szHeros',illustrated?'dessin':'volume');return illustrated?'Dessin':'Volume'}
+// Par défaut : le voyageur en volume (squelette animé, mouvements continus). Le dessin reste disponible avec V ou ?heros=dessin.
+let illustrated=inkBrowser&&(/heros=dessin/.test(location.search)||!/heros=volume/.test(location.search)&&localStorage.getItem('szHeros2')==='dessin')
+function toggleHero(){illustrated=!illustrated;localStorage.setItem('szHeros2',illustrated?'dessin':'volume');return illustrated?'Dessin':'Volume'}
 if(inkBrowser)addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))toggleHero()})
 async function prepareInk(){
  for(const [name,url] of Object.entries(INK_FILES)){
