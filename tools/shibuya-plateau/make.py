@@ -79,6 +79,14 @@ if (v7dir / 'voyageur-v7.bin').exists():
     inkjs = (here / 'src/encre-hero.js').read_text(encoding='utf8')
     s = rep(s, 'let px=0,pz=10.6,yaw=0', v7data + v7js + inkdata + inkjs + '\nlet px=0,pz=10.6,yaw=0')
     s = rep(s, 'speed=(run?6.6:3.22)*dt', 'speed=(V7?(run?4.8:1.75):(run?6.6:3.22))*dt')
+    # Mouvement de jeu vidéo : vitesse avec inertie (démarrage / arrêt progressifs) et cap du héros lissé (virages en douceur)
+    s = rep(s, 'if(ok(px+a,pz))px+=a\nif(ok(px,pz+b))pz+=b\n',
+            'if(V7&&dt>1e-4){let k=1-Math.exp(-dt*(m>.01?8:10));mvx+=(a/dt-mvx)*k;mvz+=(b/dt-mvz)*k;if(m<=.01&&Math.hypot(mvx,mvz)<.04)mvx=mvz=0;a=mvx*dt;b=mvz*dt}\n'
+            'if(ok(px+a,pz))px+=a;else mvx=0\nif(ok(px,pz+b))pz+=b;else mvz=0\n')
+    s = rep(s, 'if(m>.01){phase+=speed*Math.min(m,1)*3.1;heading=Math.atan2(-a,-b)}else phase=0',
+            'if(V7&&dt>1e-4){let sp=Math.hypot(mvx,mvz),dh=0;if(sp>.05){let tg=Math.atan2(-mvx,-mvz);dh=Math.atan2(Math.sin(tg-heading),Math.cos(tg-heading))*(1-Math.exp(-dt*11));heading+=dh}turnRate+=(dh/dt*Math.min(1,sp/2)-turnRate)*(1-Math.exp(-dt*8));phase+=sp*dt*3.1}\n'
+            'else if(m>.01){phase+=speed*Math.min(m,1)*3.1;heading=Math.atan2(-a,-b)}else phase=0')
+    s = rep(s, 'function home(x,z,a=0){px=x;pz=z;heading=-a;yaw=a;phase=py=0;', 'function home(x,z,a=0){px=x;pz=z;heading=-a;yaw=a;phase=py=0;mvx=mvz=turnRate=0;')
     s = rep(s, 'out vec3 col,world;\nout vec2 st;\nvoid main(){\n col=c;st=uv;\n',
             'out vec3 col,world,hn;\nout vec2 st;\nout float hf;\nvoid main(){\n col=c;st=uv;hf=0.;hn=vec3(0.);\n if(uv.x>7.5){hf=2.;st.x-=8.;col=vec3(1.);}\n else if(uv.x>5.5){hf=1.;hn=vec3(c.x*obj.z+c.z*obj.w,c.y,c.z*obj.z-c.x*obj.w);st.x-=6.;col=vec3(1.);}\n')
     s = rep(s, 'in vec3 col,world;\nin vec2 st;\nuniform sampler2D atlas,wet;', 'in vec3 col,world,hn;\nin vec2 st;\nin float hf;\nuniform sampler2D atlas,wet,fabric;')

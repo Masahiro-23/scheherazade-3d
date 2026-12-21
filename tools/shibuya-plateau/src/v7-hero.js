@@ -1,3 +1,4 @@
+const COURSE_CALE=.12
 function createV7(meta,bytes){
  const {nv,ni,nb,nf,clips}=meta
  let o=0
@@ -19,7 +20,7 @@ function createV7(meta,bytes){
   m=Math.max(0,Math.min(1,m));r=Math.max(0,Math.min(1,r));mix.fill(0)
   sample('Repos',time/clips.Repos[2],1-m)
   sample('Marche',t/(2*Math.PI),m*(1-r))
-  sample('Course',t/(2*Math.PI),m*r)
+  sample('Course',t/(2*Math.PI)+COURSE_CALE,m*r)
   // léger roulis dans les virages (rotation autour de l'axe avant)
   let cr=Math.cos(turn*.6),sr=Math.sin(turn*.6)
   for(let i=0;i<nv;i++){
@@ -42,6 +43,7 @@ function createV7(meta,bytes){
 let V7=null
 try{V7=createV7(V7_META,Uint8Array.from(atob(V7_DATA),c=>c.charCodeAt(0)).buffer);globalThis.shareazaAudit=V7.audit}
 catch(e){globalThis.shareazaAudit={source:'ERREUR',error:String(e)};console.error('Voyageur V7',e)}
+let mvx=0,mvz=0,turnRate=0
 const v7s={phase:0,m:0,r:0,lx:null,lz:null,lt:0,tex:null}
 function v7State(){
  let dt=Math.max(1e-3,Math.min(.1,clock-v7s.lt));v7s.lt=clock
@@ -50,11 +52,11 @@ function v7State(){
  let sp=d/dt
  v7s.m+=(Math.min(1,sp/1.3)-v7s.m)*(1-Math.exp(-dt*12))
  v7s.r+=(Math.max(0,Math.min(1,(sp-1.9)/2.4))-v7s.r)*(1-Math.exp(-dt*8))
- v7s.phase=(v7s.phase+d*2*Math.PI/(1.64+2.16*v7s.r))%(2*Math.PI)
+ v7s.phase=(v7s.phase+d*2*Math.PI/(1.64+3.01*v7s.r))%(2*Math.PI)
 }
 function v7Hero(){
  v7State()
- return V7.pose(v7s.phase,v7s.m,v7s.r,clock,0)
+ return V7.pose(v7s.phase,v7s.m,v7s.r,clock,Math.max(-.25,Math.min(.25,-turnRate*.06)))
 }
 function v7Texture(){
  if(v7s.tex)return v7s.tex
