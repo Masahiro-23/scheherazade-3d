@@ -126,6 +126,34 @@ if (v7dir / 'voyageur-v7.bin').exists():
             'if(illustrated&&inkReady){inkFrame(heading,yaw,py)}\nelse if(V7){let data=v7Hero();for(let j=1;j<data.length;j+=8)data[j]+=py;parts[cityCount].data=data;parts[cityCount].index=V7.index;upload(parts[cityCount])}\nelse{person(phase);let data=new Float32Array(V);V=[]\nfor(let j=1;j<data.length;j+=8)data[j]+=py\nparts[cityCount].data=data;upload(parts[cityCount])}')
     s = rep(s, 'if(eye[3]>1.15&&!window.sansHeros)draw(cityCount,px,pz,heading)',
             'if(eye[3]>1.15&&!window.sansHeros){if(illustrated&&inkReady){gl.useProgram(prog);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,inkPart.tex);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.fabric,6);upload(inkPart);drawPart(inkPart,px,pz,-yaw)}\nelse{if(V7){gl.useProgram(prog);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,v7Texture());gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.fabric,6);V7.audit.draws++}draw(cityCount,px,pz,heading)}}')
+# --- Carrefour de la planche : scène 3D modelée d'après l'image (src/scene-carrefour.js + assets/carrefour.json), ?lieu=carrefour ---
+scdata = here / 'assets/carrefour.json'
+if scdata.exists():
+    scjs = (here / 'src/crowd.js').read_text(encoding='utf8') + '\n' + (here / 'src/scene-carrefour.js').read_text(encoding='utf8')
+    s = rep(s, '<script>\nlet V=[]', '<script type="application/json" id="crowd-data">' + (here / 'assets/crowd.json').read_text() + '</script><script type="application/json" id="carrefour-data">' + scdata.read_text() + '</script><script>\nlet V=[]')
+    s = rep(s, '<script>\nlet V=[],parts=[],', '<script>\nlet V=[],ZOOM=typeof location!="undefined"&&/[?&]lieu=carrefour/.test(location.search)?"4.16":"2.08",SCENE=null,parts=[],')
+    s = rep(s, '*2.08/aspect,(d.y*view.z+z*view.w)*2.08', '*${ZOOM}/aspect,(d.y*view.z+z*view.w)*${ZOOM}', 4)
+    scjs = scjs.replace('*2.08/aspect,(d.y*view.z+z*view.w)*2.08', '*${ZOOM}/aspect,(d.y*view.z+z*view.w)*${ZOOM}')
+    s = rep(s, "GEO.hooks.added=t=>plLoad(t)", scjs + "\nGEO.hooks.added=t=>plLoad(t)")
+    s = rep(s, 'if(real)return worldBlock(x,z,r)', 'if(real)return worldBlock(x,z,r)\nif(SCENE)return sceneBlock(x,z,r)')
+    s = rep(s, 'let h=(x,z)=>real?0:', 'let h=(x,z)=>(real||SCENE)?0:')
+    s = rep(s, '(real||!props.some(', '(real||SCENE||!props.some(')
+    s = rep(s, 'near=real?null:', 'near=(real||SCENE)?null:')
+    s = rep(s, 'return !real&&x>5.9', 'return !real&&!SCENE&&x>5.9')
+    s = rep(s, 'return [px-sin(yaw)*r,py+1.62+r*(Math.tan(pitch)-.14),pz+cos(yaw)*r,r]',
+            'return [px-sin(yaw)*r,SCENE?py+SCENE.meta.camera.height+r*(Math.tan(pitch)-Math.tan(SCENE.meta.camera.pitch)):py+1.62+r*(Math.tan(pitch)-.14),pz+cos(yaw)*r,r]')
+    s = rep(s, 'function actors(){\nlet list=[];', 'function actors(){\nif(SCENE)return sceneActors()\nlet list=[];')
+    s = rep(s, 'gl.useProgram(sky);gl.uniform1f(skyPitch,Math.tan(pitch)*1.04);gl.drawArrays(gl.TRIANGLES,0,3)',
+            'if(SCENE&&sign<0){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}else{gl.useProgram(sky);gl.uniform1f(skyPitch,Math.tan(pitch)*1.04);gl.drawArrays(gl.TRIANGLES,0,3)}')
+    s = rep(s, 'if(real)drawLandmarks(sign,eye)\n', 'if(real)drawLandmarks(sign,eye)\nif(SCENE)sceneFar(sign,eye)\n')
+    s = rep(s, 'if(real){drawGeo3D(sign);drawPlateau(sign,eye)}\n', 'if(real){drawGeo3D(sign);drawPlateau(sign,eye)}\nif(SCENE)sceneDraw(sign,eye)\n')
+    s = rep(s, 'for(let i=sign<0?1:0;i<cityCount;i++){', 'for(let i=sign<0?1:0;i<(SCENE?0:cityCount);i++){')
+    s = rep(s, 'if(!(real&&CARS.ok&&o[0]==cityCount+5))draw(...o)', 'if(!((real||SCENE)&&CARS.ok&&o[0]==cityCount+5)&&!(SCENE&&o[0]>cityCount&&o[0]<cityCount+5))draw(...o.slice(0,4))')
+    s = rep(s, 'if(real)drawCars(all,sign,eye)', 'if(real||SCENE)drawCars(all,sign,eye)\nif(SCENE)drawCrowd(all,sign,eye)')
+    s = rep(s, 'gl.uniform1f(U.fict,real?0:1)', 'gl.uniform1f(U.fict,(real||SCENE)?0:1)')
+    s = rep(s, 'if(real){if(GEO.mapTick++%3==0)', 'if(SCENE){scenePlan();return}\nif(real){if(GEO.mapTick++%3==0)')
+    s = rep(s, 'let msg=real?geoMessage():', 'let msg=real?geoMessage():SCENE?\'\':')
+    s = rep(s, 'if(real)py=HUD.jump', 'if(real||SCENE)py=HUD.jump')
 out = here / 'out'; out.mkdir(exist_ok=True)
 (out / 'Shareaza-Shibuya-PLATEAU.html').write_text(s, encoding='utf8')
 print('out/Shareaza-Shibuya-PLATEAU.html', len(s))
