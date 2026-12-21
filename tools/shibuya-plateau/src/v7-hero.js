@@ -43,14 +43,17 @@ let V7=null
 try{V7=createV7(V7_META,Uint8Array.from(atob(V7_DATA),c=>c.charCodeAt(0)).buffer);globalThis.shareazaAudit=V7.audit}
 catch(e){globalThis.shareazaAudit={source:'ERREUR',error:String(e)};console.error('Voyageur V7',e)}
 const v7s={phase:0,m:0,r:0,lx:null,lz:null,lt:0,tex:null}
-function v7Hero(){
+function v7State(){
  let dt=Math.max(1e-3,Math.min(.1,clock-v7s.lt));v7s.lt=clock
  let d=v7s.lx===null?0:Math.hypot(px-v7s.lx,pz-v7s.lz);v7s.lx=px;v7s.lz=pz
  if(d>2.5)d=0
  let sp=d/dt
  v7s.m+=(Math.min(1,sp/1.3)-v7s.m)*(1-Math.exp(-dt*12))
  v7s.r+=(Math.max(0,Math.min(1,(sp-1.9)/2.4))-v7s.r)*(1-Math.exp(-dt*8))
- v7s.phase=(v7s.phase+d*2*Math.PI/(1.24+1.02*v7s.r))%(2*Math.PI)
+ v7s.phase=(v7s.phase+d*2*Math.PI/(1.64+2.16*v7s.r))%(2*Math.PI)
+}
+function v7Hero(){
+ v7State()
  return V7.pose(v7s.phase,v7s.m,v7s.r,clock,0)
 }
 function v7Texture(){
