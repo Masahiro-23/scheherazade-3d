@@ -67,6 +67,17 @@ s = rep(s, 'if(real)drawGeo3D(sign)\n', 'if(real){drawGeo3D(sign);drawPlateau(si
 s = rep(s, 'if(eye[3]>1.15)draw(cityCount,px,pz,heading)\n}}', 'if(eye[3]>1.15&&!window.sansHeros)draw(cityCount,px,pz,heading)\n}\npostFinish()}')
 s = rep(s, ' gl.bindFramebuffer(gl.FRAMEBUFFER,null)}\nfunction draw(', ' gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(typeof postResize=="function")postResize()}\nfunction draw(')
 s = rep(s, '>© OpenStreetMap contributors · ODbL</a>', '>© OpenStreetMap contributors · ODbL</a><a id="plCredit" href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener" hidden>3D都市モデル（Project PLATEAU）国土交通省 · CC BY 4.0</a><img id="facades" hidden alt="" src="data:image/jpeg;base64,' + fac + '">')
+# --- Voitures : taxi d'après la planche (src/cars.js + assets/taxi.json) ---
+cars = (here / 'src/cars.js').read_text(encoding='utf8') + '\n' + (here / 'src/landmarks.js').read_text(encoding='utf8')
+hud = (here / 'src/hud.js').read_text(encoding='utf8')
+s = rep(s, 'if(real)geoTick()\nrender();plan()', 'if(real)geoTick()\nif(window.hudTick)hudTick(dt)\nrender();plan()')
+s = rep(s, 'talk.hidden=!msg;if(msg)talk.textContent=msg', 'if(!(window.hudMessage&&hudMessage(msg))){talk.hidden=!msg;if(msg)talk.textContent=msg}')
+s = rep(s, '<img id="facades" hidden', '<img id="carnet-img" hidden alt="" src="data:image/jpeg;base64,' + base64.b64encode((here / 'assets/carnet.jpg').read_bytes()).decode() + '"><img id="facades" hidden')
+s = rep(s, "GEO.hooks.added=t=>plLoad(t)", cars + "\nGEO.hooks.added=t=>plLoad(t)")
+s = s.replace('</body>', '<script>\n' + hud + '\n</script></body>', 1) if '</body>' in s else s + '<script>\n' + hud + '\n</script>'
+s = rep(s, 'gl.drawArrays(gl.TRIANGLES,0,3)\ngl.enable(gl.DEPTH_TEST);gl.useProgram(prog)', 'gl.drawArrays(gl.TRIANGLES,0,3)\nif(real)drawLandmarks(sign,eye)\ngl.enable(gl.DEPTH_TEST);gl.useProgram(prog)')
+s = rep(s, 'for(let o of all)draw(...o)', 'for(let o of all)if(!(real&&CARS.ok&&o[0]==cityCount+5))draw(...o)\nif(real)drawCars(all,sign,eye)')
+s = rep(s, '<script>\nlet V=[]', '<script type="application/json" id="taxi-data">' + (here / 'assets/taxi.json').read_text() + '</script><script>\nlet V=[]')
 # --- Voyageur V7 (modèle riggé + rendu anime) ---
 v7dir = here / 'assets/v7'
 if (v7dir / 'voyageur-v7.bin').exists():

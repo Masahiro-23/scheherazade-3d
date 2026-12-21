@@ -7,6 +7,12 @@ En ligne : https://masahiro-23.github.io/scheherazade-3d/openworld/shibuya/
   Chaque GLB contient positions locales, normales, UV, TEXCOORD_1 = (hash du bâtiment, hauteur) et l'emprise au sol (grille 2 m) ; un `.json` voisin ne contient que l'emprise.
 - `make.py [tiles/]` : construit le HTML à partir de la V2 + `src/geo-core.js`, `src/geo-ui.js`, `src/plateau-gl.js` et `assets/facades.jpg` (atlas de façades peintes).
 - Le jeu charge `tiles/i_j.geojson` (OSM : rues, collisions, piétons) puis `plateau/bldg_i_j.glb`. Les volumes OSM couverts par PLATEAU sont retirés ; les autres sont peints avec les mêmes façades.
+- Planches de Hakim (décembre 2026) :
+  - `src/cars.js` + `assets/taxi.json` : taxi modélisé d'après sa planche 4 vues (coque par silhouettes, peinture projetée), variantes bleu nuit, jaune, vert, blanc ; unité de texture 7.
+  - `src/landmarks.js` : tour de Tokyo dans sa vraie direction (plein est), à 2,4 km au lieu de 4 pour garder sa taille sur la planche ; dessinée après le ciel avec sa propre profondeur.
+  - `src/geo-core.js` : passerelles piétonnes (tablier, garde-corps, escaliers) à partir des voies `bridge=yes`, barrières vertes aux passages piétons, trottoirs en brique avec bande podotactile, poteaux jamais sur la chaussée, circulation lissée.
+  - `src/hud.js` : boussole ronde vitrée, Parler (F), Courir (Maj), Sauter (Espace) ; carnet de Tokyo (C) : 4 cartes de la version Carnet rattachées à de vrais lieux (carrefour de Shibuya, Ichiran, passerelle de Meiji-dōri, gare), guidage à pied par `route()` sur le graphe piéton. `assets/carnet.jpg` = ses cartes postales.
+  - Départ par défaut `P1` : Meiji-dōri face à la passerelle, regard vers le nord (cadrage de la planche « passage piéton principal »).
 - Tests : `node tests/simulated.test.mjs <html>`, `node tests/real.test.mjs <tiles> <html>`, `node tests/extension.test.mjs <tiles> <html>`, `node tests/browser.test.mjs <dossier du site>`.
 
 Crédits : 3D都市モデル（Project PLATEAU）国土交通省 · CC BY 4.0 ; © OpenStreetMap contributors · ODbL.
