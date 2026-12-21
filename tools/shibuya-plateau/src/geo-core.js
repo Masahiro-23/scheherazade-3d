@@ -168,19 +168,43 @@ function generateMap(data,i=0,j=0,opt={}){
    if(!water&&!green)continue
    let xs=it.pts.map(p=>p[0]),zs=it.pts.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2
    if(own(cx,cz))fillPoly(it.pts,water?.004:.003,water?'3c516c':'4e6450')}
+  // Passerelles piétonnes (歩道橋) comme sur la planche : tablier d'acier, garde-corps à barreaux, escaliers latéraux
+  const deckLevel=w=>w.kind=='steps'&&w.bridge?0:w.level>0?w.level*6:w.bridge&&!w.car&&w.foot&&w.kind!='steps'&&!w.area&&w.level==0?6:0
+  const decks=map.ways.filter(w=>!w.car&&!w.area&&deckLevel(w)>0)
+  const rail=(len,y0,y1,x)=>{tube([x,y0+1.05,-len/2],[x,y1+1.05,len/2],.035,.035,'40525c',5);tube([x,y0+.55,-len/2],[x,y1+.55,len/2],.025,.025,'40525c',4)
+   for(let q=-len/2;q<=len/2+.01;q+=.5){let y=y0+(y1-y0)*(q/len+.5);box(x,y+.53,q,.035,1.06,.035,q%2==0?'34444d':'4a5c66')}}
+  function footDeck(len,wd,elev,x,z,a){
+   box(0,elev-.32,0,wd+.2,.64,len+.1,'5f7782');floor(0,elev+.006,0,wd,len+.1,'938c95')
+   for(let s of [-1,1])rail(len,elev,elev,s*(wd/2+.05))
+   for(let q of [-len/2+1.2,len/2-1.2]){if(len<8)break;let cx=x+Math.sin(a)*q,cz=z+Math.cos(a)*q;if(roadNear(cx,cz,0))continue;for(let s of [-1,1])tube([s*(wd/2-.3),0,q],[s*(wd/2-.3),elev-.6,q],.22,.2,'5a6f7a',8)}}
+  function stairFlight(len,wd,h0,h1){
+   let n=Math.max(2,Math.round(Math.abs(h1-h0)/.16)),t=len/n
+   for(let i=0;i<n;i++){let y=h0+(h1-h0)*(h1>h0?i+1:i)/n,q=-len/2+(i+.5)*t;box(0,y-.08,q,wd,.16,t+.02,i%2?'a59e9c':'9a9392')}
+   for(let s of [-1,1]){let x=s*(wd/2+.06);quad([x,h0-.45,-len/2],[x,h1-.45,len/2],[x,h1+.1,len/2],[x,h0+.1,-len/2],'587080');rail(len,h0,h1,x)}
+   quad([-wd/2,h0-.45,-len/2],[wd/2,h0-.45,-len/2],[wd/2,h1-.45,len/2],[-wd/2,h1-.45,len/2],'4b5d68')}
   for(let w of map.ways){
    if(w.level<0)continue
-   let elev=w.level>0?w.level*6:0,pts=w.pts
+   let elev=deckLevel(w),pts=w.pts
+   if(w.kind=='steps'&&w.bridge&&pts.length>1){
+    let p0=pts[0],p1=pts[pts.length-1],hi0=decks.some(d=>lineHit(d.pts,p0[0],p0[1],2.5)),hi1=decks.some(d=>lineHit(d.pts,p1[0],p1[1],2.5))
+    if(hi0!=hi1){let total=0,acc=0;for(let k=1;k<pts.length;k++)total+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1])
+     for(let k=1;k<pts.length;k++){let [a,b]=pts[k-1],[c,d]=pts[k],len=Math.hypot(c-a,d-b),f0=acc/total,f1=(acc+len)/total;acc+=len
+      if(len<.1||!own((a+c)/2,(b+d)/2))continue
+      let h0=6*(hi1?f0:1-f0),h1=6*(hi1?f1:1-f1)
+      frame((a+c)/2,(b+d)/2,Math.atan2(c-a,d-b));stairFlight(len,Math.max(1.6,w.width),h0,h1);frame()}
+     continue}}
    if(w.area){let xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);if(own((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2))fillPoly(pts,.02+elev,'a2978f');continue}
    for(let [a,b,c,d] of pieces(pts,geo?50:1e9)){
     let len=Math.hypot(c-a,d-b)
     if(len<.1||!own((a+c)/2,(b+d)/2)||!geo&&Math.max(Math.abs((a+c)/2),Math.abs((b+d)/2))>370+len/2)continue
     let wd=w.width;if(w.level==0)map.roads.push({a,b,c,d,w:wd,name:w.name})
     frame((a+c)/2,(b+d)/2,Math.atan2(c-a,d-b))
-    if(elev){box(0,elev-.35,0,wd,.7,len+.1,w.car?'55525f':'6d6874');for(let s of [-1,1])box(s*(wd/2-.1),elev+.45,0,.18,.9,len,'8f8a96');if(len>6)box(0,elev/2,0,w.car?1.4:.45,elev-.7,w.car?1.4:.45,'6a6878')}
+    if(elev&&!w.car)footDeck(len,Math.max(2.2,wd),elev,(a+c)/2,(b+d)/2,Math.atan2(c-a,d-b))
+    else if(elev){box(0,elev-.35,0,wd,.7,len+.1,'55525f');for(let s of [-1,1])box(s*(wd/2-.1),elev+.45,0,.18,.9,len,'8f8a96');if(len>6)box(0,elev/2,0,1.4,elev-.7,1.4,'6a6878')}
     else if(w.crossing){for(let s=-len/2+.45;s<len/2-.2;s+=.9)floor(0,.062,s,3.6,.45,'e8e2d6')}
     else{let y=.012+wd*.0013
-     floor(0,y,0,wd,len+wd*.38,wd<3?(w.sidewalk?'9e938c':'948483'):'43414e')
+     floor(0,y,0,wd,len+wd*.38,wd<3?(w.sidewalk?'a36e60':'9c7c72'):'43414e')
+     if(wd<3&&w.sidewalk&&len>2)floor(0,y+.003,0,.32,len,'d9a83c')
      if(wd>=8&&w.car){for(let s of [-1,1])floor(s*(wd/2-.35),y+.004,0,.105,len*.92,'d0cbbb');for(let q=-len/2+2;q<len/2-2;q+=6)floor(0,y+.004,q,.13,2.4,w.oneway?'d0cbbb':'efdfb5')}}
     frame()}}
   for(let n of map.crossings){
@@ -233,6 +257,8 @@ function generateMap(data,i=0,j=0,opt={}){
   // Mobilier : positions OSM vérifiées, complétées par des lampadaires artistiques
   let propChunks=new Map(),addProp=(x,z,fn)=>{let k=Math.floor(x/120)+','+Math.floor(z/120);if(!propChunks.has(k))propChunks.set(k,[]);propChunks.get(k).push(fn)}
   let real={lamps:0,vending:0,signals:0},art={lamps:0}
+  // Un poteau ou un lampadaire artistique ne se plante jamais sur une chaussée ni sur un passage piéton
+  const crossW=map.ways.filter(w=>w.crossing&&w.level==0),offRoad=(x,z)=>!!roadNear(x,z,.3)||map.crossings.some(n=>Math.abs(n.x-x)<4.5&&Math.hypot(n.x-x,n.z-z)<4.5)||crossW.some(w=>lineHit(w.pts,x,z,2.5))
   for(let n of map.props){if(!n.own)continue
    let s=roadNear(n.x,n.z,25),ang=0,x=n.x,z=n.z
    if(s){let u=s.c-s.a,v=s.d-s.b,f=Math.min(1,Math.max(0,((x-s.a)*u+(z-s.b)*v)/(u*u+v*v||1))),rx=s.a+u*f,rz=s.b+v*f,dd=Math.hypot(rx-x,rz-z);ang=dd>.1?Math.atan2(rx-x,rz-z):Math.atan2(v,-u)
@@ -244,20 +270,28 @@ function generateMap(data,i=0,j=0,opt={}){
    for(let k=1;k<w.pts.length;k++){let [a,b]=w.pts[k-1],[c,d]=w.pts[k],len=Math.hypot(c-a,d-b);if(len<1)continue
     for(let s=12;s<len;s+=30){let mx=a+(c-a)*s/len,mz=b+(d-b)*s/len;if(!own(mx,mz))continue
      for(let side of [-1,1]){let nx=-(d-b)/len*side,nz=(c-a)/len*side,x=mx+nx*(w.width/2+.9),z=mz+nz*(w.width/2+.9)
-      if(geoBlock(map,x,z,.4)||map.props.some(n=>n.tags.highway=='street_lamp'&&Math.hypot(n.x-x,n.z-z)<15))continue
+      if(geoBlock(map,x,z,.4)||offRoad(x,z)||map.props.some(n=>n.tags.highway=='street_lamp'&&Math.hypot(n.x-x,n.z-z)<15))continue
       art.lamps++;map.artistic++;addProp(x,z,()=>lampProp(x,z,Math.atan2(-nx,-nz)))}}}}
+  // Barrières vertes le long des trottoirs, de part et d'autre des passages piétons (planche du carrefour)
+  for(let n of map.crossings){if(!n.own)continue
+   let s=roadNear(n.x,n.z,4);if(!s||s.w<6)continue
+   let L=Math.hypot(s.c-s.a,s.d-s.b)||1,ux=(s.c-s.a)/L,uz=(s.d-s.b)/L
+   for(let side of [-1,1])for(let dir of [-1,1]){let off=s.w/2+.35,x0=n.x-uz*off*side+ux*dir*4.8,z0=n.z+ux*off*side+uz*dir*4.8,x1=x0+ux*dir*10,z1=z0+uz*dir*10
+    if(geoBlock(map,x0,z0,.3)||geoBlock(map,x1,z1,.3)||(r=>r&&(r.a!=s.a||r.b!=s.b))(roadNear((x0+x1)/2,(z0+z1)/2,.2)))continue
+    art.rails=(art.rails||0)+1;map.artistic++
+    addProp(x0,z0,()=>{frame((x0+x1)/2,(z0+z1)/2,Math.atan2(x1-x0,z1-z0));for(let q=-5;q<=5.01;q+=2)box(0,.42,q,.07,.84,.07,'2f6b4a');for(let y of [.8,.5])tube([0,y,-5],[0,y,5],.035,.035,'3d8459',5);frame()})}}
   for(let w of map.ways){if(!w.car||w.level!=0||!['residential','unclassified','tertiary','living_street','service'].includes(w.kind))continue
    seed=hashStr(w.key);let side=rand(2)?1:-1,prev=null
    for(let [a,b,c,d] of pieces(w.pts,22)){let len=Math.hypot(c-a,d-b);if(len<4){continue}
-    let nx=-(d-b)/len*side,nz=(c-a)/len*side,x=a+nx*(w.width/2+.5),z=b+nz*(w.width/2+.5)
-    if(!own(x,z)||geoBlock(map,x,z,.35)){prev=null;continue}
+    let f=Math.min(4,len/2)/len,nx=-(d-b)/len*side,nz=(c-a)/len*side,x=a+(c-a)*f+nx*(w.width/2+.5),z=b+(d-b)*f+nz*(w.width/2+.5)
+    if(!own(x,z)||geoBlock(map,x,z,.35)||offRoad(x,z)){prev=null;continue}
     art.poles=(art.poles||0)+1;map.artistic++
     let p0=prev;addProp(x,z,()=>{frame(x,z,0);tube([0,0,0],[0,9.1,0],.16,.11,'77716e',10);box(0,8.3,0,1.6,.12,.12,'5d5754');box(.5,7.6,0,.5,.6,.45,'8c8a86');frame()
      if(p0&&Math.hypot(p0[0]-x,p0[1]-z)<30)for(let y of [8.25,7.8,7.35]){let last=[p0[0],y,p0[1]];for(let q=1;q<=4;q++){let t=q/4,np=[p0[0]+(x-p0[0])*t,y-.45*Math.sin(t*pi),p0[1]+(z-p0[1])*t];tube(last,np,.018,.018,ink,3);last=np}}})
     prev=[x,z]}}
   for(let [key,fns] of propChunks){let [tx,tz]=key.split(',').map(n=>Number(n)*120+60);for(let fn of fns)fn();done('Mobilier '+tkey(i,j)+' '+key,'props',tx,tz,90)}
   map.mesh=parts
-  map.stats={plateau:map.plateau,buildings:map.buildings.length,heights:map.heights,levels:map.levels,estimated:map.est,ways:map.ways.length,crossings:map.crossings.length,pois:map.pois.length,real,artistic:{lamps:art.lamps,poles:art.poles||0,facades:map.artistic-art.lamps-(art.poles||0)},solids:map.solids.length,floats:total}
+  map.stats={plateau:map.plateau,buildings:map.buildings.length,heights:map.heights,levels:map.levels,estimated:map.est,ways:map.ways.length,crossings:map.crossings.length,pois:map.pois.length,real,artistic:{lamps:art.lamps,poles:art.poles||0,rails:art.rails||0,facades:map.artistic-art.lamps-(art.poles||0)-(art.rails||0)},solids:map.solids.length,floats:total}
   if(!geo){let [sx,sz]=place('S2');for(let t=0;t<5000;t++){let x=sx+Math.cos(t*2.4)*Math.sqrt(t),z=sz+Math.sin(t*2.4)*Math.sqrt(t);if(Math.hypot(x-sx,z-sz)>2.5&&!geoBlock(map,x,z,1)){map.spawn=[x,z];break}}}
   return map
  }finally{parts=old;seed=oldSeed;V=[];frame()}}
@@ -468,28 +502,35 @@ function importTile(data,name=''){
  let t=GEO.tiles.get(tkey(...ij));if(t){if(t.state=='queued')GEO.queue=GEO.queue.filter(q=>q!==t);if(t.state!='loading')removeTile(...ij)}
  return ij}
 // Piétons et taxis : uniquement sur des arêtes validées (accès, niveau 0, hors bâtiment, tuiles chargées)
+function carVariant(){let r=Math.random(),c=0,W=typeof CARS!='undefined'?CARS.weights:[.42,.16,.14,.28];for(let k=0;k<W.length;k++){c+=W[k];if(r<c)return k}return 0}
 function geoActors(px,pz,dt,ped,car){
  let g=buildGraph(),W=GEO.walkers
  for(let k=W.length-1;k>=0;k--){let w=W[k];if(!GEO.graph.edges.includes(w.e)||Math.hypot(w.x-px,w.z-pz)>170)W.splice(k,1)}
- if(W.length<26){
+ if(W.length<34){
   let cand=nodesNear(px,pz,110).filter(n=>n.level==0&&Math.hypot(n.x-px,n.z-pz)>22)
-  for(let tries=0;tries<6&&cand.length&&W.length<26;tries++){
-   let n=cand[(Math.random()*cand.length)|0],isCar=W.filter(w=>w.car).length<7&&Math.random()<.35
+  for(let tries=0;tries<8&&cand.length&&W.length<34;tries++){
+   let n=cand[(Math.random()*cand.length)|0],isCar=W.filter(w=>w.car).length<11&&Math.random()<.45
    let opts=n.adj.filter(e=>isCar?e.car&&!e.link&&edgeLoaded(e)&&e.level==0&&(e.dir==0||(e.a===n?e.dir>0:e.dir<0)):footEdgeOK(e,true)&&!e.link&&e.len>1)
    if(!opts.length)continue
    let e=opts[(Math.random()*opts.length)|0]
-   W.push({e,from:n,t:0,car:isCar,speed:isCar?7+Math.random()*3:1.1+Math.random()*.5,side:isCar?-1:(Math.random()<.5?-1:1)*Math.random(),part:isCar?car:ped+((Math.random()*4)|0),x:n.x,z:n.z,a:0})}}
+   W.push({e,from:n,t:0,car:isCar,speed:isCar?7+Math.random()*3:1.1+Math.random()*.5,side:isCar?-1:(Math.random()<.5?-1:1)*Math.random(),part:isCar?car:ped+((Math.random()*4)|0),x:n.x,z:n.z,a:0,variant:isCar?carVariant():0})}}
  let out=[]
  for(let w of W){
   let e=w.e,to=e.a===w.from?e.b:e.a
-  w.t+=w.speed*dt/(e.len||1)
+  // voiture : s'arrête si le joueur est devant elle dans sa voie
+  let go=1;if(w.car&&w.sx!=null){let f=[-Math.sin(w.sa),-Math.cos(w.sa)],rx=px-w.sx,rz=pz-w.sz,al=rx*f[0]+rz*f[1],lat=Math.abs(rx*f[1]-rz*f[0]);if(al>0&&al<8.5&&lat<2.1)go=0}
+  w.t+=w.speed*go*dt/(e.len||1)
   if(w.t>=1){
    let next=to.adj.filter(q=>q!==e&&!q.link&&(w.car?q.car&&edgeLoaded(q)&&q.level==0&&(q.dir==0||(q.a===to?q.dir>0:q.dir<0)):footEdgeOK(q,true)))
    if(next.length){w.e=next[(Math.random()*next.length)|0];w.from=to}else if(!w.car||e.dir==0){w.from=to}else{w.dead=true}
    w.t=0;e=w.e;to=e.a===w.from?e.b:e.a}
   let dx=to.x-w.from.x,dz=to.z-w.from.z,l=Math.hypot(dx,dz)||1,off=w.car?e.way.width/4:(e.way.width||2)*.3*w.side
   w.x=w.from.x+dx*w.t+dz/l*off;w.z=w.from.z+dz*w.t-dx/l*off;w.a=Math.atan2(-dx,-dz)
-  if(!w.dead&&Math.hypot(w.x-px,w.z-pz)<(w.car?140:70)&&Math.hypot(w.x-px,w.z-pz)>(w.car?3:.9))out.push([w.part,w.x,w.z,w.a])}
+  // trajectoire lissée (virages en courbe, pas de rotation instantanée)
+  if(w.car){if(w.sx==null){w.sx=w.x;w.sz=w.z;w.sa=w.a}else{let k=1-Math.exp(-dt/.45),ox=w.sx,oz=w.sz;w.sx+=(w.x-w.sx)*k;w.sz+=(w.z-w.sz)*k;let mx=w.sx-ox,mz=w.sz-oz
+   if(Math.hypot(mx,mz)>1e-3){let ta=Math.atan2(-mx,-mz),da=Math.atan2(Math.sin(ta-w.sa),Math.cos(ta-w.sa));w.sa+=da*(1-Math.exp(-dt/.18))}}}
+  let ox=w.car?w.sx:w.x,oz=w.car?w.sz:w.z
+  if(!w.dead&&Math.hypot(ox-px,oz-pz)<(w.car?140:70)&&Math.hypot(ox-px,oz-pz)>(w.car?2.4:.9))out.push(w.car?[w.part,ox,oz,w.sa,w.variant]:[w.part,w.x,w.z,w.a])}
  GEO.walkers=W.filter(w=>!w.dead)
  return out}
 

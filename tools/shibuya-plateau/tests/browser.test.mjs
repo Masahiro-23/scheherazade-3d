@@ -32,14 +32,14 @@ await check('quartier fictif conservé + marche tactile (joystick)',async()=>{
  assert(!a.real&&Math.hypot(b.px-a.px,b.pz-a.pz)>2,'le joystick ne fait pas avancer');return 'déplacement '+Math.hypot(b.px-a.px,b.pz-a.pz).toFixed(1)+' m'})
 if(real){
  let ctx,page
- await check('mode géographique : départ près de Hachikō, caméra vers S1',async()=>{
+ await check('mode géographique : départ de la planche, Meiji-dōri face à la passerelle',async()=>{
   ({ctx,page}=await open());await enterGeo(page);let s=await S(page)
-  let info=await page.evaluate(()=>{let [hx,hz]=place('S2'),[cx,cz]=place('S1');return {d:Math.hypot(px-hx,pz-hz),yaw:yaw,want:Math.atan2(cx-px,-(cz-pz)),blocked:worldBlock(px,pz,.45),road:onCarriageway(px,pz),text:el('info').textContent}})
-  await page.waitForTimeout(2500);await page.screenshot({path:path.join(shots,'hachiko-depart.png')})
-  assert(info.d<40&&!info.blocked&&!info.road&&Math.abs(info.yaw-info.want)<1e-9,JSON.stringify(info));return info.text},kind)
+  let info=await page.evaluate(()=>{let [hx,hz]=place('P1');return {d:Math.hypot(px-hx,pz-hz),yaw:yaw,deck:[...GEO.ways.values()].some(w=>w.bridge&&!w.car&&w.level>0&&w.pts.some(([x,z])=>Math.abs(x-px)<25&&z<pz&&z>pz-80)),tower:TOWER.ok,carnet:!!CARNET&&!el('albumBtn').hidden,text:el('info').textContent}})
+  await page.waitForTimeout(2500);await page.screenshot({path:path.join(shots,'passerelle-depart.png')})
+  assert(info.d<1&&Math.abs(info.yaw)<1e-9&&info.deck&&info.tower&&info.carnet,JSON.stringify(info));return info.text+' · passerelle droit devant, tour de Tokyo et carnet prêts'},kind)
  await check('marche clavier dans les vraies rues (Z/W)',async()=>{
   let a=await S(page);await page.keyboard.down("KeyW");await page.waitForTimeout(6000);await page.keyboard.up('KeyW');let b=await S(page)
-  await page.screenshot({path:path.join(shots,'hachiko-marche.png')});assert(Math.hypot(b.px-a.px,b.pz-a.pz)>1,'immobile');return Math.hypot(b.px-a.px,b.pz-a.pz).toFixed(1)+' m'},kind)
+  await page.screenshot({path:path.join(shots,'passerelle-marche.png')});assert(Math.hypot(b.px-a.px,b.pz-a.pz)>1,'immobile');return Math.hypot(b.px-a.px,b.pz-a.pz).toFixed(1)+' m'},kind)
  await check('8 cases voisines chargées autour de la case 0,0',async()=>{
   await page.waitForFunction(()=>[...GEO.tiles.values()].filter(t=>Math.abs(t.i)<=1&&Math.abs(t.j)<=1&&!['queued','loading'].includes(t.state)).length==9,null,{timeout:240000})
   let s=await S(page),ok=s.tiles.filter(t=>t[1]=='ready').map(t=>t[0]);assert(ok.length>=9,JSON.stringify(s.tiles));return ok.join(' ')},kind)
