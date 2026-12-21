@@ -1,0 +1,3 @@
+# Passerelle : chaîne de fabrication
+
+La scène `?lieu=passerelle` est modelée d'après la vue « passerelle, tour de Tokyo au fond » du carnet (quart bas gauche de `Carnet.png`). Même chaîne que la rue des ramens (`../ramens/LISEZMOI.md`) : `up.py` (agrandissement x4), `cam.py` (focale 1950 px pour 1670, horizon y=334, point de fuite x=742, œil à 1,62 m au-dessus du tablier), `mk.py` / `mk2.py` (détourage), `inpaint.py` (effacement), `build_pass.py` (volumes et projection, reprise en boucle). Le tablier est à y=0 et l'avenue 5,5 m plus bas (`carlift` : les voitures roulent en contrebas). Le parapet de droite et le garde-corps de gauche deviennent de vrais barreaux de près.
