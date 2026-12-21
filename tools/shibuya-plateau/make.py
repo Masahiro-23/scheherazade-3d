@@ -107,11 +107,13 @@ if (v7dir / 'voyageur-v7.bin').exists():
   c=sp.rgb/max(.87,sp.a)*vec3(1.,.992,1.)+vec3(.006,.004,.012);
  }else if(hf>.5){
   vec3 tex=texture(fabric,st).rgb,N=normalize(hn),V=normalize(eye-world);
-  float key=dot(N,normalize(vec3(-.5,.62,.6)));
-  vec3 shade=mix(vec3(.60,.61,.76),vec3(.86,.85,.90),smoothstep(-.12,-.04,key));
-  shade=mix(shade,vec3(1.06,1.,.93),smoothstep(.46,.53,key));
-  float rimL=pow(1.-max(0.,dot(N,V)),3.);
-  c=tex*shade*.93+vec3(.30,.18,.10)*rimL*.35;
+  // éclairage anime lié à la caméra : la face visible reste claire, ombre nette à deux tons sur les côtés
+  vec3 Vh=normalize(vec3(V.x,0.,V.z)+vec3(1e-4,0.,0.)),side=vec3(-Vh.z,0.,Vh.x);
+  float key=dot(N,normalize(Vh*.8+vec3(0.,.75,0.)+side*.45));
+  vec3 shade=mix(vec3(.74,.72,.86),vec3(1.),smoothstep(-.06,.0,key));
+  shade=mix(shade,vec3(1.07,1.03,.97),smoothstep(.62,.66,key));
+  float rimL=pow(1.-max(0.,dot(N,V)),4.);
+  c=tex*shade*1.07+vec3(.32,.20,.12)*rimL*.22;
  }
  vec2 zone''')
     s = rep(s, 'if(world.y<.14||world.y>4.84&&world.y<4.88){', 'if(hf<1.5&&(world.y<.14||world.y>4.84&&world.y<4.88)){')
