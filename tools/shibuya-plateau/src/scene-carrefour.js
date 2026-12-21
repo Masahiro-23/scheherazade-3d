@@ -3,7 +3,7 @@
  leurs textures sont l'image elle-même projetée depuis la caméra de référence (héros, voitures, passants et poteaux
  effacés puis refaits en 3D). Les faces que l'image ne montre pas reprennent l'atlas « quatre façades au crépuscule ». */
 // ?lieu=carrefour : passage piéton de la planche ; ?lieu=ramens : rue des ramens (même chaîne de fabrication)
-const LIEU=typeof location!='undefined'&&((location.search.match(/[?&]lieu=(carrefour|ramens|passerelle)/)||[])[1]||null)
+const LIEU=typeof location!='undefined'&&((location.search.match(/[?&]lieu=(carrefour|ramens|passerelle|gare)/)||[])[1]||null)
 const SCENE_ON=!!LIEU
 const SC={ok:false,groups:{},tex:{},meta:null,cars:[],t0:0,audit:{draws:0}}
 const scVert=`#version 300 es

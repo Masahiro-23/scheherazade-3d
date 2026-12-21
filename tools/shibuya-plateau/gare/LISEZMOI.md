@@ -1,0 +1,3 @@
+# Gare de Shibuya : chaîne de fabrication
+
+La scène `?lieu=gare` est modelée d'après la vue « gare de Shibuya » du carnet (quart bas droit de `Carnet.png`). Même chaîne que la passerelle (`../passerelle/LISEZMOI.md`) : `up.py` (agrandissement x4), `cam.py` (focale 1950 px pour 1670, horizon y=460, regard droit devant, œil à 1,6 m ; façade en biais, fuyante vers la droite), `mk.py` / `mk2.py` (détourage SAM), `inpaint.py` (effacement LaMa), `build_gare.py` (volumes, projection, reprise des dalles du parvis). Les passants lointains devant l'entrée restent peints sur la façade ; les passants proches sont remplacés par des marcheurs animés, le taxi par deux taxis 3D à l'arrêt. Les côtés et l'arrière, absents de l'image, sont des immeubles de l'atlas de façades.
