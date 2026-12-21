@@ -21,6 +21,7 @@ _o = orig.astype(int); skyish = (_o[..., 2] > _o[..., 1] + 8) & (_o[..., 0] > _o
 ob = dict(np.load(WK + 'mask_obj.npz')); rt = dict(np.load(WK + 'mask_right.npz'))
 props = dict(bikeN=ob['bikeN'], bikes2=ob['bikes2'], aboardN=ob['aboardN'], aboardF=ob['aboardF'],
              rail=rt['rail'] | rt['bush'], trees=(rt['treeN'] | rt['treeM'] | rt['lamp']) & ~rt['sky'] & ~skyish & (np.abs(orig.astype(int) - cleanbg.astype(int)).sum(-1) > 40))
+props['ramures'] = props['trees'].copy(); props['ramures'][:, int(VPX * S) - 10:] = False
 fac = np.array(Image.open('/home/user/repo/tools/shibuya-plateau/assets/facades.jpg').convert('RGB'))
 Rm = R()
 
@@ -77,6 +78,8 @@ wall('veloN', (-3.95, -3.2), (-3.95, -7.4), 0, 1.25, kind='fg', mask='bikeN', fb
 wall('velos', (-3.8, -9.6), (-3.65, -17.4), 0, 1.35, kind='fg', mask='bikes2', fb='none')
 wall('gardecorps', (XRAIL, 18), (XRAIL, -120), 0, 1.35, kind='fg', mask='rail', fb='none', tile=(24, -6, -30), swap=True)
 wall('arbres', (XTREE, 18), (XTREE, -150), 0, 17.4, kind='fg', mask='trees', fb='none', tile=(24, -12, -36))
+# branches qui surplombent le trottoir (à gauche du point de fuite, invisibles sur le plan des troncs)
+wall('ramures', (0.3, 18), (0.3, -150), 4.6, 22, kind='fg', mask='ramures', fb='none', tile=(24, -12, -36))
 
 # ---------------------------------------------------------------- tampon de profondeur (calque fond)
 def raster_depth(kinds, step=2):
