@@ -27,7 +27,7 @@ async function enterGeo(page){await page.click('#mapMode');await page.click('#fe
 
 await check('quartier fictif conservé + marche tactile (joystick)',async()=>{
  let {ctx,page}=await open({viewport:{width:820,height:480},hasTouch:true,isMobile:true})
- let a=await S(page);await touchStick(page,0,-40,1500);let b=await S(page)
+ let a=await S(page);await touchStick(page,0,-40,3500);let b=await S(page)
  await page.screenshot({path:path.join(shots,'fictif-tactile.png')});await ctx.close()
  assert(!a.real&&Math.hypot(b.px-a.px,b.pz-a.pz)>2,'le joystick ne fait pas avancer');return 'déplacement '+Math.hypot(b.px-a.px,b.pz-a.pz).toFixed(1)+' m'})
 if(real){
@@ -38,7 +38,7 @@ if(real){
   await page.waitForTimeout(2500);await page.screenshot({path:path.join(shots,'hachiko-depart.png')})
   assert(info.d<40&&!info.blocked&&!info.road&&Math.abs(info.yaw-info.want)<1e-9,JSON.stringify(info));return info.text},kind)
  await check('marche clavier dans les vraies rues (Z/W)',async()=>{
-  let a=await S(page);await page.keyboard.down('KeyW');await page.waitForTimeout(2500);await page.keyboard.up('KeyW');let b=await S(page)
+  let a=await S(page);await page.keyboard.down("KeyW");await page.waitForTimeout(6000);await page.keyboard.up('KeyW');let b=await S(page)
   await page.screenshot({path:path.join(shots,'hachiko-marche.png')});assert(Math.hypot(b.px-a.px,b.pz-a.pz)>1,'immobile');return Math.hypot(b.px-a.px,b.pz-a.pz).toFixed(1)+' m'},kind)
  await check('8 cases voisines chargées autour de la case 0,0',async()=>{
   await page.waitForFunction(()=>[...GEO.tiles.values()].filter(t=>Math.abs(t.i)<=1&&Math.abs(t.j)<=1&&!['queued','loading'].includes(t.state)).length==9,null,{timeout:240000})

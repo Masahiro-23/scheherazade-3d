@@ -67,6 +67,35 @@ s = rep(s, 'if(real)drawGeo3D(sign)\n', 'if(real){drawGeo3D(sign);drawPlateau(si
 s = rep(s, 'if(eye[3]>1.15)draw(cityCount,px,pz,heading)\n}}', 'if(eye[3]>1.15&&!window.sansHeros)draw(cityCount,px,pz,heading)\n}\npostFinish()}')
 s = rep(s, ' gl.bindFramebuffer(gl.FRAMEBUFFER,null)}\nfunction draw(', ' gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(typeof postResize=="function")postResize()}\nfunction draw(')
 s = rep(s, '>© OpenStreetMap contributors · ODbL</a>', '>© OpenStreetMap contributors · ODbL</a><a id="plCredit" href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener" hidden>3D都市モデル（Project PLATEAU）国土交通省 · CC BY 4.0</a><img id="facades" hidden alt="" src="data:image/jpeg;base64,' + fac + '">')
+# --- Voyageur V7 (modèle riggé + rendu anime) ---
+v7dir = here / 'assets/v7'
+if (v7dir / 'voyageur-v7.bin').exists():
+    v7js = (here / 'src/v7-hero.js').read_text(encoding='utf8')
+    v7data = ('const V7_META=' + (v7dir / 'voyageur-v7.json').read_text() + ';\nconst V7_DATA="' + base64.b64encode((v7dir / 'voyageur-v7.bin').read_bytes()).decode()
+              + '";\nconst V7_ATLAS="data:image/jpeg;base64,' + base64.b64encode((v7dir / 'Voyageur-V7.jpg').read_bytes()).decode() + '";\n')
+    s = rep(s, 'let px=0,pz=10.6,yaw=0', v7data + v7js + '\nlet px=0,pz=10.6,yaw=0')
+    s = rep(s, 'speed=(run?6.6:3.22)*dt', 'speed=(V7?(run?4.7:1.55):(run?6.6:3.22))*dt')
+    s = rep(s, 'out vec3 col,world;\nout vec2 st;\nvoid main(){\n col=c;st=uv;\n',
+            'out vec3 col,world,hn;\nout vec2 st;\nout float hf;\nvoid main(){\n col=c;st=uv;hf=0.;hn=vec3(0.);\n if(uv.x>5.5){hf=1.;hn=vec3(c.x*obj.z+c.z*obj.w,c.y,c.z*obj.z-c.x*obj.w);st.x-=6.;col=vec3(1.);}\n')
+    s = rep(s, 'in vec3 col,world;\nin vec2 st;\nuniform sampler2D atlas,wet;', 'in vec3 col,world,hn;\nin vec2 st;\nin float hf;\nuniform sampler2D atlas,wet,fabric;')
+    s = rep(s, ' vec3 c=texture(atlas,st).rgb*col;\n vec2 zone', ''' vec3 c=texture(atlas,st).rgb*col;
+ if(hf>.5){
+  vec3 tex=texture(fabric,st).rgb,N=normalize(hn),V=normalize(eye-world);
+  float key=dot(N,normalize(vec3(-.5,.62,.6)));
+  vec3 shade=mix(vec3(.60,.61,.76),vec3(.86,.85,.90),smoothstep(-.12,-.04,key));
+  shade=mix(shade,vec3(1.06,1.,.93),smoothstep(.46,.53,key));
+  float rimL=pow(1.-max(0.,dot(N,V)),3.);
+  c=tex*shade*.93+vec3(.30,.18,.10)*rimL*.35;
+ }
+ vec2 zone''')
+    s = rep(s, "for(let k of ['hero','eye','view','obj','mirror','size','aspect','atlas','wet','fict'])", "for(let k of ['hero','eye','view','obj','mirror','size','aspect','atlas','wet','fict','fabric'])")
+    s = rep(s, 'function upload(p){p.buf=p.buf||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);gl.bufferData(gl.ARRAY_BUFFER,p.data,gl.STATIC_DRAW)}',
+            'function upload(p){p.buf=p.buf||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);gl.bufferData(gl.ARRAY_BUFFER,p.data,p.index?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)\nif(p.index&&p.ibufFor!==p.index){p.ibuf=p.ibuf||gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.ibuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,p.index,gl.STATIC_DRAW);p.ibufFor=p.index}}')
+    s = rep(s, 'gl.drawArrays(gl.TRIANGLES,0,p.data.length/8)}\nfunction drawGeo3D', 'if(p.index){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.ibuf);gl.drawElements(gl.TRIANGLES,p.index.length,gl.UNSIGNED_INT,0)}else gl.drawArrays(gl.TRIANGLES,0,p.data.length/8)}\nfunction drawGeo3D')
+    s = rep(s, 'person(phase);let data=new Float32Array(V);V=[]\nfor(let j=1;j<data.length;j+=8)data[j]+=py\nparts[cityCount].data=data;upload(parts[cityCount])',
+            'if(V7){let data=v7Hero();for(let j=1;j<data.length;j+=8)data[j]+=py;parts[cityCount].data=data;parts[cityCount].index=V7.index;upload(parts[cityCount])}\nelse{person(phase);let data=new Float32Array(V);V=[]\nfor(let j=1;j<data.length;j+=8)data[j]+=py\nparts[cityCount].data=data;upload(parts[cityCount])}')
+    s = rep(s, 'if(eye[3]>1.15&&!window.sansHeros)draw(cityCount,px,pz,heading)',
+            'if(eye[3]>1.15&&!window.sansHeros){if(V7){gl.useProgram(prog);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,v7Texture());gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.fabric,6);V7.audit.draws++}draw(cityCount,px,pz,heading)}')
 out = here / 'out'; out.mkdir(exist_ok=True)
 (out / 'Shareaza-Shibuya-PLATEAU.html').write_text(s, encoding='utf8')
 print('out/Shareaza-Shibuya-PLATEAU.html', len(s))
