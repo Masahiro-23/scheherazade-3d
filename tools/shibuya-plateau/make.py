@@ -130,8 +130,8 @@ if (v7dir / 'voyageur-v7.bin').exists():
 scdata = here / 'assets/carrefour.json'
 if scdata.exists():
     scjs = (here / 'src/crowd.js').read_text(encoding='utf8') + '\n' + (here / 'src/scene-carrefour.js').read_text(encoding='utf8')
-    s = rep(s, '<script>\nlet V=[]', '<script type="application/json" id="crowd-data">' + (here / 'assets/crowd.json').read_text() + '</script><script type="application/json" id="carrefour-data">' + scdata.read_text() + '</script><script>\nlet V=[]')
-    s = rep(s, '<script>\nlet V=[],parts=[],', '<script>\nlet V=[],ZOOM=typeof location!="undefined"&&/[?&]lieu=carrefour/.test(location.search)?"4.16":"2.08",SCENE=null,parts=[],')
+    s = rep(s, '<script>\nlet V=[]', '<script type="application/json" id="crowd-data">' + (here / 'assets/crowd.json').read_text() + '</script><script type="application/json" id="carrefour-data">' + scdata.read_text() + '</script>' + (('<script type="application/json" id="ramens-data">' + (here / 'assets/ramens.json').read_text() + '</script>') if (here / 'assets/ramens.json').exists() else '') + '<script>\nlet V=[]')
+    s = rep(s, '<script>\nlet V=[],parts=[],', '<script>\nlet V=[],ZOOM=typeof location!="undefined"&&/[?&]lieu=(carrefour|ramens)/.test(location.search)?"4.16":"2.08",SCENE=null,parts=[],')
     s = rep(s, '*2.08/aspect,(d.y*view.z+z*view.w)*2.08', '*${ZOOM}/aspect,(d.y*view.z+z*view.w)*${ZOOM}', 4)
     scjs = scjs.replace('*2.08/aspect,(d.y*view.z+z*view.w)*2.08', '*${ZOOM}/aspect,(d.y*view.z+z*view.w)*${ZOOM}')
     s = rep(s, "GEO.hooks.added=t=>plLoad(t)", scjs + "\nGEO.hooks.added=t=>plLoad(t)")

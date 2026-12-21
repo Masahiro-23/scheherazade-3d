@@ -2,18 +2,21 @@
  Volumes (chaussée, trottoirs, îlots, passerelle, escaliers, poteaux, panneaux) placés en mètres d'après l'image ;
  leurs textures sont l'image elle-même projetée depuis la caméra de référence (héros, voitures, passants et poteaux
  effacés puis refaits en 3D). Les faces que l'image ne montre pas reprennent l'atlas « quatre façades au crépuscule ». */
-const SCENE_ON=typeof location!='undefined'&&/[?&]lieu=carrefour/.test(location.search)
+// ?lieu=carrefour : passage piéton de la planche ; ?lieu=ramens : rue des ramens (même chaîne de fabrication)
+const LIEU=typeof location!='undefined'&&((location.search.match(/[?&]lieu=(carrefour|ramens)/)||[])[1]||null)
+const SCENE_ON=!!LIEU
 const SC={ok:false,groups:{},tex:{},meta:null,cars:[],t0:0,audit:{draws:0}}
 const scVert=`#version 300 es
 layout(location=0) in vec3 p;
 layout(location=1) in vec2 uv;
+layout(location=2) in vec2 uv2;
 uniform vec3 eye;
 uniform vec4 view;
 uniform float aspect,zoom,lin;
-out vec2 st;
+out vec2 st,st2;
 out vec3 world;
 void main(){
- st=uv;world=p;
+ st=uv;st2=uv2;world=p;
  vec3 d=p-eye;
  float x=d.x*view.x+d.z*view.y,z=d.x*view.y-d.z*view.x;
  float depth=z*view.z-d.y*view.w;
@@ -22,9 +25,11 @@ void main(){
 }`
 const scFrag=`#version 300 es
 precision highp float;
-in vec2 st;
+in vec2 st,st2;
 in vec3 world;
 uniform sampler2D tex,fac,refl;
+uniform vec3 eyeF,refc;
+uniform float tiled;
 uniform float mode;
 uniform vec4 road;
 uniform vec2 size;
@@ -48,9 +53,21 @@ out vec4 color;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// image projetée (fidèle depuis le point de vue de la planche) ou tronçon bien vu repris en boucle (net de près)
+float vw(){
+ if(tiled<.5)return 1.;
+ vec3 de=world-eyeF,dr=world-refc;
+ return smoothstep(.975,.996,dot(normalize(de),normalize(dr)))*smoothstep(.6,.85,length(de)/max(length(dr),.1));
+}
+vec4 pick(){
+ vec4 a=texture(tex,st);if(tiled<.5)return a;
+ float w=vw();
+ return w>.999?a:mix(texture(tex,st2),a,w);
+}
 void main(){
- if(mode<.5){color=vec4(ground(texture(tex,st).rgb),1.);return;}
- if(mode<1.5){vec4 c=texture(tex,st);if(c.a<.5)discard;color=vec4(c.rgb/max(c.a,.5),1.);return;}
+ if(mode<.5){color=vec4(ground(pick().rgb),1.);return;}
+ if(mode<1.5){vec4 c=pick();if(c.a<.5)discard;color=vec4(c.rgb/max(c.a,.5),1.);return;}
+ if(mode>2.5){vec4 c=texture(tex,st);if(c.a<.5||vw()<.5)discard;color=vec4(c.rgb/max(c.a,.5),1.);return;}  // garde-corps de l'image, remplacé de près par les volumes
  // faces que l'image ne montre pas : matières de secours dans le style de la planche
  float k=floor(st.y+.01);
   if(fract(st.y+.01)>.26)discard;                 // silhouette lointaine hors image : ciel
@@ -76,20 +93,28 @@ void main(){
   float lum=dot(f,vec3(.3,.59,.11));
   c=f*vec3(.56,.55,.68)+f*smoothstep(.55,.85,lum)*vec3(.5,.38,.2);   // crépuscule : murs bleutés, fenêtres chaudes
  }else if(k<6.5){c=vec3(.27,.31,.33);}
+ else if(k>7.5&&k<9.5){
+  if(vw()>=.5)discard;                                // vu comme sur la planche : c'est l'image qui s'affiche
+  if(k<8.5)c=vec3(.13,.22,.17)*(.8+.4*fract(world.y*.9));
+  else{vec2 hq=vec2(world.z,world.y+world.x)*6.;float n=vnoise(hq)*.6+vnoise(hq*2.7)*.4;
+   c=mix(vec3(.05,.10,.06),vec3(.20,.27,.12),n)+vec3(.30,.20,.06)*smoothstep(.7,.95,n);}
+ }
  else{float t=clamp((world.y-400.)/1200.,0.,1.);c=mix(vec3(.376,.36,.55),vec3(.157,.18,.36),t);}
  color=vec4(ground(c),1.);
 }`
 const scProg=program(scVert,scFrag),SU={}
-for(const k of ['eye','view','aspect','zoom','lin','tex','fac','mode','road','refl','size','blobs','nblob'])SU[k]=gl.getUniformLocation(scProg,k)
+for(const k of ['eye','view','aspect','zoom','lin','tex','fac','mode','road','refl','size','blobs','nblob','eyeF','refc','tiled'])SU[k]=gl.getUniformLocation(scProg,k)
 async function sceneInit(){
- const s=document.getElementById('carrefour-data');if(!s)return
+ const s=document.getElementById(LIEU+'-data');if(!s)return
  const d=JSON.parse(s.textContent);SC.meta=d.meta
  for(const [name,arr] of Object.entries(d.verts)){
   const data=new Float32Array(arr),vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0)
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12)
-  gl.bindVertexArray(null);SC.groups[name]={vao,n:data.length/5}
+  const st=(d.meta.stride||5)*4
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,st,0)
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,st,12)
+  if(st>20){gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,st,20)}else{gl.disableVertexAttribArray(2);gl.vertexAttrib2f(2,0,0)}
+  gl.bindVertexArray(null);SC.groups[name]={vao,n:data.length*4/st}
  }
  for(const [name,src] of Object.entries(d.images)){
   const img=new Image();img.src=src;await img.decode()
@@ -114,6 +139,8 @@ function sceneUniforms(eye,lin){
  gl.uniform1f(SU.aspect,w/h);gl.uniform1f(SU.zoom,+ZOOM);gl.uniform1f(SU.lin,lin);gl.uniform1i(SU.tex,3);gl.uniform1i(SU.fac,2)
  const r=SC.meta.road;gl.uniform4f(SU.road,r[0],r[1],r[2],r[3])
  gl.uniform1i(SU.refl,1);gl.uniform2f(SU.size,w,h)
+ const rc=SC.meta.refcam||[0,0,0];gl.uniform3f(SU.refc,rc[0],rc[1],rc[2]);gl.uniform1f(SU.tiled,SC.meta.stride==7?1:0)
+ const ef=SC.eyeF||eye;gl.uniform3f(SU.eyeF,ef[0],ef[1],ef[2])
  const B=SC.blob||(SC.blob=new Float32Array(28*4));let n=0
  const add=(x,z,r,a)=>{if(n<28&&Math.hypot(x-px,z-pz)<60){B.set([x,z,r,a],n*4);n++}}
  add(px,pz,.42,0)
@@ -122,7 +149,7 @@ function sceneUniforms(eye,lin){
 }
 function sceneGroup(name,mode){
  const g=SC.groups[name];if(!g)return
- gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SC.tex[name.replace(/^far/,'bg')]||null)
+ gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,SC.tex[name.replace(/^far/,'bg').replace('fgswap','fg')]||null)
  if(mode==2&&typeof PL!='undefined'&&PL.fac){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,PL.fac)}
  gl.activeTexture(gl.TEXTURE0)
  gl.uniform1f(SU.mode,mode);gl.bindVertexArray(g.vao);gl.drawArrays(gl.TRIANGLES,0,g.n);gl.bindVertexArray(null);SC.audit.draws++
@@ -136,9 +163,10 @@ function sceneFar(sign,eye){
 }
 function sceneDraw(sign,eye){
  if(!SC.ok||sign<0)return
+ SC.eyeF=eye
  gl.disable(gl.CULL_FACE);sceneUniforms(eye,0)
  for(const n of Object.keys(SC.groups)){if(n.startsWith('bg'))sceneGroup(n,0);else if(n=='proc')sceneGroup(n,2)}
- for(const n of Object.keys(SC.groups))if(n.startsWith('fg')||n.startsWith('cut'))sceneGroup(n,1)
+ for(const n of Object.keys(SC.groups))if(n.startsWith('fgswap'))sceneGroup(n,3);else if(n.startsWith('fg')||n.startsWith('cut'))sceneGroup(n,1)
  gl.useProgram(prog)
 }
 function sceneBlock(x,z,r){
@@ -158,7 +186,7 @@ function sceneActors(){
   for(const o of SC.cars){if(o===c)continue;const ah=(o.x-c.x)*fx+(o.z-c.z)*fz;if(Math.abs((o.x-c.x)*fz-(o.z-c.z)*fx)<1.2&&ah>0&&ah<6.5)v=Math.min(v,o.cur||0)}
   if(window.sceneFreeze)v=0
   c.cur=v;c.x+=fx*v*dt;c.z+=fz*v*dt
-  if(c.z<-95)c.z+=125;if(c.z>30)c.z-=125
+  const cw=SC.meta.carwrap||[-95,30];if(c.z<cw[0])c.z+=cw[1]-cw[0];if(c.z>cw[1])c.z-=cw[1]-cw[0]
   list.push([cityCount+5,c.x,c.z,c.a,c.paint])
  }
  // passants : allers-retours sur les trottoirs et les passages, arrêt si le voyageur est juste devant
@@ -187,4 +215,4 @@ function sceneStart(){
  if(typeof picker!='undefined')picker.hidden=true
  const nav=document.getElementById('nav');if(nav)nav.style.display='none'
 }
-if(SCENE_ON){sceneInit().catch(e=>console.warn('Carrefour indisponible',e));sceneStart()}
+if(SCENE_ON){sceneInit().catch(e=>console.warn('Scène indisponible',LIEU,e));sceneStart()}
