@@ -15,8 +15,8 @@ export const SITUATIONS = [
     goal: 'Repartir avec un objet, à un prix que tu as négocié.', goalEn: 'buy one item at a bargained price',
     win: 'Tu as demandé le prix, tu l’as fait baisser et vous êtes tombés d’accord.', winEn: 'the learner asked the price, got it lowered and agreed on a final price',
     facts: [
-      'Leather babouches: you first ask 400 dirhams; you never go below 180.',
-      'Brass lantern: you first ask 600 dirhams; you never go below 280.',
+      'Leather babouches: you first ask 400 dirhams; you never go below 200.',
+      'Brass lantern: you first ask 600 dirhams; you never go below 300.',
       'Ras el hanout: 30 dirhams for 100 grams, fixed price, no bargaining on spices.',
       'Lower the price in small steps, and only when the learner makes an offer, gives a reason or pretends to leave. Say every number clearly.',
       'If the learner starts walking away, call them back once with a better price.',
