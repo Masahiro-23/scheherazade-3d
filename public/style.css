@@ -346,3 +346,19 @@ body.inworld .missions { top: calc(var(--safe-top) + 70px); }
 .gAttr { position: fixed; left: 8px; right: 8px; bottom: calc(var(--safe-bot) + 4px); z-index: 6; display: flex; gap: 8px; align-items: center; font: 600 10px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .gAttr[hidden] { display: none; }
 .gAttr img { height: 16px; }
+
+/* flagship situations: sheet before the call, detailed report after it */
+.briefTop { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.briefTop img { width: 72px; height: 90px; object-fit: cover; border-radius: 12px; background: #0b1a36; flex: none; }
+.briefTop b, .briefTop small, .briefTop .lang { display: block; }
+.briefTop small { color: var(--muted); font-size: 14px; margin: 2px 0; }
+.briefTop .lang { color: var(--gold); font-size: 13px; }
+#briefBody .story { font-size: 17px; line-height: 1.45; margin: 12px 0; }
+#briefBody .briefGo { position: sticky; bottom: 0; margin-top: 16px; }
+.rep .verdict { margin: 0 0 4px !important; font-weight: 600; color: var(--muted); }
+.rep .verdict.won { color: var(--gold); }
+#repDebrief p { line-height: 1.45; }
+.crit { display: grid; gap: 8px; margin: 14px 0; }
+.crit div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.crit .dots { color: var(--cyan); letter-spacing: 3px; white-space: nowrap; }
+.crit .dots i { color: rgba(120, 190, 255, 0.22); font-style: normal; }

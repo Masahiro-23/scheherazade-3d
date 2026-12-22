@@ -34,7 +34,7 @@ const SPOTS = { // one signature sound per place, never the same in two places
 };
 const SYNTH_KIND = { 'mer-nuit': 'sea', holo: 'room', tn: 'sea', dz: 'sea', terrasse: 'night', ma: 'murmur', souk: 'murmur', marche: 'murmur', chaouen: 'birds',
   kasbah: 'wind', desert: 'wind', oasis: 'birds', foret: 'birds', grotte: 'cave', temple: 'fire', gb: 'rain', jp: 'birds', ryokan: 'birds' };
-export const ambienceFor = (decorId) => (OWN.includes(decorId) ? decorId : decorId === 'holo' ? 'holo' : 'mer-nuit');
+export const ambienceFor = (decorId) => (decorId === 'casbah' ? 'dz' : OWN.includes(decorId) ? decorId : decorId === 'holo' ? 'holo' : 'mer-nuit');
 const fileOf = (kind) => (OWN.includes(kind) ? 'amb-' + kind : kind);
 
 const BASE = new URL('sounds/', document.baseURI).href;

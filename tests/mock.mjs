@@ -5,7 +5,8 @@ import fs from 'node:fs';
 const log = (...a) => console.log('[mock]', ...a);
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.url.startsWith('/v1beta/models')) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Headers': '*' }); res.end(); return; }
+  if (req.url.startsWith('/v1beta/models') && !/:generateContent/.test(req.url)) {
     const key = new URL(req.url, 'http://x').searchParams.get('key');
     if (key === 'bad') { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.' } })); return; }
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -16,7 +17,19 @@ const server = http.createServer((req, res) => {
     ] }));
     return;
   }
-  res.writeHead(404); res.end();
+  if (/:generateContent/.test(req.url)) { // final report of a scene; DEBRIEF=fail answers like an exhausted quota
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      fs.writeFileSync('/tmp/mock-text.json', body);
+      if (process.env.DEBRIEF === 'fail') { res.writeHead(429, { 'content-type': 'application/json' }); res.end('{"error":{"message":"quota"}}'); return; }
+      const report = { strong: 'Tu as salué Karim et demandé le prix sans hésiter.', improve: 'Donne une raison quand tu proposes un prix.', phrases: [{ said: 'I am fine, thank you.', better: 'labas, l7amdollah', why: 'réponse habituelle à labas' }], scores: [4, 3, 2], next: 'Propose un prix plus bas et fais semblant de partir.' };
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(report) }] } }] }));
+    });
+    return;
+  }
+    res.writeHead(404); res.end();
 });
 const wss = new WebSocketServer({ server });
 function speech(sec) {
@@ -54,7 +67,10 @@ wss.on('connection', (ws, req) => {
       send({ sessionResumptionUpdate: { newHandle: 'handle-' + id, resumable: true } });
       return;
     }
-    if (msg.realtimeInput?.text) { log('text', id, msg.realtimeInput.text); reply(replied ? 'Great! What did you eat?' : 'Hello Hakim! How are you today?'); replied = true; return; }
+    if (msg.realtimeInput?.text) { log('text', id, msg.realtimeInput.text);
+      const tick = msg.realtimeInput.text.match(/^tick ([\d ]+)(!?)$/); // "tick 1 2 3!" ticks missions, "!" also ends the scene
+      if (tick) send({ toolCall: { functionCalls: [...tick[1].trim().split(' ').map((n, i) => ({ id: 'm' + i, name: 'mission_done', args: { number: +n } })), ...(tick[2] ? [{ id: 'end', name: 'scene_complete', args: { stars: 4, advice: 'Très bien, continue !' } }] : [])] } });
+      reply(replied ? 'Great! What did you eat?' : 'Hello Hakim! How are you today?'); replied = true; return; }
     if (msg.realtimeInput?.audio) {
       audioChunks++; bytes += Buffer.from(msg.realtimeInput.audio.data, 'base64').length;
       if (audioChunks === 1) log('first audio chunk', id, msg.realtimeInput.audio.mimeType, Buffer.from(msg.realtimeInput.audio.data, 'base64').length, 'bytes');

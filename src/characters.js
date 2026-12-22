@@ -149,6 +149,7 @@ export const DECORS = [
   { id: 'tn', label: 'Tunisie', file: 'decors/tn.jpg' },
   { id: 'ma', label: 'Maroc', file: 'decors/ma.jpg' },
   { id: 'dz', label: 'Algérie, terrasse', file: 'decors/dz.jpg' },
+  { id: 'casbah', label: 'Algérie, Casbah', file: 'decors/casbah.jpg' },
   { id: 'fr', label: 'France', file: 'decors/fr.jpg' },
   { id: 'gb', label: 'Angleterre', file: 'decors/gb.jpg' },
   { id: 'de', label: 'Allemagne', file: 'decors/de.jpg' },
