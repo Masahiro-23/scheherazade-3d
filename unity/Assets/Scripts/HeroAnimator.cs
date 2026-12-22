@@ -1,0 +1,107 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace Scheherazade
+{
+    /// Joue repos, marche et course sur la même phase, puis pose les pieds au sol.
+    [RequireComponent(typeof(Animator))]
+    public class HeroAnimator : MonoBehaviour
+    {
+        public AnimationClip idle, walk, run;
+        public HeroController hero;
+        public LayerMask ground = 1;
+        public float ankleHeight = 0.099f;
+
+        /// Glissement moyen du pied d'appui, en cm/s, affiché par le compteur de test.
+        public float SlipCmPerSecond { get; private set; }
+
+        class Leg
+        {
+            public Transform hip, knee, foot;
+            public readonly FootLock hold = new FootLock();
+            public Vector3 last; public bool wasLocked;
+        }
+
+        readonly GaitSolver gait = new GaitSolver();
+        readonly Leg[] legs = { new Leg(), new Leg() };
+        PlayableGraph graph; AnimationMixerPlayable mixer; AnimationClipPlayable[] clips;
+        float idleTime, i, w, r;
+
+        void OnEnable()
+        {
+            var animator = GetComponent<Animator>(); animator.applyRootMotion = false;
+            graph = PlayableGraph.Create("Voyageur"); graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            mixer = AnimationMixerPlayable.Create(graph, 3);
+            clips = new[] { AnimationClipPlayable.Create(graph, idle), AnimationClipPlayable.Create(graph, walk), AnimationClipPlayable.Create(graph, run) };
+            for (int k = 0; k < 3; k++) { clips[k].SetSpeed(0); graph.Connect(clips[k], 0, mixer, k); }
+            AnimationPlayableOutput.Create(graph, "Voyageur", animator).SetSourcePlayable(mixer);
+            mixer.SetInputWeight(0, 1); graph.Play();
+            Bind(legs[0], "Left"); Bind(legs[1], "Right");
+        }
+
+        void OnDisable() { if (graph.IsValid()) graph.Destroy(); }
+
+        void Bind(Leg leg, string side)
+        {
+            foreach (var t in GetComponentsInChildren<Transform>())
+            {
+                if (t.name == side + "UpLeg") leg.hip = t;
+                else if (t.name == side + "Leg") leg.knee = t;
+                else if (t.name == side + "Foot") leg.foot = t;
+            }
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            gait.Step(hero.Speed, dt); idleTime += dt;
+            // Fondu court entre les allures : les poids ne sautent jamais d'une image à l'autre.
+            float k = 1 - Mathf.Exp(-dt / 0.07f);
+            i = Mathf.Lerp(i, gait.Idle, k); w = Mathf.Lerp(w, gait.Walk, k); r = Mathf.Lerp(r, gait.Run, k);
+            float sum = Mathf.Max(i + w + r, 1e-4f);
+            mixer.SetInputWeight(0, i / sum); mixer.SetInputWeight(1, w / sum); mixer.SetInputWeight(2, r / sum);
+            clips[0].SetTime(Mathf.Repeat(idleTime, idle.length));
+            clips[1].SetTime(gait.Phase * walk.length); clips[2].SetTime(gait.RunPhase * run.length);
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0) return;
+            for (int s = 0; s < 2; s++)
+            {
+                Leg leg = legs[s];
+                if (leg.hip == null || leg.knee == null || leg.foot == null) continue;
+                Vector3 want = leg.foot.position; Quaternion footRotation = leg.foot.rotation;
+                float floor = transform.position.y;
+                if (Physics.Raycast(new Vector3(want.x, floor + 0.45f, want.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) floor = hit.point.y;
+                Vector3 target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
+                TwoBone(leg, target, transform.forward);
+                leg.foot.rotation = footRotation;
+                if (leg.hold.Locked && leg.wasLocked)
+                {
+                    Vector3 d = leg.foot.position - leg.last; d.y = 0;
+                    SlipCmPerSecond = Mathf.Lerp(SlipCmPerSecond, d.magnitude / dt * 100, 0.05f);
+                }
+                leg.last = leg.foot.position; leg.wasLocked = leg.hold.Locked;
+            }
+        }
+
+        /// Cinématique inverse à deux os : la cheville atteint la cible, le genou reste vers l'avant.
+        static void TwoBone(Leg leg, Vector3 target, Vector3 forward)
+        {
+            Vector3 a = leg.hip.position, b = leg.knee.position, c = leg.foot.position;
+            float ab = Vector3.Distance(a, b), bc = Vector3.Distance(b, c);
+            Vector3 dir = target - a; float reach = Mathf.Clamp(dir.magnitude, 0.05f, (ab + bc) * 0.999f);
+            dir.Normalize();
+            Vector3 pole = Vector3.ProjectOnPlane(b - a, dir);
+            if (pole.sqrMagnitude < 1e-5f) pole = Vector3.ProjectOnPlane(forward, dir);
+            pole.Normalize();
+            float cos = Mathf.Clamp((ab * ab + reach * reach - bc * bc) / (2 * ab * reach), -1, 1);
+            Vector3 knee = a + dir * (ab * cos) + pole * (ab * Mathf.Sqrt(1 - cos * cos));
+            leg.hip.rotation = Quaternion.FromToRotation(b - a, knee - a) * leg.hip.rotation;
+            leg.knee.rotation = Quaternion.FromToRotation(leg.foot.position - leg.knee.position, a + dir * reach - leg.knee.position) * leg.knee.rotation;
+        }
+    }
+}
