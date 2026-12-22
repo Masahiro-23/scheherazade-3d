@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=202612172026">
+<link rel="stylesheet" href="style.css?v=202612221549">
 </head>
 <body>
 <canvas id="stage" aria-label="Scheherazade en hologramme 3D"></canvas>
@@ -266,8 +266,8 @@
         <p class="small muted">Si la bouche bouge avant le son, pousse vers la droite. Avec un casque Bluetooth, pousse vers la droite.</p>
         <div class="row"><span>Bouton d’aide pendant l’appel (indice, plus lentement…)</span><label class="switch"><input type="checkbox" id="quickToggle"><i></i></label></div>
         <div class="row"><span>Je peux couper la parole</span><label class="switch"><input type="checkbox" id="interruptToggle"><i></i></label></div>
-        <p class="small muted">Si le personnage se coupe tout seul en parlant (écho du haut-parleur), désactive cette option ou mets des écouteurs.</p>
-        <div class="row"><span>Temps de réflexion avant la réponse</span><select id="silenceSel"><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
+        <p class="small muted">Tu parles, il s’arrête et te répond. L’écho du haut-parleur est filtré ; s’il se coupe quand même tout seul, mets des écouteurs ou désactive cette option.</p>
+        <div class="row"><span>Temps de réflexion avant la réponse</span><select id="silenceSel"><option value="0">Automatique (selon ton niveau)</option><option value="600">Court</option><option value="1000">Normal</option><option value="1600">Long</option><option value="2400">Très long</option></select></div>
       </div>
       <div class="pane" data-pane="progress" hidden>
         <div class="stats" id="stats"></div>
@@ -314,6 +314,6 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   });
 }
 </script>
-<script src="app.js?v=202612172026" type="module"></script>
+<script src="app.js?v=202612221549" type="module"></script>
 </body>
 </html>
