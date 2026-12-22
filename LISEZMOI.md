@@ -119,8 +119,8 @@ L'appli accepte n'importe quel personnage 3D au format **.vrm** ou **.glb** (Ré
 | Problème | Solution |
 |---|---|
 | « Micro refusé » | Dans Chrome : touche le cadenas à gauche de l'adresse → Autorisations → Micro → Autoriser. Pour l'appli installée : appui long sur l'icône → Infos sur l'appli → Autorisations → Micro. |
-| Elle se coupe toute seule en parlant | Le haut-parleur fait de l'écho. Mets des écouteurs, ou désactive « Je peux lui couper la parole » dans les réglages. |
-| Elle répond avant que j'aie fini | Réglages → Temps de réflexion → Long. |
+| Elle se coupe toute seule en parlant | L'écho du haut-parleur est filtré, mais il peut en rester si le son est très fort. Baisse le volume, mets des écouteurs, ou désactive « Je peux lui couper la parole » dans les réglages. |
+| Elle répond avant que j'aie fini | Réglages → Temps de réflexion → Long (« Automatique » suit ton niveau : 1 s en A1, 0,5 s en C2). |
 | « Limite gratuite atteinte » | La limite gratuite de Google est atteinte pour l'instant. Attends quelques minutes. |
 | « Ta clé Google n'est pas valide » | Réglages → Changer ma clé Google, et recolle la clé. |
 | Pas de son | Monte le volume **média** du téléphone (pas la sonnerie). |

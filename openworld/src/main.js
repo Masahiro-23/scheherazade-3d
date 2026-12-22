@@ -230,6 +230,15 @@ $('#openNotebook').addEventListener('click', () => {
     li.children[0].textContent = w.word; li.children[1].textContent = w.phonetic; li.children[2].textContent = w.meaning; li.children[3].textContent = w.city + ' · ' + w.who;
     list.appendChild(li);
   }
+  if (nb.fixes.length) {
+    const h = document.createElement('h4'); h.textContent = 'Corrections'; list.appendChild(h);
+    for (const f of nb.fixes.slice(-40).reverse()) {
+      const li = document.createElement('div'); li.className = 'nbRow';
+      li.innerHTML = '<b></b><i></i><small></small>';
+      li.children[0].textContent = f.correct; li.children[1].textContent = f.said ? 'au lieu de : ' + f.said : ''; li.children[2].textContent = (f.tip ? f.tip + ' · ' : '') + f.city + ' · ' + f.who;
+      list.appendChild(li);
+    }
+  }
   $('#nbMissions').textContent = Object.keys(nb.done).length + ' mission(s) réussie(s)';
   $('#settings').close(); $('#notebook').showModal();
 });
@@ -261,8 +270,16 @@ function makeDialogueUI() {
   const box = $('#dialog');
   const api = {
     mic: $('#micBtn'), close: $('#closeDlg'), send: $('#dlgForm'), text: $('#dlgText'),
-    slow: $('#slowBtn'), repeat: $('#repeatBtn'), translate: $('#trBtn'),
-    toggleTranslation() { box.classList.toggle('showTr'); },
+    slow: $('#slowBtn'), repeat: $('#repeatBtn'), translate: $('#trBtn'), retry: $('#retryBtn'),
+    toggleTranslation() { return box.classList.toggle('showTr'); },
+    translationOpen() { return box.classList.contains('showTr'); },
+    lineIs(t) { return $('#dlgLine').textContent === t; },
+    // voix Gemini, ou conversation par écrit (avec un bouton pour réessayer la voix)
+    voiceMode(on, canRetry = true) { api.slow.hidden = api.repeat.hidden = !on; api.retry.hidden = on || !canRetry; },
+    fix(f) {
+      const w = $('#dlgWords'); w.textContent = '✏️ ' + (f.said ? f.said + ' → ' : '') + f.correct + (f.tip ? ' (' + f.tip + ')' : '');
+      w.classList.add('show'); clearTimeout(w.t); w.t = setTimeout(() => w.classList.remove('show'), 8000);
+    },
     words(list) {
       const w = $('#dlgWords'); w.textContent = '📒 ' + list.map((x) => x.word + (x.meaning ? ' = ' + x.meaning : '')).join(' · ');
       w.classList.add('show'); clearTimeout(w.t); w.t = setTimeout(() => w.classList.remove('show'), 6000);
@@ -282,7 +299,7 @@ function makeDialogueUI() {
       $('#dlgMission').classList.toggle('done', !!done);
       $('#dlgMission').textContent = (done ? '✅ ' : '🎯 Mission : ') + (mission || '');
       $('#dlgWords').classList.remove('show');
-      box.classList.remove('showTr');
+      box.classList.remove('showTr'); api.voiceMode(true);
     },
     closePanel() { box.classList.remove('show'); $('#hud').classList.remove('talking'); },
     npcLine(o) { $('#dlgLine').textContent = o.reply; $('#dlgPhon').textContent = o.phonetic; $('#dlgTr').textContent = o.translation; },
@@ -300,4 +317,4 @@ sel.value = start;
 loadCity(start).catch((e) => { console.error(e); showLoading(true, 'Erreur : ' + e.message, 0); });
 
 // pour les tests automatiques
-window.__game = G; window.__pipe = pipeline;
+window.__dialogue = dialogue; window.__game = G; window.__pipe = pipeline;

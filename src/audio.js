@@ -2,6 +2,8 @@
 // plus lip-sync: her voice is cut into 20 ms frames, each turned into a mouth shape,
 // and the frame shown is the one coming out of the speaker at that very moment.
 
+import { BargeGate } from './barge.js';
+
 export function b64FromBuffer(buf) {
   const u = new Uint8Array(buf);
   let s = '';
@@ -115,6 +117,9 @@ export class AudioEngine {
     this.onPlaying = () => {};
     this.onChunk = () => {};
     this.onLevel = () => {};
+    this.onVoice = () => {};          // the learner is speaking right now
+    this.onBarge = () => {};          // the learner has just cut in
+    this.gate = new BargeGate();
     this.vis = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, open: 0 };
     this.micLevel = 0;
     this.lastPush = 0;
@@ -156,6 +161,10 @@ export class AudioEngine {
     this.out = this.ctx.createGain();
     this.player.connect(this.out);
     this.out.connect(this.ctx.destination);
+    this.meter = this.ctx.createAnalyser();   // level really sent to the loudspeaker
+    this.meter.fftSize = 2048;
+    this.meterBuf = new Float32Array(2048);
+    this.out.connect(this.meter);
     this.player.port.onmessage = (e) => {
       const d = e.data;
       if (d.type === 'pos') {
@@ -185,8 +194,35 @@ export class AudioEngine {
       const d = e.data;
       this.micLevel = this.micLevel * 0.6 + d.rms * 0.4;
       this.onLevel(d.rms);
-      if (d.type === 'pcm') this.onChunk(d.pcm);
+      if (d.type !== 'pcm') return;
+      const g = this.gate.push(d.pcm, d.rms, this.outLevel());
+      if (g.barge) { this.duckVoice(); this.onBarge(); }
+      if (g.voice) this.onVoice();
+      for (const pcm of g.send) this.onChunk(pcm);
     };
+  }
+
+  outLevel() {
+    if (!this.meter) return 0;
+    this.meter.getFloatTimeDomainData(this.meterBuf);
+    let e = 0;
+    for (const v of this.meterBuf) e += v * v;
+    return Math.sqrt(e / this.meterBuf.length);
+  }
+
+  // Someone cuts in: the voice drops at once, as a person's would, until Google confirms the interruption
+  // (flush) or it turns out to be nothing (the voice comes back).
+  duckVoice() {
+    const g = this.out.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.25, t, 0.03);
+    g.setTargetAtTime(1, t + 1.1, 0.08);
+  }
+  unduckVoice() {
+    if (!this.out) return;
+    const g = this.out.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(1, t, 0.02);
   }
 
   setMicSending(on) {
@@ -200,6 +236,7 @@ export class AudioEngine {
     this.stream = null;
     this.mic = null;
     this.micLevel = 0;
+    this.gate.reset();
   }
 
   play(b64) {
@@ -219,6 +256,7 @@ export class AudioEngine {
 
   flush() {
     if (this.player) this.player.port.postMessage({ type: 'flush' });
+    this.unduckVoice();
     // the player now waits at sample 'pushed': keep frames aligned on 20 ms from there
     this.carryN = this.pushed % FRAME;
     this.carry.fill(0, 0, this.carryN);

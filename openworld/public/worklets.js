@@ -61,6 +61,8 @@ class PcmPlayer extends AudioWorkletProcessor {
     this.pushed = 0;   // total 24 kHz samples received
     this.consumed = 0; // index (in that stream) of the next sample to play
     this.blocks = 0;
+    this.hold = true;  // small reserve before speaking, so that a slow network does not chop the voice
+    this.held = 0;
     this.port.onmessage = (e) => {
       const d = e.data;
       if (d.type === 'push') {
@@ -72,6 +74,8 @@ class PcmPlayer extends AudioWorkletProcessor {
         this.cur = null;
         this.idx = 0;
         this.queued = 0;
+        this.hold = true;
+        this.held = 0;
         this.consumed = this.pushed;
         this.port.postMessage({ type: 'pos', consumed: this.consumed, time: currentTime, flushed: true });
       }
@@ -80,6 +84,16 @@ class PcmPlayer extends AudioWorkletProcessor {
   process(_inputs, outputs) {
     const out = outputs[0];
     const o = out[0];
+    if (this.hold && this.q.length) {
+      // 100 ms in reserve, or 150 ms of waiting (a very short answer)
+      this.held += o.length / sampleRate;
+      if (this.queued >= 2400 || this.held > 0.15) { this.hold = false; this.held = 0; }
+    }
+    if (this.hold) {
+      for (const c of out) c.fill(0);
+      if (this.playing) { this.playing = false; this.port.postMessage({ type: 'state', playing: false }); }
+      return true;
+    }
     // where the sound of this block starts, for the lip-sync
     if (this.cur || this.q.length) {
       if ((this.blocks++ & 1) === 0) this.port.postMessage({ type: 'pos', consumed: this.consumed + this.idx, time: currentTime });
@@ -101,7 +115,7 @@ class PcmPlayer extends AudioWorkletProcessor {
         this.queued -= this.cur.length;
         this.consumed += this.cur.length;
         this.cur = this.q.shift() || null;
-        if (!this.cur) this.idx = 0;
+        if (!this.cur) { this.idx = 0; this.hold = true; }
       }
     }
     for (let c = 1; c < out.length; c++) out[c].set(o);

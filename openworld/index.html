@@ -59,6 +59,7 @@
   #dlgWords { font-size: 13px; color: #ffe9a8; max-height: 0; overflow: hidden; transition: max-height .3s; } #dlgWords.show { max-height: 60px; margin-top: 6px; }
   #dlgTools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   #dlgTools button { flex: 1; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: #fff; font: 600 12px system-ui; }
+  #dlgTools button[hidden] { display: none; }
   #dlgYou { font-size: 14px; margin-top: 8px; color: #c8ffb0; } #dlgYou.interim { opacity: .6; }
   #dlgStatus { font-size: 12px; color: #ffb3a0; min-height: 1em; margin-top: 4px; }
   #dialog.thinking #dlgLine::after { content: ' …'; animation: blink 1s infinite; }
@@ -122,7 +123,7 @@
   <div id="dlgPhon"></div>
   <div id="dlgTr"></div>
   <div id="dlgWords"></div>
-  <div id="dlgTools"><button type="button" id="slowBtn">🐢 Lentement</button><button type="button" id="repeatBtn">🔁 Répéter</button><button type="button" id="trBtn">🌐 Traduire</button></div>
+  <div id="dlgTools"><button type="button" id="slowBtn">🐢 Lentement</button><button type="button" id="repeatBtn">🔁 Répéter</button><button type="button" id="trBtn">🌐 Traduire</button><button type="button" id="retryBtn" hidden>🎙️ Réessayer la voix</button></div>
   <div id="dlgYou"></div>
   <div id="dlgStatus"></div>
   <form id="dlgForm"><input id="dlgText" autocomplete="off" /><button type="button" id="micBtn" aria-label="Parler au micro">🎤</button></form>

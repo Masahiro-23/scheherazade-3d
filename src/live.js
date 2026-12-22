@@ -72,6 +72,21 @@ const TOOLS = [
   { name: 'scene_complete', description: 'All missions are done and the scene is over.', parameters: { type: 'OBJECT', properties: { stars: { type: 'INTEGER', description: '1 to 5' }, advice: { type: 'STRING', description: 'one short encouraging sentence in French' } }, required: ['stars'] } },
 ];
 
+// What each family of models accepts (Google documentation, November 2026). An unknown model is treated like the
+// newest one; if Google still refuses the setup, simpler variants are tried.
+export function modelTraits(name) {
+  const v = versionScore(name);
+  return {
+    affective: v === 2.5 && /native-audio/.test(name),         // emotional voice is a switch on 2.5 only: built in after
+    asyncTools: v !== 3.1,                                     // 3.1 only knows one-at-a-time tools
+    silentTools: v !== 3.1 && !/extended-thinking/.test(name), // tool answers that never make the character speak
+  };
+}
+
+// The pause that means "I have finished", in ms: a beginner looks for words, a fluent speaker does not.
+const PAUSE = { A1: 1000, A2: 900, B1: 750, B2: 650, C1: 550, C2: 500 };
+export const pauseFor = (level) => PAUSE[level] || 800;
+
 export class LiveSession {
   constructor(opts) {
     this.key = opts.key;
@@ -88,10 +103,12 @@ export class LiveSession {
     this.modelIdx = 0;
     // 0 = full setup with async tools, 1 = full setup with plain tools, 2 = minimal setup, 3 = modalities at top level, no tools
     this.variant = 0;
-    this.tools = opts.tools !== false;
+    // true: the notebook and scene tools of the app; a list: tool names of the app, or complete declarations
+    this.tools = opts.tools === false ? [] : Array.isArray(opts.tools) ? opts.tools.map((t) => (typeof t === 'string' ? TOOLS.find((x) => x.name === t) : t)).filter(Boolean) : TOOLS;
     this.reconnects = 0;
   }
 
+  get hasTools() { return this.tools.length > 0 && this.variant < 3; }
   get model() { return this.models[this.modelIdx]; }
 
   emit(name, ...args) { const f = this.on[name]; if (f) f(...args); }
@@ -107,8 +124,10 @@ export class LiveSession {
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     };
-    if (this.tools && this.variant < 3) {
-      setup.tools = [{ functionDeclarations: TOOLS.map((t) => (this.variant === 0 ? { ...t, behavior: 'NON_BLOCKING' } : t)) }];
+    const traits = modelTraits(this.model);
+    if (traits.affective && this.variant === 0) gen.enableAffectiveDialog = true;
+    if (this.hasTools) {
+      setup.tools = [{ functionDeclarations: this.tools.map((t) => (this.variant === 0 && traits.asyncTools ? { ...t, behavior: 'NON_BLOCKING' } : t)) }];
     }
     if (this.variant === 3) {
       setup.responseModalities = gen.responseModalities;
@@ -240,7 +259,7 @@ export class LiveSession {
       for (const f of calls) { try { this.emit('tool', f.name, f.args || {}); } catch (_) {} }
       const responses = calls.map((f) => {
         const r = { id: f.id, name: f.name, response: { result: 'ok' } };
-        if (this.variant === 0) r.scheduling = 'SILENT';
+        if (this.variant === 0 && modelTraits(this.model).silentTools) { r.scheduling = 'SILENT'; r.response.scheduling = 'SILENT'; }
         return r;
       });
       this.send({ toolResponse: { functionResponses: responses } });

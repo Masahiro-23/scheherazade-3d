@@ -2,8 +2,9 @@
 //  - Les PNJ sont de vrais modèles (.glb / .vrm) placés devant de vrais commerces (Places API ou carte
 //    libre). Ils font de courts trajets sur le trottoir avec des pauses naturelles (Walk -> Idle).
 //  - Joueur à moins de 3 m + bouton Parler : le joueur est figé, le PNJ se tourne vers lui, la caméra
-//    passe en plan rapproché JRPG, et la conversation se fait à la voix : micro (Web Speech API) ->
-//    Gemini -> réplique affichée (texte, phonétique, traduction) + lue à voix haute.
+//    passe en plan rapproché JRPG, et la conversation se fait à la voix comme au téléphone (Gemini Live) : on peut
+//    couper la parole, le carnet et la mission se remplissent en direct. Sans voix Gemini, on continue par écrit :
+//    jamais de voix de synthèse du navigateur.
 import * as THREE from 'three';
 import { Character } from '../player/Character.js';
 import { MANIFEST, firstOf } from '../assets/assetManifest.js';
@@ -11,8 +12,11 @@ import { MISSIONS, LANGS, HERO_PAPER } from '../config.js';
 import { PaperCharacter } from '../player/PaperCharacter.js';
 import { baseOf } from '../player/looks.js';
 // la même conversation vocale que l'appli Shérazade 3D (Gemini Live : vraie voix dans chaque langue)
-import { LiveSession, listLiveModels, FALLBACK_MODELS } from '../../../src/live.js';
+import { LiveSession, listLiveModels, FALLBACK_MODELS, pauseFor } from '../../../src/live.js';
 import { AudioEngine, b64FromBuffer } from '../../../src/audio.js';
+import { TurnMeter, isEcho, seconds } from '../../../src/barge.js';
+import { castOf } from './casting.js';
+import { livePrompt, GAME_TOOLS } from './livePrompt.js';
 
 const TALK_R = 3;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -180,22 +184,20 @@ export class DialogueAgent {
     this.onDuck = onDuck || (() => {}); this.onMission = onMission || (() => {});
     this.last = null;
     this.active = null; this.history = []; this.modelIdx = 0;
+    this.meter = new TurnMeter();   // délai entre ta dernière parole et le premier son de la réponse
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     this.SR = SR || null;
     ui.mic.addEventListener('click', () => (this.live ? this.toggleMute() : this.listen()));
     ui.close.addEventListener('click', () => this.end());
-    ui.slow.addEventListener('click', () => {
-      if (this.live && this.live.ready) return this.live.sendText('[Jeu : le joueur n\'a pas bien compris. Répète ta dernière réplique très lentement, en articulant bien chaque mot, dans la même langue.]');
-      if (this.last && this.active) this.speak(this.last.reply, this.active, 0.62);
-    });
-    ui.repeat.addEventListener('click', () => {
-      if (this.live && this.live.ready) return this.live.sendText('[Jeu : répète ta dernière réplique mot pour mot, dans la même langue.]');
-      if (this.last && this.active) this.speak(this.last.reply, this.active);
-    });
-    ui.translate.addEventListener('click', () => ui.toggleTranslation());
+    ui.slow.addEventListener('click', () => this.nudge('[Jeu : le joueur n\'a pas bien compris. Redis ta dernière réplique très lentement, en articulant bien chaque mot, dans la même langue.]'));
+    ui.repeat.addEventListener('click', () => this.nudge('[Jeu : redis ta dernière réplique mot pour mot, dans la même langue.]'));
+    ui.translate.addEventListener('click', () => { if (ui.toggleTranslation()) this.explain(); });
+    ui.retry.addEventListener('click', () => this.retryVoice());
     ui.send.addEventListener('submit', (e) => {
       e.preventDefault(); const v = ui.text.value.trim(); if (!v) return; ui.text.value = '';
-      if (this.live && this.live.ready) { this.ui.you(v, false); this.pendingUser = v; this.live.sendText(v); } else this.say(v);
+      if (this.live && this.live.ready) {
+        this.audio.flush(); this.ui.you(v, false); this.typed(v); this.live.sendText(v);
+      } else this.say(v);
     });
   }
 
@@ -221,8 +223,26 @@ export class DialogueAgent {
     this.onDuck(true);
     const key = this.getKey();
     if (key && await this.startLive(npc, city, key)) return; // conversation à la voix, comme dans l'appli
-    await this.turn(null); // sinon : texte + voix du navigateur ; le PNJ salue en premier
+    this.written(key ? 'Le son ne peut pas démarrer ici.' : 'Ajoute ta clé Gemini (⚙️) pour parler à voix haute.', !!key);
+    await this.turn(null); // sinon : par écrit ; le PNJ salue en premier
   }
+
+  // la voix de Gemini n'est pas là : on le dit, et on continue par écrit (jamais de voix robot)
+  written(why, canRetry = true) {
+    this.ui.voiceMode(false, canRetry);
+    this.ui.status('🔇 ' + why + ' On continue par écrit.');
+  }
+
+  async retryVoice() {
+    const npc = this.active, key = this.getKey();
+    if (!npc || this.live || !key) return;
+    this.ui.voiceMode(true);
+    this.resume = this.history.slice(-8).map((h) => (h.role === 'user' ? 'Joueur : ' : npc.info.name + ' : ') + h.parts[0].text).join('\n');
+    if (!(await this.startLive(npc, this.city, key))) this.written('Le son ne peut pas démarrer ici.');
+  }
+
+  // consigne muette au personnage (lentement, répéter)
+  nudge(text) { if (this.live && this.live.ready) { this.audio.flush(); this.live.sendText(text); } }
 
   // ---- conversation vocale Gemini Live (micro ouvert, vraie voix, toutes les langues) ----
   async startLive(npc, city, key) {
@@ -231,50 +251,75 @@ export class DialogueAgent {
     try { await audio.init(); } catch (e) { console.warn('audio', e); return false; }
     this.muted = false;
     try { await audio.startMic(); } catch (_) { this.muted = true; ui.status('Micro refusé : écris ta réponse en bas.'); }
-    if (this.active !== npc) return true;
-    const models = await liveModels(key);
-    const male = (npc.info.fallback || '') === 'samir';
-    const pool = npc.info.guide ? ['Aoede'] : male ? ['Orus', 'Charon', 'Puck', 'Fenrir', 'Algieba'] : ['Kore', 'Leda', 'Zephyr', 'Aoede', 'Despina'];
-    const voice = npc.info.voice || pool[[...npc.info.name].reduce((a, c) => a + c.charCodeAt(0), 0) % pool.length];
-    let botBuf = '', userBuf = '', botFresh = true, userFresh = true, greeted = false;
-    const gate = () => audio.setMicSending(!this.muted && !audio.playing);
+    const models = this.active === npc ? await liveModels(key) : [];
+    if (this.active !== npc) { if (!this.active) audio.stopMic(); return true; } // parti pendant la connexion
+    // réglage partagé avec l'appli : « Je peux couper la parole » (activé par défaut)
+    const interrupt = loadStore().interrupt !== false;
+    const resume = this.resume; this.resume = null;
+    let bargedAt = 0;
+    let greeted = false;
+    // l'échange en cours : ce que tu as dit, ce qu'il répond, et ce que tu dis par-dessus sa réponse
+    let mine = '', his = '', over = '';
+    const clean = (t) => t.replace(/\s+/g, ' ').trimStart();
+    const commit = (cut) => {
+      const said = mine.trim(), reply = his.trim() && his.trim() + (cut && !/[.!?…。！？]$/.test(his.trim()) ? '…' : '');
+      mine = over; his = ''; over = '';
+      if (said) this.history.push({ role: 'user', parts: [{ text: said }] });
+      if (!reply) return;
+      this.history.push({ role: 'model', parts: [{ text: reply }] });
+      this.last = { reply, phonetic: '', translation: '' };
+      ui.npcLine(this.last);
+      // la traduction n'est demandée que si tu l'as ouverte ; mots et mission arrivent déjà en direct
+      if (ui.translationOpen() || !this.live?.hasTools) this.explain(!this.live?.hasTools);
+    };
+    this.typed = (t) => { if (his.trim()) commit(true); mine = t; };
+    const gate = () => audio.setMicSending(!this.muted && (interrupt || !audio.playing));
+    audio.onVoice = () => { if (!audio.playing) this.meter.voice(performance.now()); };
+    audio.onBarge = () => { bargedAt = performance.now(); };
     audio.onChunk = (pcm) => { if (this.live && this.live.ready && !this.muted) this.live.sendAudio(b64FromBuffer(pcm)); };
     audio.onLevel = () => {};
-    audio.onPlaying = (p) => { if (this.active) this.active.char.speaking = p; gate(); if (!p && this.live) ui.status(this.muted ? 'Micro coupé' : '🎙️ À toi, parle…'); };
-    ui.thinking(true); ui.status('Connexion…');
+    audio.onPlaying = (p) => { if (this.active) this.active.char.speaking = p; gate(); if (!p && this.live) ui.status(this.muted ? 'Micro coupé' : '🎙️ À toi, parle…' + this.delay()); };
+    ui.voiceMode(true); ui.thinking(true); ui.status('Connexion…');
     const live = (this.live = new LiveSession({
-      key, models, voice, interrupt: false, silenceMs: 900, tools: false,
-      system: this.livePrompt(npc, city),
+      key, models, voice: castOf(npc.info).voice, interrupt, silenceMs: pauseFor(this.getLevel()), tools: GAME_TOOLS,
+      system: livePrompt({ info: npc.info, city, level: this.getLevel(), mission: MISSIONS[npc.info.mission], known: knownWords(city), neighbours: this.cityNpcs, done: !!loadNotebook().done[missionKey(npc, city)] }),
       on: {
         status: (st) => { if (st === 'reconnecting') ui.status('Reconnexion…'); },
         ready: (model) => {
           ui.thinking(false); ui.listening(!this.muted);
           const st = loadStore(); if (st.models?.[0] !== model) saveStore({ models: [model, ...(st.models || []).filter((m) => m !== model)], modelsAt: st.modelsAt || Date.now() });
-          if (!greeted) { greeted = true; live.sendText('[Jeu : le joueur s\'approche de toi et te regarde. Salue-le maintenant, en personnage, dans ta langue.]'); }
+          if (!greeted) { greeted = true; live.sendText(resume ? `[Jeu : la voix est revenue. Voici vos dernières paroles :\n${resume}\nReprends la conversation là où elle en était, sans saluer de nouveau.]` : '[Jeu : le joueur s\'approche de toi et te regarde. Accueille-le maintenant, en personnage, dans ta langue.]'); }
           gate();
         },
-        audio: (b64) => { audio.play(b64); if (this.active) this.active.char.speaking = true; },
-        interrupted: () => { audio.flush(); },
+        audio: (b64) => {
+          this.lastWait = this.meter.answer(performance.now()) ?? this.lastWait;
+          audio.play(b64); if (this.active) this.active.char.speaking = true;
+        },
+        // le joueur coupe la parole : le personnage se tait tout de suite, sa phrase reste en suspens
+        interrupted: () => {
+          audio.flush();
+          if (this.active) this.active.char.speaking = false;
+          if (his.trim()) commit(true);
+        },
+        tool: (name, args) => { if (this.active === npc) this.onTool(name, args, npc, city); },
         userText: (t) => {
-          if (userFresh) { userBuf = ''; userFresh = false; }
-          userBuf = (userBuf + t).replace(/\s+/g, ' ').trimStart(); botFresh = true;
-          ui.you(userBuf, true);
+          const heard = his.trim() ? (over = clean(over + t)) : (mine = clean(mine + t));
+          ui.you(heard, true);
+          // le micro a entendu le personnage et pas toi : le filtre d'écho devient plus sévère
+          if (bargedAt && performance.now() - bargedAt < 4000 && isEcho(heard, his || lastText(this.history))) { bargedAt = 0; audio.gate.wasEcho(); }
         },
         botText: (t) => {
-          if (botFresh) { botBuf = ''; botFresh = false; }
-          botBuf = (botBuf + t).replace(/\s+/g, ' ').trimStart();
-          ui.npcLine({ reply: botBuf, phonetic: '', translation: '' });
+          if (!his && mine) ui.you(mine, false);
+          his = clean(his + t);
+          ui.npcLine({ reply: his, phonetic: '', translation: '' });
         },
-        turnComplete: () => {
-          const said = this.pendingUser || (userFresh ? '' : userBuf); this.pendingUser = null;
-          if (said) ui.you(said, false);
-          botFresh = true; userFresh = true;
-          if (botBuf.trim()) this.afterLiveTurn(said, botBuf.trim(), npc, city, key);
-        },
+        turnComplete: () => { if (this.active === npc) commit(false); },
         fatal: (msg) => {
-          ui.thinking(false); ui.status('Gemini Live : ' + msg + ' (mode écrit)');
+          ui.thinking(false);
           this.stopLive();
-          if (this.active === npc) this.turn(null);
+          if (this.active !== npc) return;
+          this.written(msg);
+          if (!this.history.length) this.turn(null);
         },
         log: (m) => console.info('[live]', m),
       },
@@ -287,38 +332,45 @@ export class DialogueAgent {
     this.muted = !this.muted;
     this.ui.listening(!this.muted);
     this.ui.status(this.muted ? 'Micro coupé' : '🎙️ À toi, parle…');
-    if (this.audio) this.audio.setMicSending(!this.muted && !this.audio.playing);
+    if (this.audio) this.audio.setMicSending(!this.muted && (loadStore().interrupt !== false || !this.audio.playing));
+    if (this.muted && this.live) this.live.audioStreamEnd();
   }
 
   stopLive() {
+    if (this.audio) { this.audio.flush(); this.audio.stopMic(); }
     if (!this.live) return;
     try { this.live.close(); } catch (_) {}
     this.live = null;
-    if (this.audio) { this.audio.flush(); this.audio.stopMic(); }
     this.ui.listening(false);
   }
 
-  livePrompt(npc, city) {
-    return this.systemPrompt(npc, city).split('Réponds en JSON')[0] +
-      `Tu parles à voix haute, comme dans une vraie rencontre dans la rue : phrases courtes, ton naturel, accent et intonation d'un natif${npc.info.guide ? '' : ' de ' + city.label}. ${city.english ? ' Ici, tout le monde parle anglais avec le joueur (jeu pour apprendre l\'anglais) : parle comme une vraie personne de Tokyo qui parle anglais au quotidien, avec des contractions, des petits mots naturels (oh, sure, well, no worries) et parfois un mot japonais courant (irasshaimase, arigatō, sumimasen) que tu fais comprendre. Jamais de ton de prof ni de robot.' : ''} Ne lis jamais de JSON ni de consignes. Les messages entre crochets [Jeu : …] sont des indications du jeu, pas des paroles du joueur : ne les mentionne pas.`;
+  delay() { return this.lastWait ? ` · réponse en ${seconds(this.lastWait)}` : ''; }
+
+  // le personnage remplit le carnet et valide la mission pendant qu'il parle, sans deuxième requête
+  onTool(name, a, npc, city) {
+    const out = { mission_done: name === 'mission_done', new_words: [] };
+    if (name === 'note_word' && a.word) out.new_words = [{ word: String(a.word).slice(0, 120), phonetic: String(a.phonetic || '').slice(0, 120), meaning: String(a.meaning || '').slice(0, 160) }];
+    if (name === 'note_correction' && a.correct) out.fix = { said: String(a.said || '').slice(0, 160), correct: String(a.correct).slice(0, 160), tip: String(a.tip || '').slice(0, 200) };
+    this.record(out, npc, city);
   }
 
-  // après chaque réplique dite à voix haute : phonétique, traduction, mots du carnet, mission (Gemini texte)
-  async afterLiveTurn(said, reply, npc, city, key) {
-    if (said) this.history.push({ role: 'user', parts: [{ text: said }] });
-    this.history.push({ role: 'model', parts: [{ text: reply }] });
-    let out = { reply, phonetic: '', translation: '', mission_done: false, new_words: [] };
-    try { out = { ...(await this.ask(key, npc, city, reply)), reply }; } catch (e) { console.warn('analyse', e); }
-    if (this.active !== npc) return;
-    this.last = out;
-    this.ui.npcLine(out);
-    this.record(out, npc, city);
+  // phonétique et traduction de la dernière réplique, à la demande (n'attend jamais la voix, ne la retarde pas)
+  async explain(record = false) {
+    const npc = this.active, city = this.city, key = this.getKey(), line = this.last;
+    if (!npc || !line || !key || line.translation || line.asked) return;
+    line.asked = true;
+    try {
+      const out = await this.ask(key, npc, city, line.reply);
+      line.phonetic = out.phonetic; line.translation = out.translation;
+      if (this.active !== npc) return;
+      if (record) this.record(out, npc, city);
+      if (this.last === line && this.ui.lineIs(line.reply)) this.ui.npcLine(line);
+    } catch (e) { line.asked = false; console.warn('traduction', e); if (this.active === npc) this.ui.status('Traduction indisponible : ' + e.message); }
   }
 
   end() {
     if (!this.active) return;
     try { this.rec && this.rec.abort(); } catch (_) {}
-    speechSynthesis.cancel();
     this.stopLive();
     this.active.talking = false; this.active.char.speaking = false;
     this.active = null;
@@ -330,7 +382,6 @@ export class DialogueAgent {
   listen() {
     if (!this.active) return;
     if (!this.SR) { this.ui.status('Micro vocal non disponible ici : écris ta réponse.'); this.ui.text.focus(); return; }
-    speechSynthesis.cancel(); this.active.char.speaking = false;
     const rec = (this.rec = new this.SR());
     rec.lang = this.city.lang === 'fr-SN' ? 'fr-FR' : this.city.lang; rec.interimResults = true; rec.maxAlternatives = 1;
     let final = '';
@@ -354,7 +405,7 @@ export class DialogueAgent {
     const place = npc.info.place && npc.info.place.name && !npc.info.guide ? ` Tu travailles à « ${npc.info.place.name} »${npc.info.place.type ? ' (' + npc.info.place.type + ')' : ''}, un vrai lieu de ce quartier.` : '';
     const level = this.getLevel();
     const mission = MISSIONS[npc.info.mission] || MISSIONS.presenter;
-    const known = loadNotebook().words.filter((w) => w.lang === city.lang).slice(-20).map((w) => w.word).join(', ');
+    const known = knownWords(city).join(', ');
     return `Tu es ${npc.info.name}, ${npc.info.role}, dans le quartier ${city.label} (vraie ville).${place}
 Un jeune voyageur nommé ${HERO_PAPER.name || 'Azur'} (le joueur), avec une tunique bleue et une sacoche en cuir, apprend la langue locale en se promenant. Son niveau : ${level} (CECRL). Parle UNIQUEMENT en ${city.langName}, de façon naturelle, chaleureuse et vivante, comme dans la vraie vie, adaptée à son niveau (A1 : mots très simples, phrases de 5 à 8 mots ; C2 : langue riche et idiomatique). 1 à 2 phrases, puis une question pour le faire parler.
 Mission du joueur avec toi : ${mission}. Guide la conversation vers cette mission sans la dire. S'il fait des fautes, reformule correctement sa phrase dans ta réponse sans faire de cours.${known ? ' Mots déjà appris (réutilise-les) : ' + known + '.' : ''}
@@ -374,7 +425,6 @@ ${npc.info.guide && city.english ? `Tu es la guide et l'amie du joueur : il appr
     let out;
     if (!key) {
       out = npc.info.guide ? guideLine(city, this.cityNpcs, this.history.length) : offlineLine(city, this.history.length, npc.info.mission);
-      this.ui.status('Ajoute ta clé Gemini (⚙️) pour une vraie conversation.');
     } else {
       this.ui.thinking(true);
       try { out = await this.ask(key, npc, city); }
@@ -385,7 +435,6 @@ ${npc.info.guide && city.english ? `Tu es la guide et l'amie du joueur : il appr
     this.history.push({ role: 'model', parts: [{ text: out.reply }] });
     this.last = out;
     this.ui.npcLine(out);
-    this.speak(out.reply, npc);
     this.record(out, npc, city);
   }
 
@@ -401,8 +450,10 @@ ${npc.info.guide && city.english ? `Tu es la guide et l'amie du joueur : il appr
     const mk = missionKey(npc, city);
     const newly = out.mission_done && !nb.done[mk];
     if (newly) nb.done[mk] = Date.now();
+    if (out.fix) { nb.fixes = nb.fixes.filter((f) => f.said !== out.fix.said || f.correct !== out.fix.correct); nb.fixes.push({ ...out.fix, lang: city.lang, city: city.label, who: npc.info.name, at: Date.now() }); nb.fixes = nb.fixes.slice(-200); }
     saveNotebook(nb);
     if (added) this.ui.words(out.new_words.filter((w) => w && w.word));
+    if (out.fix) this.ui.fix(out.fix);
     if (newly) { this.ui.missionDone(); this.onMission(npc); }
   }
 
@@ -441,21 +492,10 @@ ${npc.info.guide && city.english ? `Tu es la guide et l'amie du joueur : il appr
     throw new Error('aucun modèle Gemini disponible pour cette clé');
   }
 
-  speak(text, npc, rate = 0.95) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const lang = this.city.lang;
-    u.lang = lang;
-    const voices = speechSynthesis.getVoices();
-    u.voice = voices.find((v) => v.lang === lang) || voices.find((v) => v.lang.startsWith(lang.slice(0, 2))) || null;
-    u.rate = rate;
-    u.onstart = () => { npc.char.speaking = true; };
-    u.onend = u.onerror = () => { npc.char.speaking = false; };
-    npc.char.speaking = true;
-    speechSynthesis.speak(u);
-  }
 }
+
+function lastText(history) { const h = history[history.length - 1]; return h && h.role === 'model' ? h.parts[0].text : ''; }
+function knownWords(city) { return loadNotebook().words.filter((w) => w.lang === city.lang).slice(-20).map((w) => w.word); }
 
 // carnet de vocabulaire et missions réussies, gardés sur le téléphone
 const NB = 'sz3d-ow-notebook';
@@ -473,7 +513,7 @@ async function liveModels(key) {
   } catch (_) { return st.models?.length ? st.models : FALLBACK_MODELS.slice(); }
 }
 export function loadNotebook() {
-  try { const n = JSON.parse(localStorage.getItem(NB) || '{}'); return { words: n.words || [], done: n.done || {} }; } catch (_) { return { words: [], done: {} }; }
+  try { const n = JSON.parse(localStorage.getItem(NB) || '{}'); return { words: n.words || [], fixes: n.fixes || [], done: n.done || {} }; } catch (_) { return { words: [], fixes: [], done: {} }; }
 }
 function saveNotebook(n) { try { localStorage.setItem(NB, JSON.stringify(n)); } catch (_) {} }
 function missionKey(npc, city) { return city.label + '|' + npc.info.name + '|' + npc.info.mission; }
