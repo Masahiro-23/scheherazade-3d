@@ -5,7 +5,8 @@ import { AudioEngine, b64FromBuffer } from './audio.js';
 import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample, summarize, pauseFor } from './live.js';
 import { TurnMeter, isEcho, seconds } from './barge.js';
 import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
-import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
+import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor, sheetOf, isWon } from './scenarios.js';
+import { debrief } from './debrief.js';
 const sm = (sc) => missionsFor(sc, S.level);
 import { buildSystemPrompt, voiceStyle, LANGS, LEVELS, MODES, STYLES, styleOf, memoryBlock, openingNote } from './prompts.js';
 import { CHARACTERS, CHARACTER_ORDER, COUNTRIES, CONTINENTS, LANG_COUNTRY, DECORS, TINTS, VOICES } from './characters.js';
@@ -348,6 +349,7 @@ let turnU = '', turnB = '', userFresh = true, botFresh = true;
 const remembering = () => !!(call && !call.scene && !call.review && S.memory !== false);
 function pushHistory(r, t) {
   t = String(t || '').replace(/\s+/g, ' ').trim();
+  if (t && call) call.log.push({ r, t: t.slice(0, 400) });
   if (!t || !remembering()) return;
   const conv = convOf(call.char);
   const last = conv.turns[conv.turns.length - 1];
@@ -400,7 +402,7 @@ async function startCall(opts = {}) {
     : scene ? (opts.reason ? '[App: The connection was refreshed. Continue the scene where it was, in character, without starting it again.]' : '[App: I have just arrived in the scene. Open the scene now, in character.]')
     : openingNote(S, mem, opts.reason);
   const k = opts.keep || {};
-  call = { start: k.start || Date.now(), fixes: k.fixes || [], words: k.words || [], missions: k.missions || new Set(), stars: 0, advice: '', turns: k.turns || 0, scene: scene ? scene.id : null, review: !!review, char: def.id || S.character, lang: SS.lang, world: !!talkTo };
+  call = { start: k.start || Date.now(), fixes: k.fixes || [], words: k.words || [], missions: k.missions || new Set(), log: k.log || [], level: S.level, stars: 0, advice: '', turns: k.turns || 0, scene: scene ? scene.id : null, review: !!review, char: def.id || S.character, lang: SS.lang, world: !!talkTo };
   turnU = ''; turnB = ''; userFresh = true; botFresh = true;
   if (!opts.reason) { botLine = ''; meLine = ''; showLines(); }
   session = new LiveSession({
@@ -813,6 +815,13 @@ $('hairPicker').addEventListener('input', (e) => {
 });
 $('hairPicker').addEventListener('change', (e) => setHairColor(e.target.value));
 let restartTimer;
+// after a level change the list of missions is another one: keep those already done that are still in it
+function sameMissions(c) {
+  const sc = SCENE_BY_ID[c.scene];
+  if (!sc || c.level === S.level) return c.missions;
+  const old = missionsFor(sc, c.level), now = sm(sc);
+  return new Set([...c.missions].map((n) => now.findIndex((m) => m[0] === old[n - 1][0]) + 1).filter(Boolean));
+}
 function restartIfInCall() {
   if (!inCall) return;
   clearTimeout(restartTimer);
@@ -820,7 +829,7 @@ function restartIfInCall() {
   restartTimer = setTimeout(() => {
     if (!inCall) return;
     const sameChar = call && call.char === (currentChar().id || S.character);
-    const keep = call && sameChar ? { start: call.start, fixes: call.fixes, words: call.words, turns: call.turns, missions: call.scene === activeSceneId() ? call.missions : new Set() } : null;
+    const keep = call && sameChar ? { start: call.start, fixes: call.fixes, words: call.words, turns: call.turns, log: call.log, missions: call.scene === activeSceneId() ? sameMissions(call) : new Set() } : null;
     endCall({ silent: true });
     setTimeout(() => startCall({ reason: sameChar ? 'settings' : null, keep }), 250);
     toast(sameChar ? 'C’est changé, la conversation continue.' : 'Nouvel appel avec ' + currentChar().name + '.');
@@ -1022,7 +1031,8 @@ function renderMissions() {
   if (!sc) return;
   $('sceneTitle').textContent = sc.title;
   const ol = $('missionList'); ol.textContent = '';
-  const done = (i) => !!(call && call.scene === sc.id && call.missions.has(i + 1));
+  const ticked = call && call.scene === sc.id ? sameMissions(call) : new Set();
+  const done = (i) => ticked.has(i + 1);
   let next = sm(sc).findIndex((_, i) => !done(i));
   sm(sc).forEach(([label], i) => {
     const li = document.createElement('li');
@@ -1034,13 +1044,13 @@ function renderMissions() {
   const n = sm(sc).filter((_, i) => done(i)).length;
   const pr = document.createElement('span'); pr.className = 'prog'; pr.textContent = `${n}/${sm(sc).length}`;
   $('sceneTitle').appendChild(pr);
-  $('sceneWords').textContent = 'Mots utiles :\n' + sc.words.join('\n');
+  $('sceneWords').textContent = 'Mots utiles :\n' + sheetOf(sc, S.level).words.join('\n');
 }
 
 // the character's pose follows the scene (seated, behind a counter…)
 function applyScenePose() {
   const sc = S.scene && SCENE_BY_ID[S.scene];
-  stage.setPose(sc && sc.pose ? sc.pose : 'stand');
+  stage.setPose(sc && sc.pose ? sc.pose : 'stand', !!sc);
   if (!(sc && sc.pose && sc.pose !== 'stand') && stage.avatar) stage.avatar.setCanWalk(S.walk);
 }
 function startScene(id) {
@@ -1073,16 +1083,16 @@ $('sceneQuit').addEventListener('click', quitScene);
 for (const id of ['sceneTitle', 'mMore', 'missionList']) $(id).addEventListener('click', () => $('missions').classList.toggle('open'));
 
 const LEVEL_NOTE = {
-  A1: 'A1 : 3 petites missions, phrases très courtes et lentes.',
-  A2: 'A2 : 4 missions simples du quotidien.',
-  B1: 'B1 : 6 missions, il faut faire des phrases complètes.',
-  B2: 'B2 : 9 missions avec un imprévu au milieu de la scène.',
-  C1: 'C1 : 11 missions, scène longue, deux rebondissements, il faut argumenter.',
-  C2: 'C2 : 13 missions, vitesse native, partenaire exigeant.',
+  A1: 'A1 : 4 petites missions, phrases très courtes et lentes.',
+  A2: 'A2 : 5 missions simples du quotidien.',
+  B1: 'B1 : 8 missions, il faut faire des phrases complètes.',
+  B2: 'B2 : 10 missions avec un imprévu au milieu de la scène.',
+  C1: 'C1 : 12 missions, scène longue, deux rebondissements, il faut argumenter.',
+  C2: 'C2 : 15 missions, vitesse native, partenaire exigeant.',
 };
 function renderScenes() {
   const lv = $('sceneLevel'); lv.textContent = '';
-  for (const l of LEVELS) lv.appendChild(chip(l, S.level === l, () => { S.level = l; save(); renderScenes(); restartIfInCall(); }));
+  for (const l of LEVELS) lv.appendChild(chip(l, S.level === l, () => { S.level = l; save(); renderScenes(); renderMissions(); restartIfInCall(); }));
   $('sceneLevelNote').textContent = LEVEL_NOTE[S.level] || '';
   const box = $('sceneList'); box.textContent = '';
   for (const g of SCENE_GROUPS) {
@@ -1094,12 +1104,31 @@ function renderScenes() {
       b.type = 'button'; b.className = 'scard';
       const best = progress.best[sc.id];
       b.innerHTML = `<img alt="" loading="lazy" src="${asset('thumbs/' + sc.char + '.webp')}"><span><b>${esc(sc.title)}</b><small>${esc(sc.intro)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc((LANGS[sc.lang] || {}).label || '')} · avec ${esc(ch ? ch.name : '')}</span><span class="defis">🎯 ${sm(sc).length} défis au niveau ${S.level}</span></span>${sc.premium ? '<span class="badge">Premium · offert</span>' : ''}${best ? `<span class="best">${'★'.repeat(best)}</span>` : ''}`;
-      b.addEventListener('click', () => startScene(sc.id));
+      b.addEventListener('click', () => (sc.levels ? openBrief(sc.id) : startScene(sc.id)));
       sec.appendChild(b);
     }
     box.appendChild(sec);
   }
 }
+// The sheet of a flagship situation, read before the call: place, goal, missions and words of the chosen level.
+function openBrief(id) {
+  const sc = SCENE_BY_ID[id], sh = sheetOf(sc, S.level), ch = CHARACTERS[sc.char];
+  const won = (progress.won || {})[id] || [];
+  $('briefTitle').textContent = sc.title;
+  $('briefBody').innerHTML = `<div class="briefTop"><img alt="" src="${asset('thumbs/' + sc.char + '.webp')}"><div><b>${esc(ch.name)}</b><small>${esc(sc.city)}, ${esc(sc.place)}</small><span class="lang">${LANG_FLAG[sc.lang] || ''} ${esc(LANGS[sc.lang].label)}</span></div></div>
+    <div class="lvlRow"><span>Ton niveau :</span><div class="chips" id="briefLevel"></div></div>
+    <p class="story">${esc(sh.story)}</p>
+    <h3>Ton objectif</h3><p>${esc(sh.goal)}</p><p class="small muted">Réussi quand ${esc(sh.win[0].toLowerCase() + sh.win.slice(1))} À ce niveau, il faut les ${sh.keys.length} missions marquées ⭐.</p>
+    <h3>${sh.missions.length} missions</h3><div class="nb">${sh.missions.map(([l], i) => `<div class="item">${sh.keys.includes(i + 1) ? '⭐' : '▫️'} ${esc(l)}</div>`).join('')}</div>
+    <h3>Mots utiles</h3><div class="nb">${sh.words.map(wordItem).join('')}</div>
+    <button class="btn primary briefGo" id="briefGo" type="button">📞 Commencer avec ${esc(ch.name)}</button>`;
+  for (const l of LEVELS) $('briefLevel').appendChild(chip(won.includes(l) ? l + ' ✓' : l, S.level === l, () => { S.level = l; save(); renderMissions(); renderScenes(); openBrief(id); restartIfInCall(); }));
+  $('briefGo').addEventListener('click', () => { $('brief').hidden = true; startScene(id); });
+  $('brief').hidden = false;
+}
+const wordItem = (w) => { const i = w.indexOf(' : '); return `<div class="item"><b dir="auto">${esc(w.slice(0, i))}</b><small>${esc(w.slice(i + 3))}</small></div>`; };
+$('closeBrief').addEventListener('click', () => { $('brief').hidden = true; });
+$('brief').addEventListener('click', (e) => { if (e.target === $('brief')) $('brief').hidden = true; });
 $('scenesBtn').addEventListener('click', () => { renderScenes(); $('scenes').hidden = false; });
 $('closeScenes').addEventListener('click', () => { $('scenes').hidden = true; });
 $('scenes').addEventListener('click', (e) => { if (e.target === $('scenes')) $('scenes').hidden = true; });
@@ -1128,9 +1157,12 @@ function finishCall() {
   progress.days[today()] = (progress.days[today()] || 0) + secs;
   const sc = c.scene && SCENE_BY_ID[c.scene];
   if (sc) {
+    c.missions = sameMissions(c); c.level = S.level;
     const stars = c.stars || Math.max(1, Math.round((c.missions.size / sm(sc).length) * 4));
-    c.stars = stars;
-    progress.best[sc.id] = Math.max(progress.best[sc.id] || 0, stars);
+    c.won = isWon(sheetOf(sc, S.level), c.missions);
+    c.stars = c.won ? Math.max(3, stars) : Math.min(3, stars);
+    progress.best[sc.id] = Math.max(progress.best[sc.id] || 0, c.stars);
+    if (c.won) { const w = progress.won || (progress.won = {}); w[sc.id] = [...new Set([...(w[sc.id] || []), S.level])]; }
   }
   saveProgress();
   showReport(c, secs);
@@ -1139,8 +1171,12 @@ function finishCall() {
 function showReport(c, secs) {
   const sc = c.scene && SCENE_BY_ID[c.scene];
   const mm = Math.floor(secs / 60), ss = secs % 60;
+  const sh = sc && sheetOf(sc, S.level);
+  const next = c.won && LEVELS[LEVELS.indexOf(S.level) + 1];
   let h = '<div class="rep">';
   if (sc) {
+    const left = sh.keys.filter((n) => !c.missions.has(n)).length;
+    h += `<p class="verdict${c.won ? ' won' : ''}">${c.won ? `Situation réussie au niveau ${S.level}` : `Pas encore réussie : il manque ${left} mission${left > 1 ? 's' : ''} ⭐`}</p>`;
     h += `<p class="stars">${'★'.repeat(c.stars)}${'☆'.repeat(5 - c.stars)}</p>`;
     h += `<p class="advice">${esc(c.advice || (c.missions.size === sm(sc).length ? 'Bravo, toutes les missions sont accomplies !' : 'Continue, tu y es presque !'))}</p>`;
   }
@@ -1150,14 +1186,19 @@ function showReport(c, secs) {
   if (sc) h += `<div class="stat"><b>${c.missions.size}/${sm(sc).length}</b><span>missions accomplies</span></div>`;
   h += `<div class="stat"><b>${c.words.length}</b><span>mots nouveaux</span></div>`;
   h += '</div>';
-  if (sc) h += '<h3>Missions</h3><div class="nb">' + sm(sc).map(([l], i) => `<div class="item">${c.missions.has(i + 1) ? '✅' : '⬜'} ${esc(l)}</div>`).join('') + '</div>';
+  const detailed = sc && c.turns >= 2 && c.log.length;
+  if (detailed) h += '<div id="repDebrief"><p class="empty" role="status">Le bilan détaillé arrive…</p></div>';
+  if (sc) h += '<h3>Missions</h3><div class="nb">' + sm(sc).map(([l], i) => `<div class="item">${c.missions.has(i + 1) ? '✅' : '⬜'} ${esc(l)}${sh.keys.includes(i + 1) ? ' ⭐' : ''}</div>`).join('') + '</div>';
   h += '<h3>Corrections</h3><div class="nb">' + (c.fixes.length ? c.fixes.map((f) => `<div class="item"><span class="was">${esc(f.said)}</span> → <b>${esc(f.correct)}</b>${f.tip ? `<small>${esc(f.tip)}</small>` : ''}</div>`).join('') : '<p class="empty">Aucune erreur notée. Bravo !</p>') + '</div>';
   if (c.words.length) h += '<h3>Nouveaux mots</h3><div class="nb">' + c.words.map((w) => `<div class="item"><b>${esc(w.word)}</b><small>${esc(w.meaning)}</small></div>`).join('') + '</div>';
-  h += `<button class="btn primary" id="repAgain" type="button">${sc ? '🔁 Rejouer la scène' : '📞 Rappeler'}</button>`;
+  if (next && !c.world) h += `<button class="btn primary" id="repNext" type="button">⬆️ Rejouer au niveau ${next}</button>`;
+  h += `<button class="btn${next && !c.world ? '' : ' primary'}" id="repAgain" type="button">${sc ? '🔁 Rejouer la scène' : '📞 Rappeler'}</button>`;
   if (c.fixes.length || c.words.length) h += '<button class="btn" id="repReview" type="button">🧠 Réviser ces points maintenant</button>';
   $('reportTitle').textContent = sc ? sc.title : 'Bilan de l’appel';
   $('reportBody').innerHTML = h;
   $('report').hidden = false;
+  if (detailed) fillDebrief(c, sh);
+  if (next && !c.world) $('repNext').addEventListener('click', () => { $('report').hidden = true; S.level = next; save(); startScene(sc.id); });
   if (c.world && sc) $('repAgain').textContent = '🔁 Reparler à ' + ((CHARACTERS[c.char] || {}).name || 'ce personnage');
   $('repAgain').addEventListener('click', () => {
     $('report').hidden = true;
@@ -1166,6 +1207,18 @@ function showReport(c, secs) {
   });
   const rv = $('repReview');
   if (rv) rv.addEventListener('click', () => { $('report').hidden = true; startReview(c.fixes, c.words); });
+}
+async function fillDebrief(c, sh) {
+  const box = $('repDebrief');
+  const d = await debrief(S.key, c, sh, { langName: (LANGS[c.lang] || LANGS.en).name, level: c.level, charName: (CHARACTERS[c.char] || currentChar()).name }).catch(() => null);
+  if (!d) { box.innerHTML = '<p class="empty">Le bilan détaillé n’a pas pu être écrit (réseau ou limite gratuite de Google). Tes missions et corrections sont ci-dessous.</p>'; return; }
+  let h = '';
+  if (d.scores.length) h += '<div class="crit">' + sh.criteria.map(([l], i) => `<div><span>${esc(l)}</span><span class="dots" aria-label="${d.scores[i]} sur 5">${'●'.repeat(d.scores[i])}<i>${'●'.repeat(5 - d.scores[i])}</i></span></div>`).join('') + '</div>';
+  if (d.strong) h += `<h3>Ce qui a bien marché</h3><p>${esc(d.strong)}</p>`;
+  if (d.improve) h += `<h3>À travailler</h3><p>${esc(d.improve)}</p>`;
+  if (d.phrases.length) h += '<h3>Tes phrases, en mieux</h3><div class="nb">' + d.phrases.map((p) => `<div class="item"><span class="was" dir="auto">${esc(p.said)}</span><br><b dir="auto">${esc(p.better)}</b>${p.why ? `<small>${esc(p.why)}</small>` : ''}</div>`).join('') + '</div>';
+  if (d.next) h += `<h3>La prochaine fois</h3><p>${esc(d.next)}</p>`;
+  box.innerHTML = h;
 }
 $('closeReport').addEventListener('click', () => { $('report').hidden = true; });
 

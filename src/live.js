@@ -345,8 +345,18 @@ export async function ttsSample(key, voice, text) {
 }
 
 // Short written memory of older conversations (text model, same free key). Best effort: null on any failure.
-let textModels = null;
 export async function summarize(key, oldSummary, turns, charName) {
+  const convo = turns.map((t) => (t.r === 'u' ? 'Learner: ' : charName + ': ') + t.t).join('\n');
+  const prompt = `You keep the memory of ${charName}, a language teacher, about one learner.\n` +
+    `Previous memory:\n${oldSummary || '(none)'}\n\nNew conversation lines:\n${convo}\n\n` +
+    'Write the updated memory in English, at most 120 words, plain text, no lists: facts about the learner (life, tastes, plans, family, work), topics already discussed, words or mistakes they worked on, and where the conversation stopped. Keep older facts that still matter.';
+  const txt = await generateText(key, prompt, { temperature: 0.3, maxOutputTokens: 400 });
+  return txt ? txt.slice(0, 1200) : null;
+}
+
+// One request to a text model with the same free key. Null on any failure.
+let textModels = null;
+export async function generateText(key, prompt, generationConfig) {
   if (!textModels) {
     textModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     try {
@@ -361,21 +371,17 @@ export async function summarize(key, oldSummary, turns, charName) {
       }
     } catch (_) {}
   }
-  const convo = turns.map((t) => (t.r === 'u' ? 'Learner: ' : charName + ': ') + t.t).join('\n');
-  const prompt = `You keep the memory of ${charName}, a language teacher, about one learner.\n` +
-    `Previous memory:\n${oldSummary || '(none)'}\n\nNew conversation lines:\n${convo}\n\n` +
-    'Write the updated memory in English, at most 120 words, plain text, no lists: facts about the learner (life, tastes, plans, family, work), topics already discussed, words or mistakes they worked on, and where the conversation stopped. Keep older facts that still matter.';
   for (const model of textModels) {
     try {
       const res = await fetch(`${apiBase}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 400 } }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig }),
       });
       if (!res.ok) continue;
       const data = await res.json();
       const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
       const txt = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(' ').replace(/\s+/g, ' ').trim();
-      if (txt) return txt.slice(0, 1200);
+      if (txt) return txt;
     } catch (_) {}
   }
   return null;

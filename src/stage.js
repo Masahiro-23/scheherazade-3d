@@ -709,7 +709,7 @@ export class Stage {
     let lo, hi;
     if (this.framing === 'full') { lo = -0.12; hi = Math.max(top, 1.5) + 0.12; }
     else if (this.pose) { lo = Math.max(this.pose.clip, 0) - 0.15; hi = top + 0.5; }
-    else { lo = hip + (top - hip) * 0.3; hi = top + 0.13; }
+    else { lo = hip + (top - hip) * 0.3; hi = top + (this.inScene ? 0.42 : 0.13); } // in a scene, leave room above the head for the missions card
     let span = (hi - lo) / usable;
     // make sure the shoulders fit horizontally on narrow screens
     const needW = this.framing === 'full' ? 1.1 : 0.6;
@@ -748,7 +748,8 @@ export class Stage {
   }
 
   // ---------- scene poses ----------
-  setPose(id) {
+  setPose(id, inScene = false) {
+    this.inScene = inScene;
     this.poseId = POSES[id] ? id : 'stand';
     this.pose = POSES[this.poseId];
     this.buildFurniture();

@@ -1,7 +1,9 @@
 // Immersive scenes: the hologram plays a role in a real-life situation, and the learner
 // has small missions to accomplish. The model ticks the missions itself (function calls).
+import { SITUATIONS } from './situations.js';
 
 export const SCENE_GROUPS = [
+  { id: 'phares', label: 'Les 6 situations phares', icon: '⭐' },
   { id: 'japon', label: 'Voyage au Japon', icon: '🇯🇵' },
   { id: 'pro', label: 'Monde professionnel', icon: '💼' },
   { id: 'maghreb', label: 'Immersion au Maghreb', icon: '🌙' },
@@ -15,6 +17,7 @@ export const SCENE_GROUPS = [
 // pose: stand | counter (behind a counter) | table (seated across a table) | low (on cushions at a low table) | serve (you are seated, they serve you)
 // m: missions [label shown to the learner (French), what the model checks (English)]
 export const SCENES = [
+  ...SITUATIONS,
   {
     id: 'jp-resto', pose: 'low', group: 'japon', title: 'Restaurant à Kyoto', lang: 'ja', char: 'sakura', decor: 'ryokan', outfit: 'jp',
     role: 'the friendly waitress of a small traditional restaurant in Kyoto. The learner is a tourist who just came in.',
@@ -46,16 +49,6 @@ export const SCENES = [
     words: ['部屋 heya : chambre', '一泊 ippaku : une nuit · 二泊 nihaku : deux nuits', '朝ごはん asagohan : petit-déjeuner'],
   },
   {
-    id: 'pro-entretien', pose: 'table', group: 'pro', title: 'Entretien d’embauche en anglais', lang: 'en', char: 'oliver', decor: 'bureau', premium: true,
-    role: 'a professional but friendly recruiter at an international company in London, interviewing the learner for a job they want. Ask one interview question at a time, react to the answers like a real recruiter, and push gently for details.',
-    intro: 'Oliver est recruteur à Londres. Il te fait passer un entretien pour le poste de ton choix.',
-    m: [['Te présenter en quelques phrases', 'introduces themselves'],
-      ['Parler de ton expérience', 'describes past experience or studies with an example'],
-      ['Donner une qualité et un point à améliorer', 'names a strength and a weakness'],
-      ['Poser une question au recruteur', 'asks the recruiter a relevant question']],
-    words: ['I have experience in… : j’ai de l’expérience en…', 'One of my strengths is… : une de mes qualités est…', 'Could you tell me more about… ? : pourriez-vous m’en dire plus sur… ?'],
-  },
-  {
     id: 'pro-reunion', pose: 'table', group: 'pro', title: 'Présenter un projet en réunion', lang: 'en', char: 'charlotte', decor: 'bureau', premium: true,
     role: 'a team manager in a London company. The learner presents a project idea to you in a short meeting; ask practical questions (budget, deadline, team).',
     intro: 'Charlotte dirige l’équipe. Tu lui présentes ton projet en réunion.',
@@ -64,26 +57,6 @@ export const SCENES = [
       ['Répondre à une question sur le délai ou le budget', 'answers a question about deadline or budget'],
       ['Conclure et proposer la suite', 'wraps up with a next step']],
     words: ['The goal is to… : le but est de…', 'deadline : date limite', 'next step : prochaine étape'],
-  },
-  {
-    id: 'mg-souk', pose: 'counter', group: 'maghreb', title: 'Négocier au souk de Marrakech', lang: 'ma', char: 'karim', decor: 'souk', outfit: 'ma',
-    role: 'a cheerful merchant in the souk of Marrakech who sells babouches, spices and lanterns. Start with a high price and enjoy friendly bargaining.',
-    intro: 'Tu flânes dans le souk de Marrakech. Karim t’appelle depuis sa boutique.',
-    m: [['Saluer (salam, labas ?)', 'greets in Darija'],
-      ['Demander le prix (bchhal ?)', 'asks the price'],
-      ['Négocier (ghali bzaf !)', 'bargains, says it is too expensive'],
-      ['Conclure l’achat et remercier', 'agrees on a price and thanks (shukran)']],
-    words: ['بشحال bchhal : combien ?', 'غالي بزاف ghali bzaf : trop cher', 'واخا wakha : d’accord'],
-  },
-  {
-    id: 'mg-cafe', pose: 'table', group: 'maghreb', title: 'Au café à Tunis', lang: 'tn', char: 'hedi', decor: 'tn', outfit: 'tn',
-    role: 'the friendly waiter of a café in Sidi Bou Said who loves chatting with customers.',
-    intro: 'Tu t’assois dans un café de Sidi Bou Saïd. Hédi vient prendre ta commande.',
-    m: [['Saluer (aslema, chnouwa a7welek ?)', 'greets in Tunisian'],
-      ['Commander un thé ou un café', 'orders a tea or coffee'],
-      ['Discuter un peu (météo, foot, famille)', 'makes small talk'],
-      ['Demander combien ça coûte et payer', 'asks how much and pays (9addech ?)']],
-    words: ['عسلامة aslema : bonjour', 'قدّاش 9addech : combien ?', 'يعيشك y3aychek : merci'],
   },
   {
     id: 'mg-alger', pose: 'counter', group: 'maghreb', title: 'Au marché d’Alger', lang: 'dz', char: 'rachid', decor: 'marche', outfit: 'dz',
@@ -194,16 +167,6 @@ export const SCENES = [
       ['Demander ce qu’on fera demain', 'asks about tomorrow (the dunes, the camels)'],
       ['Dire ce que tu aimes ici', 'says what they like here (n7eb…)']],
     words: ['يعيشك y3aychek : merci', 'نحبّ n7eb : j’aime', 'غدوة ghodwa : demain'],
-  },
-  {
-    id: 'vo-boulangerie', pose: 'counter', group: 'voyage', title: 'À la boulangerie à Paris', lang: 'fr', char: 'camille', decor: 'boulangerie',
-    role: 'Camille, the cheerful baker behind the counter of a small Parisian bakery in the morning. Speak French at the learner’s level.',
-    intro: 'Tu entres dans une boulangerie parisienne. Camille est derrière le comptoir.',
-    m: [['Dire bonjour et demander une baguette', 'greets and asks for a baguette'],
-      ['Commander deux viennoiseries', 'orders two pastries (croissant, pain au chocolat)'],
-      ['Demander le prix', 'asks how much it is'],
-      ['Payer et dire au revoir', 'pays and says goodbye (bonne journée)']],
-    words: ['une baguette bien cuite : une baguette bien cuite', 'Ça fait combien ? : combien ça coûte ?', 'Bonne journée ! : bonne journée !'],
   },
   // ---- daily life abroad ----
   {
@@ -553,17 +516,6 @@ export const SCENES = [
     hard: [['Parler de foot ou de la ville avec lui', 'chats about football or Algiers for a few turns'], ['Lui demander un bon coin pour manger', 'asks for a good place to eat (win nakoul mlih?) and understands the answer']],
     words: ['وش راك wesh rak : ça va ?', 'نحب نروح لـ… nheb nrouh l… : je veux aller à…', 'يعطيك الصحة yaatik saha : merci (bon courage)', 'دُرك dork : maintenant'],
   },
-  {
-    id: 'dz-casbah', pose: 'low', group: 'maghreb', title: 'Café dans la Casbah d’Alger', lang: 'dz', char: 'lynda', decor: 'terrasse',
-    role: 'Lynda, who grew up in the Casbah of Algiers, welcomes the learner in a little café of the Casbah, serves mint tea and qalb el louz, tells the history of the Casbah and speaks pure Algiers Darija (dziria) with a few French words, the way people in Algiers really talk.',
-    intro: 'Lynda t’invite dans un petit café de la Casbah d’Alger, avec thé et qalb el louz.',
-    m: [['Saluer et demander des nouvelles', 'greets and asks how she is (wesh raki? labas?)'],
-      ['Commander un thé ou un café', 'orders a tea or a coffee (jibli wahed el qahwa / wahed tay)'],
-      ['Dire que c’est bon (bnin !)', 'says it is delicious (bnin! / mlih bezzaf)'],
-      ['Poser une question sur la Casbah', 'asks something about the Casbah or its history']],
-    hard: [['Raconter ta journée à Alger', 'tells what they did today in Algiers, in the past'], ['Proposer de se revoir demain', 'suggests meeting again tomorrow (ghodwa) and agrees on a time']],
-    words: ['واش راكي wesh raki : ça va ? (à une femme)', 'بنين bnin : délicieux', 'بزّاف bezzaf : beaucoup', 'غدوة ghodwa : demain'],
-  },
 ];
 
 export const SCENE_BY_ID = Object.fromEntries(SCENES.map((s) => [s.id, s]));
@@ -574,10 +526,7 @@ export const HARD = {
   'jp-resto': [['Demander un plat sans viande ou une allergie', 'asks for a dish without meat or mentions an allergy'], ['Demander une recommandation et la commenter', 'asks what the waitress recommends and reacts to it']],
   'jp-chemin': [['Demander combien de temps à pied', 'asks how long it takes on foot (nanpun kakarimasu ka)'], ['Demander de répéter plus lentement', 'asks to repeat more slowly (mō ichido yukkuri)']],
   'jp-hotel': [['Demander une chambre non-fumeur ou avec vue', 'asks for a non-smoking room or a room with a view'], ['Demander l’heure du départ (check-out)', 'asks what time check-out is']],
-  'pro-entretien': [['Parler d’un échec et de ce que tu as appris', 'talks about a failure and what they learned from it'], ['Négocier le salaire ou le télétravail', 'negotiates salary or remote work politely']],
   'pro-reunion': [['Répondre à une objection sur le budget', 'answers an objection about the budget convincingly'], ['Proposer un calendrier avec des étapes', 'proposes a timeline with clear steps']],
-  'mg-souk': [['Faire baisser le prix deux fois', 'gets the price lowered at least twice'], ['Demander d’où vient le produit', 'asks where the product comes from or how it is made']],
-  'mg-cafe': [['Parler de la météo ou de la mer', 'chats about the weather or the sea'], ['Inviter le serveur à boire un thé avec toi', 'invites the waiter to share a tea']],
   'mg-alger': [['Demander si les fruits sont de saison', 'asks if the fruit is in season or local'], ['Plaisanter avec le vendeur', 'makes a joke with the seller']],
   'mg-terrasse': [['Demander le poisson du jour', 'asks what the fish of the day is'], ['Faire un compliment au chef', 'pays a compliment to the cook']],
   'vo-aeroport': [['Gérer un bagage trop lourd', 'handles an overweight suitcase (pay or remove items)'], ['Demander un siège côté hublot ou couloir', 'asks for a window or aisle seat']],
@@ -589,7 +538,6 @@ export const HARD = {
   'vo-jaipur': [['Demander l’histoire d’un plat', 'asks about the history of a dish'], ['Exprimer une préférence entre deux plats', 'says which of two dishes they prefer and why']],
   'jp-izakaya': [['Demander ce qui se marie avec le saké', 'asks what goes well with sake'], ['Demander la spécialité d’Osaka', 'asks about an Osaka speciality (takoyaki, okonomiyaki)']],
   'mg-desert': [['Demander une légende du désert', 'asks for a desert legend and reacts to it'], ['Parler des étoiles ou du ciel', 'talks about the stars or the sky']],
-  'vo-boulangerie': [['Demander ce qui vient de sortir du four', 'asks what just came out of the oven'], ['Commander un gâteau pour un anniversaire', 'orders a cake for a birthday']],
 };
 
 // General challenges, added to every scene as the level goes up (the higher the level, the more to tick).
@@ -647,10 +595,13 @@ function pick(arr, n, seed) {
   for (let i = a.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 13), 1103515245) + 12345 >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a.slice(0, Math.min(n, a.length));
 }
+const LEVEL_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 // How many missions to tick at each level: A1 4 · A2 5 · B1 8 · B2 10 · C1 12 · C2 15.
 export const MISSION_COUNT = { A1: 4, A2: 5, B1: 8, B2: 10, C1: 12, C2: 15 };
 export function missionsFor(scene, level) {
   const m = scene.m, hard = scene.hard || HARD[scene.id] || [], id = scene.id;
+  // a flagship situation has its own missions for every level: nothing generic is added
+  if (scene.more) return [...m, ...LEVEL_ORDER.slice(1, LEVEL_ORDER.indexOf(level) + 1).flatMap((l) => scene.more[l])];
   const plan = {
     A1: [[m, 4]],
     A2: [[m, 4], [pick(GEN.A2, 4, id), 1]],
@@ -678,21 +629,47 @@ export function levelStyle(level) {
   }[level] || '';
 }
 
+// What the final report looks at when a scene has no criteria of its own.
+const CRITERIA = [['Te faire comprendre', 'being understood, getting the message across'], ['Vocabulaire et grammaire', 'vocabulary and grammar for the level'], ['Naturel et politesse', 'natural, polite reactions']];
+
+// The sheet of a scene at one level: the same fields for every scene, flagship or not.
+export function sheetOf(scene, level) {
+  const lv = (scene.levels && scene.levels[level]) || {};
+  const missions = missionsFor(scene, level);
+  const keys = missions.map((m, i) => (m[2] ? i + 1 : 0)).filter(Boolean);
+  return {
+    place: scene.place || '', goal: scene.goal || '', goalEn: scene.goalEn || '', win: scene.win || '', winEn: scene.winEn || '',
+    facts: scene.facts || [], story: lv.story || scene.intro, play: lv.play || '', words: lv.words || scene.words,
+    missions,
+    keys: keys.length ? keys : scene.m.map((_, i) => i + 1), // mission numbers needed to win
+    criteria: scene.criteria || CRITERIA,
+  };
+}
+export const isWon = (sheet, done) => sheet.keys.every((n) => done.has(n));
+
 export function scenePrompt(scene, s) {
+  const sh = sheetOf(scene, s.level);
   const lines = [
     '',
     'IMMERSIVE ROLE-PLAY. Forget the teacher role for this call: you are ' + scene.role,
     'Stay in this role the whole time, like a real person in this place: natural reactions, small talk, a little humour.',
+  ];
+  if (sh.facts.length) lines.push('FACTS of this scene (never contradict them, never recite them; bring them up only when they are useful):', ...sh.facts.map((f) => '- ' + f));
+  if (sh.goalEn) lines.push(`What the learner wants: to ${sh.goalEn}. It is won when ${sh.winEn}.`);
+  lines.push(
     'The learner has these missions to accomplish, in any order:',
-    ...missionsFor(scene, s.level).map((m, i) => `  Mission ${i + 1}: ${m[1]}`),
+    ...sh.missions.map((m, i) => `  Mission ${i + 1}${sh.keys.includes(i + 1) ? ' (essential)' : ''}: ${m[1]}`),
     levelStyle(s.level),
+  );
+  if (sh.play) lines.push(`THIS SCENE AT LEVEL ${s.level}: ${sh.play}`);
+  lines.push(
     'Never list the missions aloud. Create the situations that let the learner accomplish them (ask, offer, react).',
     'When your feeling clearly changes (amused, surprised, thinking), call set_emotion silently so your face shows it.',
-    'Each time the learner clearly accomplishes a mission, call the function mission_done with its number, without mentioning it.',
+    'Each time the learner clearly accomplishes a mission, call the function mission_done with its number, without mentioning it. Only tick what the learner really said, never what you said for them.',
     'If the learner is stuck for a while, give a tiny hint inside the scene (or a short French whisper if they are really lost).',
-    'Never close the scene before ALL missions are done: if some are left, keep the story going and create the situations for them.',
-    'When all missions are done, close the scene warmly in character in one or two sentences, then call scene_complete with a score from 1 to 5 stars and one short encouraging sentence in French about what to improve.',
+    'Never close the scene yourself before ALL missions are done: if some are left, keep the story going and create the situations for them. But if the learner says goodbye or wants to stop, let them go.',
+    'When all missions are done, or when the learner leaves, close the scene warmly in character in one or two sentences, then call scene_complete with a score from 1 to 5 stars (5 = everything done with ease for the level, 3 = the essential missions done, 1 = barely started) and one short encouraging sentence in French about what to improve.',
     `Start the call by opening the scene in character with one short sentence in ${s.langName}, as if the learner just arrived.`,
-  ];
+  );
   return lines.join('\n');
 }

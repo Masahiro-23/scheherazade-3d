@@ -42,6 +42,8 @@ Le bouton en forme d’œil te met **à la première personne** : tu es debout d
 
 ## 4. Scènes immersives (bouton 🎭 Scènes en haut)
 
+**Les 6 situations phares** sont en tête de liste : négocier au souk de Jemaa el-Fna, commander un ramen à Shibuya, acheter du pain à Paris, passer un entretien à Londres, prendre un café à Sidi Bou Saïd, se promener dans la Casbah d’Alger. Une fiche s’ouvre avant l’appel (histoire du niveau choisi, objectif, missions, mots utiles). Les missions marquées ⭐ suffisent pour réussir la situation. À la fin, un bilan écrit d’après ta conversation dit ce qui a marché, quoi travailler et comment mieux dire tes phrases. Leur contenu est dans `src/situations.js`.
+
 Le personnage joue un rôle dans une vraie situation, et tu as 4 missions à accomplir en parlant. Elles se cochent toutes seules, avec un bilan étoilé à la fin. Le panneau des missions montre seulement la prochaine : touche-le pour voir toutes les missions et les mots utiles.
 
 Le personnage prend **la pose du lieu**, avec des meubles en hologramme : assis en face de toi à une table (entretien, café), derrière un comptoir (hôtel, aéroport, souk, bar à tapas, boulangerie, izakaya), assis sur des coussins autour d’une table basse (ryokan, désert), ou debout pour te servir pendant que tu es assis (restaurants).
