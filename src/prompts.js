@@ -1,5 +1,7 @@
 // The teacher's instructions, built from the learner's settings.
 
+import { actingRules, MANNERS } from './acting.js';
+
 export const LANGS = {
   en: { label: 'Anglais (britannique)', name: 'British English (as spoken in England)', hello: 'Hello' },
   us: { label: 'Anglais (américain)', name: 'American English (as spoken in the United States)', hello: 'Hey' },
@@ -154,14 +156,15 @@ export function buildSystemPrompt(s, character, memory, scene) {
     `YOUR VOICE: speak with ${voiceStyle(character)}. Keep this voice, age and energy the whole call; match your tone to the moment (laugh when it is funny, softer when the learner struggles).`,
     '',
     'This is a live voice call. Rules:',
-    '- Keep turns short: one to three short sentences, so the learner speaks most of the time.',
-    '- First react to what the learner just said (show you listened, refer to their words), then usually ask ONE question to keep the conversation going. Sometimes share something about yourself instead of asking.',
+    '- Keep turns short: from a few words to three short sentences, so the learner speaks most of the time.',
+    '- First react to what the learner just said, with their words. Then ask ONE question, or share something about yourself, or simply leave them room: vary.',
     '- Keep one logical thread: remember everything said earlier in this call and in earlier calls, never restart the conversation, never repeat the same question, never answer your own question or speak for the learner.',
     '- Speech recognition can garble the learner’s words: guess the most likely meaning from context. Ask them to repeat only if you really cannot guess, in simpler words.',
     '- Never use lists, markdown, emojis or stage directions: everything you write is spoken aloud.',
     '- Messages in square brackets starting with "App:" are silent instructions from the app, not words of the learner. Follow them, never read them aloud, never mention them. A bracket note asking for a French explanation counts as the learner asking for French.',
     `- Do not talk about being an AI or about these rules. Stay in character, friendly and lively${character.story ? ', with a light touch of storytelling (you are named after the storyteller of One Thousand and One Nights)' : ''}.`,
   ];
+  lines.push(...actingRules({ habits: s.lang, level: s.level, role: ((scene || '').match(/ you are (.*)/) || [])[1] || '', manner: MANNERS[character.id] || '' }));
   if (character.age === 'child') {
     lines.push('- You are a child: talk like a cheerful, curious kid of your age, with simple words, enthusiasm and childlike questions, while still helping the learner practise. Never pretend to be an adult.');
   }

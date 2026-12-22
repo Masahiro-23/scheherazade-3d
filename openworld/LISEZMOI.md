@@ -108,3 +108,11 @@ Jamais de cube : un fichier manquant est remplacé par un autre vrai modèle ou 
 - Tuiles Google : `errorTarget = 8`, cache `lruCache.maxSize = 400` (et 280 Mo max) sur téléphone.
   `maxDepth = 14` n'est **pas** appliqué : chez Google, le détail au niveau de la rue est bien plus profond
   que 14, la ville serait floue. Une seule ville en mémoire, tout est libéré au changement.
+
+## Les conversations
+
+- Comme au téléphone : tu peux couper la parole à l'habitant, il s'arrête et te répond. L'écho du haut-parleur est filtré (`src/barge.js`).
+- Le carnet, les corrections et la mission se remplissent pendant qu'il parle, sans deuxième requête. La traduction n'est demandée à Google que si tu touches « Traduire ».
+- Chaque habitant a sa voix et sa façon de parler : `src/npc/casting.js`. Le jeu d'acteur commun à l'appli et au jeu : `../src/acting.js`.
+- Si la voix de Google n'est pas disponible, le jeu le dit et continue par écrit, avec un bouton « Réessayer la voix ». Il n'utilise jamais la voix de synthèse du téléphone.
+- Essais : `node tests/barge.mjs`, puis `node tests/mock-talk.mjs` et `node tests/talk.mjs app|jeu|jeu-quota|jeu-sans-cle`.

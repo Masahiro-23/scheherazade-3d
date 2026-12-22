@@ -2,7 +2,8 @@
 import { Stage } from './stage.js';
 import { loadAvatar } from './avatar.js';
 import { AudioEngine, b64FromBuffer } from './audio.js';
-import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample, summarize } from './live.js';
+import { LiveSession, listLiveModels, FALLBACK_MODELS, setEndpointForTests, frenchError, ttsSample, summarize, pauseFor } from './live.js';
+import { TurnMeter, isEcho, seconds } from './barge.js';
 import { Ambience, ambienceFor, AMBIENCE_LABEL } from './ambience.js';
 import { SCENES, SCENE_GROUPS, SCENE_BY_ID, scenePrompt, missionsFor } from './scenarios.js';
 const sm = (sc) => missionsFor(sc, S.level);
@@ -30,7 +31,7 @@ const VERSION = '1.0.0 (' + (typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev
 const DEFAULTS = {
   key: '', userName: 'Hakim', lang: 'en', level: 'A2', mode: 'conv', style: 'classic', frHelp: true, memory: true,
   character: 'scheherazade', outfits: {}, voices: {}, tint: 'bleu', holo: true, keep: 35,
-  walk: false, framing: 'bust', interrupt: true, silence: 1000, models: null, modelsAt: 0,
+  walk: false, framing: 'bust', interrupt: true, silence: 0, models: null, modelsAt: 0,
   decor: 'nuit', decorDim: 60, amb: true, ambVol: 30, sfx: true, match: false, country: 'all', continent: 'all', tab: 'char',
   look: { sat: 100, contrast: 100, bright: 100, glow: 50 }, as3d: {},
   syncMs: 0, quick: true, scene: null, world: null, hero: 'samir', customWorld: null, gkey: '', g3d: false, fp: false, gyro: false, fpTips: 0, picVar: {}, colors: {}, hairs: {}, tourDone: false,
@@ -43,6 +44,8 @@ try {
   if (!raw.style && raw.mode && raw.mode !== 'conv') raw.style = 'prof';
   // characters stay in place by default (Hakim, 2026-12-13): switch walking off once for everyone
   if (!raw.still1) { raw.walk = false; raw.still1 = true; }
+  // the pause before an answer now follows the level: the old standard value becomes automatic, a chosen one stays
+  if (!raw.pause1) { if (+raw.silence === 1000) raw.silence = 0; raw.pause1 = true; }
   S = { ...DEFAULTS, ...raw };
   // a voice of the wrong gender chosen earlier no longer fits the character: back to its own voice
   for (const [id, v] of Object.entries(S.voices || {})) {
@@ -301,6 +304,11 @@ audio.onLevel = (rms) => {
   vu.style.setProperty('--s', (1 + v * 0.25).toFixed(3));
   vu.style.setProperty('--o', muted ? 0 : (0.15 + v).toFixed(2));
 };
+// time between your last word and the first sound of the answer
+const meter = new TurnMeter();
+let bargedAt = 0;
+audio.onVoice = () => { if (!speaking) meter.voice(performance.now()); };
+audio.onBarge = () => { bargedAt = performance.now(); userTalkUntil = bargedAt + 800; };
 audio.onChunk = (pcm) => {
   if (!session || !session.ready || muted) return;
   session.sendAudio(b64FromBuffer(pcm));
@@ -332,6 +340,7 @@ async function getModels() {
   return S.models;
 }
 
+let diagHead = '';
 let call = null;
 let review = false;
 // what was said since the last saved exchange (kept apart from the subtitles, which can be cleared or cut)
@@ -395,7 +404,7 @@ async function startCall(opts = {}) {
   turnU = ''; turnB = ''; userFresh = true; botFresh = true;
   if (!opts.reason) { botLine = ''; meLine = ''; showLines(); }
   session = new LiveSession({
-    key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence,
+    key: S.key, models, voice, interrupt: S.interrupt, silenceMs: +S.silence || pauseFor(S.level),
     system: buildSystemPrompt(SS, def, mem ? memoryBlock(mem) : '', extraPrompt),
     on: {
       status: (st) => {
@@ -404,7 +413,8 @@ async function startCall(opts = {}) {
       },
       ready: (model, ms) => {
         if (!speaking) setStatus(micOk ? 'Je t’écoute' : 'Écris-moi', 'live');
-        $('diag').textContent = `Modèle : ${model} · connexion ${ms} ms`;
+        diagHead = `Modèle : ${model} · connexion ${ms} ms`;
+        $('diag').textContent = diagHead;
         if (S.models[0] !== model) { S.models = [model, ...S.models.filter((m) => m !== model)]; save(); }
         if (!session.greeted) {
           session.greeted = true;
@@ -418,6 +428,8 @@ async function startCall(opts = {}) {
       audio: (b64) => {
         if (dropAudio) return;
         lastBotAudioAt = performance.now();
+        const wait = meter.answer(lastBotAudioAt);
+        if (wait !== null) $('diag').textContent = `${diagHead} · dernière réponse en ${seconds(wait)} · en général ${seconds(meter.median)} (sur ${meter.list.length})`;
         userFresh = true;
         audio.play(b64);
         speaking = true;
@@ -438,6 +450,8 @@ async function startCall(opts = {}) {
         if (turnB.trim()) commitTurn(true);
         meLine = (meLine + t).replace(/\s+/g, ' ').trimStart();
         turnU += t;
+        // the microphone heard the character instead of the learner: be harder to convince
+        if (bargedAt && performance.now() - bargedAt < 4000 && isEcho(meLine, botLine)) { bargedAt = 0; audio.gate.wasEcho(); }
         botFresh = true;
         lastUserAt = performance.now();
         showLines();
