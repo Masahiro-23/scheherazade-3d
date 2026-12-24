@@ -41,6 +41,8 @@ namespace Scheherazade
         Vector3 anchor, offset;
         public bool Locked { get; private set; }
         public float Weight { get; private set; }
+        /// Où le pied va se trouver : le point fixé s'il est posé, sinon la position de l'animation.
+        public Vector3 Where(Vector3 animated) { return Locked ? anchor : animated + offset; }
 
         /// animated = cheville voulue par l'animation (monde) ; groundY = hauteur de cheville posée au sol.
         public Vector3 Solve(Vector3 animated, bool planted, float groundY, float dt)

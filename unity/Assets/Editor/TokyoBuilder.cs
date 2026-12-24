@@ -175,6 +175,14 @@ namespace Scheherazade.EditorTools
                 if (moving) models[r.name] = r.transform; else r.gameObject.isStatic = true;
             }
 
+            // Les marches exactes de la passerelle (cotes de construire_tokyo.py) : le corps glisse sur une rampe, les pieds se posent sur les marches.
+            var stairs = new GameObject("Marches") { layer = 8 }; const int steps = 28; const float from = 22.2f, to = 29.6f, low = 0.15f, high = 5.2f;
+            for (int k = 0; k < steps; k++) foreach (float x in new[] { -6.125f, 6.125f })
+            {
+                float d = (to - from) / steps, h = (high - low) / steps; var b = stairs.AddComponent<BoxCollider>();
+                b.center = new Vector3(x, low + (k + 1) * h - 0.15f, from + (k + 0.5f) * d); b.size = new Vector3(1.65f, 0.3f, d);
+            }
+
             var hero = new GameObject("Héros"); hero.transform.position = new Vector3(-0.68f, 0.03f, -5.5f);
             var body = hero.AddComponent<CharacterController>(); body.height = 1.72f; body.radius = 0.25f; body.center = new Vector3(0, 0.88f, 0); body.stepOffset = 0.32f; body.skinWidth = 0.02f; body.slopeLimit = 50;
             hero.layer = 2;                                           // Ignore Raycast : ni la caméra ni les pieds ne touchent le héros
@@ -217,13 +225,13 @@ namespace Scheherazade.EditorTools
             }
             Vector3 V(float x, float z) { return new Vector3(x, 0.15f, z); }
             Someone("Homme1", "Passant chemise claire", V(-6.4f, 7.9f), 150, false);
-            Someone("Homme2", "Passant sweat", V(-5.5f, 12), 0, false, V(-5.5f, 12), V(-5.5f, 19.5f), V(-6.4f, 10));
-            Someone("Femme1", "Passante pull rose", V(-5.9f, 14), 180, false, V(-5.9f, 14), V(-6.3f, 11.4f), V(-5.7f, 19));
+            Someone("Homme2", "Passant sweat", V(-6.5f, 12), 0, false, V(-6.5f, 12), V(-6.6f, 18.3f), V(-6.5f, 10));
+            Someone("Femme1", "Passante pull rose", V(-6.6f, 14.5f), 180, false, V(-6.6f, 14.5f), V(-6.4f, 11.4f), V(-6.6f, 17.6f));
             Someone("Femme2", "Passante jupe bleue", V(5.5f, 18), 180, false, V(5.5f, 18), V(5.5f, 8), V(5.5f, 20.5f));
             Someone("Homme3", "Passant chemise bleue", V(6.3f, 7.9f), -90, true, V(5.6f, 7.9f), V(-5.6f, 7.7f));
             Someone("Femme1", "Cliente de la supérette", V(9.2f, 7.7f), 20, false); Someone("Homme2", "Client de la supérette", V(10, 8), -60, false);
 
-            Someone("Homme3", "Passant au distributeur", V(-6.5f, 16.4f), -80, false); Someone("Femme2", "Passante devant le café", V(-6.5f, 26.5f), 120, false);
+            Someone("Homme3", "Passant devant la supérette", V(6.5f, 13.2f), 70, false); Someone("Femme2", "Passante devant le café", V(-6.5f, 26.5f), 120, false);
             Someone("Homme1", "Passant en face", V(5.9f, 10.5f), 180, false, V(5.9f, 10.5f), V(5.9f, 20), V(5.9f, 7.8f)); Someone("Femme1", "Passante au feu", V(5.1f, 8.1f), -120, false);
 
             void Talker(string who, string label, Vector3 at, float yaw, ConversationRequest request, float reach)

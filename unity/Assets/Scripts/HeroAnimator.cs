@@ -10,7 +10,7 @@ namespace Scheherazade
     {
         public AnimationClip idle, walk, run, jump;
         public HeroController hero;
-        public LayerMask ground = 1;
+        public LayerMask ground = 1 | 1 << 8;               // couche 8 : les vraies marches, pour les pieds seulement
         public float ankleHeight = 0.112f;
 
         /// Glissement moyen du pied d'appui, en cm/s, affiché par le compteur de test.
@@ -20,7 +20,7 @@ namespace Scheherazade
         {
             public Transform hip, knee, foot;
             public readonly FootLock hold = new FootLock();
-            public Vector3 last, target; public bool wasLocked;
+            public Vector3 last, target; public bool wasLocked; public float lift;
         }
 
         readonly GaitSolver gait = new GaitSolver();
@@ -79,16 +79,20 @@ namespace Scheherazade
                 if (leg.hip == null || leg.knee == null || leg.foot == null) continue;
                 Vector3 want = leg.foot.position;
                 float floor = transform.position.y;
-                if (Physics.Raycast(new Vector3(want.x, floor + 0.45f, want.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) floor = hit.point.y;
+                // Le sol sous la cheville et sous la pointe : dans un escalier, la botte se pose sur la marche la plus haute des deux.
+                Vector3 at = leg.hold.Where(want); float under = Mathf.Max(Under(at, floor), Under(at + transform.forward * 0.12f, floor)); if (under > -99) floor = under;
                 if (air > 0.01f) { leg.hold.Reset(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
                 leg.target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
+                // En l'air, le pied passe au-dessus du nez de marche au lieu de le traverser.
+                float missing = leg.hold.Locked ? 0 : Mathf.Max(floor + ankleHeight - leg.target.y, 0);
+                leg.lift = Mathf.Lerp(leg.lift, missing, 1 - Mathf.Exp(-dt / (missing > leg.lift ? 0.025f : 0.06f))); leg.target.y += leg.lift;
                 if (!leg.hold.Locked) continue;
                 // Jambe trop courte pour rester posée : le bassin descend un peu, sinon le pied serait traîné.
                 float length = (Vector3.Distance(leg.hip.position, leg.knee.position) + Vector3.Distance(leg.knee.position, leg.foot.position)) * 0.995f;
                 Vector3 gap = leg.target - leg.hip.position; float across = gap.x * gap.x + gap.z * gap.z;
                 need = Mathf.Max(need, -gap.y - Mathf.Sqrt(Mathf.Max(length * length - across, 0)));
             }
-            drop = Mathf.Lerp(drop, Mathf.Min(need, 0.09f), 1 - Mathf.Exp(-dt / (need > drop ? 0.015f : 0.12f)));
+            drop = Mathf.Lerp(drop, Mathf.Min(need, 0.16f), 1 - Mathf.Exp(-dt / (need > drop ? 0.015f : 0.12f)));
             if (air > 0.01f) { drop = 0; return; }
             if (drop > 0.0005f && legs[0].hip != null) legs[0].hip.parent.position += Vector3.down * drop;
             for (int s = 0; s < 2; s++)
@@ -105,6 +109,11 @@ namespace Scheherazade
                 }
                 leg.last = leg.foot.position; leg.wasLocked = leg.hold.Locked;
             }
+        }
+
+        float Under(Vector3 p, float feet)
+        {
+            return Physics.Raycast(new Vector3(p.x, feet + 0.45f, p.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore) ? hit.point.y : -100;
         }
 
         /// Cinématique inverse à deux os : la cheville atteint la cible, le genou reste vers l'avant.

@@ -20,7 +20,7 @@ namespace Scheherazade
         CharacterController body;
         float wanted, heading, turnVelocity, fall, coyote, asked = 9;
 
-        void Awake() { body = GetComponent<CharacterController>(); heading = transform.eulerAngles.y; }
+        void Awake() { body = GetComponent<CharacterController>(); Physics.IgnoreLayerCollision(2, 8); heading = transform.eulerAngles.y; }
 
         public void Place(Vector3 position, float yaw)
         {
