@@ -9,12 +9,14 @@ namespace Scheherazade
     public class Passer : MonoBehaviour
     {
         public AnimationClip idle, walk;
-        public Transform hero;
+        public Transform hero, mover;                     // mover : l'objet déplacé, parent du corps animé
         public Vector3[] route = new Vector3[0];
+        public Traffic lights;                            // renseigné si le trajet traverse la rue : il attend le feu
+        public LayerMask ground = 1;
         public float speed = 1.15f, stride = 1.35f;      // la foulée suit la distance parcourue : les pieds ne patinent pas
 
         PlayableGraph graph; AnimationMixerPlayable mixer; AnimationClipPlayable stand, step;
-        int next = 1; float pause, pace, phase, clock;
+        int next = 1; bool crossing; float pause, pace, phase, clock;
 
         void OnEnable()
         {
@@ -33,18 +35,22 @@ namespace Scheherazade
             float dt = Time.deltaTime, want = 0; clock += dt;
             if (route.Length > 1)
             {
-                Vector3 d = route[next] - transform.position; d.y = 0;
+                Vector3 d = route[next] - mover.position; d.y = 0;
                 if (pause > 0) pause -= dt;
-                else if (d.magnitude < 0.15f) { next = (next + 1) % route.Length; pause = 1 + Random.value * 4; }
+                else if (lights != null && pace < 0.01f && !crossing) { if (lights.TimeToCross > 9) crossing = true; }
+                else if (d.magnitude < 0.15f) { next = (next + 1) % route.Length; pause = 1 + Random.value * 4; crossing = false; }
                 else
                 {
-                    Vector3 h = hero.position - transform.position; h.y = 0;
+                    Vector3 h = hero.position - mover.position; h.y = 0;
                     bool blocked = h.magnitude < 1.1f && Vector3.Dot(h, d) > 0;
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 200 * dt);
-                    if (!blocked) want = speed * Mathf.Clamp01(Vector3.Dot(transform.forward, d.normalized));
+                    mover.rotation = Quaternion.RotateTowards(mover.rotation, Quaternion.LookRotation(d), 200 * dt);
+                    if (!blocked) want = speed * Mathf.Clamp01(Vector3.Dot(mover.forward, d.normalized));
                 }
             }
-            pace = Mathf.MoveTowards(pace, want, 3 * dt); transform.position += transform.forward * (pace * dt);
+            pace = Mathf.MoveTowards(pace, want, 3 * dt); mover.position += mover.forward * (pace * dt);
+            // Trottoir ou chaussée : il garde les pieds à la hauteur du sol.
+            if (pace > 0.01f && Physics.Raycast(mover.position + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 1.2f, ground, QueryTriggerInteraction.Ignore))
+            { Vector3 p = mover.position; p.y = Mathf.Lerp(p.y, hit.point.y, 1 - Mathf.Exp(-dt * 12)); mover.position = p; }
             phase = Mathf.Repeat(phase + pace * dt / stride, 1); float w = Mathf.Clamp01(pace / (speed * 0.7f));
             mixer.SetInputWeight(0, 1 - w); mixer.SetInputWeight(1, w); stand.SetTime(Mathf.Repeat(clock, idle.length)); step.SetTime(phase * walk.length);
         }

@@ -8,9 +8,11 @@ namespace Scheherazade
     [Serializable]
     public class ConversationRequest
     {
-        public string situation = "mg-souk", character = "karim", displayName = "Karim", language = "ma", level = "A1";
-        public string goal = "Repartir avec un objet, à un prix que tu as négocié.";
-        public string[] missions = { "Saluer Karim (salam, labas ?)", "Demander le prix d’un objet (bchhal ?)", "Dire que c’est trop cher (ghali bzaf !)", "Te mettre d’accord sur un prix" };
+        public string situation = "jp-sushi", character = "yuki", displayName = "Yuki", language = "jp", level = "A1";
+        public string goal = "Commander des sushis au comptoir.";
+        public string[] missions = { };
+        /// Premier mot du personnage, puis sa traduction. Tout le reste vient de la vraie conversation.
+        public string greeting = "", translation = "";
     }
 
     public enum Speaker { Learner, Character }
@@ -32,7 +34,7 @@ namespace Scheherazade
         void Close();
     }
 
-    /// Remplaçant muet, pour essayer l'échoppe avant que la vraie voix soit branchée. Il n'imite pas l'IA : il le dit.
+    /// Remplaçant muet, pour essayer le quartier avant que la vraie voix soit branchée. Il n'imite pas l'IA : il le dit.
     public class PlaceholderConversation : MonoBehaviour, IConversation
     {
         public event Action Ready;
@@ -54,7 +56,7 @@ namespace Scheherazade
         {
             yield return new WaitForSeconds(0.4f);
             if (Ready != null) Ready();
-            Say("Salam ! Marhba bik !"); yield return new WaitForSeconds(2.2f);
+            Say(request.greeting + "\n" + request.translation); yield return new WaitForSeconds(3.5f);
             Say("\n(La vraie voix de " + request.displayName + " se branchera ici.)");
             if (TurnComplete != null) TurnComplete();
         }

@@ -9,7 +9,7 @@ namespace Scheherazade
         public Hud hud;
         public Transform cam;
         public float acceleration = 6f, braking = 9f, turnTime = 0.13f, jumpHeight = 0.95f, gravity = 17;
-        public Vector3 home = new Vector3(0, 0.05f, 3); public float homeYaw;
+        public Vector3 home = new Vector3(-0.6f, 0.05f, -5.8f); public float homeYaw;
 
         /// Vitesse réelle au sol : si un mur nous arrête, elle tombe à zéro et les jambes aussi.
         public float Speed { get; private set; }

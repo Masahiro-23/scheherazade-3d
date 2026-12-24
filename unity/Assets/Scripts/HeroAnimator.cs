@@ -11,7 +11,7 @@ namespace Scheherazade
         public AnimationClip idle, walk, run, jump;
         public HeroController hero;
         public LayerMask ground = 1;
-        public float ankleHeight = 0.099f;
+        public float ankleHeight = 0.112f;
 
         /// Glissement moyen du pied d'appui, en cm/s, affiché par le compteur de test.
         public float SlipCmPerSecond { get; private set; }
@@ -79,7 +79,7 @@ namespace Scheherazade
                 Vector3 want = leg.foot.position; Quaternion footRotation = leg.foot.rotation;
                 float floor = transform.position.y;
                 if (Physics.Raycast(new Vector3(want.x, floor + 0.45f, want.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) floor = hit.point.y;
-                if (air > 0.01f) { leg.hold.Release(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
+                if (air > 0.01f) { leg.hold.Reset(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
                 Vector3 target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
                 TwoBone(leg, target, transform.forward);
                 leg.foot.rotation = footRotation;

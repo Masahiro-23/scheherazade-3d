@@ -36,22 +36,21 @@ def reporter(arm, lib, clips, amp={}, serre=0):
             for t in q.animation_data.nla_tracks: t.mute = t.name != track
     solo('-'); sc.frame_set(0); bpy.context.view_layer.update(); SR = {n: rot(S[n].matrix_world) for n in names}; rest = {n: ad.bones[n].matrix_local.copy() for n in names}; TR = {n: rot(rest[n]) for n in names}
     A = {n: (rest[n].to_3x3() @ Vector((0, 1, 0))).normalized().rotation_difference((S[CH[n]].matrix_world.translation-S[n].matrix_world.translation).normalized()) for n in names}
-    ratio = rest['Hips'].translation.z/S['Hips'].matrix_world.translation.z; order = []
+    tall = S['Hips'].matrix_world.translation.z; ratio = rest['Hips'].translation.z/tall; order = []
 
     def visit(b): order.append(b.name); [visit(c) for c in b.children]
     visit(ad.bones['Hips']); arm.animation_data_create()
     for src, dst in clips:
-        act = next(a for a in bpy.data.actions if a.name.lower().split('.')[0] == src); solo(act.name); f0, f1 = [int(round(q)) for q in act.frame_range]; hp = []
-        if not any(t.name == act.name for q in emp for t in q.animation_data.nla_tracks): raise SystemExit('piste absente : '+act.name)
+        act = next(a for a in bpy.data.actions if a.name.lower().split('.')[0] == src); solo(act.name); st = [s for q in emp for t in q.animation_data.nla_tracks if t.name == act.name for s in t.strips]; assert st, 'piste absente : '+act.name; f0, f1 = round(st[0].frame_start), round(st[0].frame_end); hp = []
         for f in range(f0, f1+1): sc.frame_set(f); hp.append(S['Hips'].matrix_world.translation.z)
-        F = []; mean = float(np.mean(hp))
+        F = []
         for k, f in enumerate(range(f0, f1+1)):
             sc.frame_set(f); PM, fr = {}, {}
             for n in order:
                 b = ad.bones[n]; q = rot(S[n].matrix_world) @ SR[n].inverted() @ A[n] @ TR[n]
                 if serre and dst == 'Repos' and n[-3:] == 'Leg': q = Quaternion((0, 1, 0), math.radians(serre if n[0] == 'L' else -serre)) @ q
                 if n in ('Neck', 'Head'): p = b.parent.name; q = (PM[p].to_quaternion() @ TR[p].inverted() @ TR[n]).slerp(q, .35)
-                B = PM[b.parent.name] @ rest[b.parent.name].inverted() @ rest[n] if b.parent else rest[n]; head = B.translation if b.parent else B.translation+Vector((0, 0, (hp[k]-mean)*ratio)); M = Matrix.Translation(head) @ q.to_matrix().to_4x4(); PM[n] = M; fr[n] = B.inverted() @ M
+                B = PM[b.parent.name] @ rest[b.parent.name].inverted() @ rest[n] if b.parent else rest[n]; head = B.translation if b.parent else B.translation+Vector((0, 0, (hp[k]-tall)*ratio)); M = Matrix.Translation(head) @ q.to_matrix().to_4x4(); PM[n] = M; fr[n] = B.inverted() @ M
             F.append(fr)
         for n, a in amp.get(dst, {}).items():
             qs = [fr[n].to_quaternion() for fr in F]; mq = Quaternion(np.mean([list(q) if q.dot(qs[0]) >= 0 else [-c for c in q] for q in qs], 0)).normalized()

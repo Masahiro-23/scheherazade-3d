@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Scheherazade
 {
-    /// Le marchand : il se tourne vers le visiteur, respire, et ouvre la conversation.
+    /// Quelqu'un à qui parler : il se tourne vers le visiteur et ouvre la conversation.
     public class Merchant : MonoBehaviour
     {
         public ConversationRequest request = new ConversationRequest();
@@ -41,19 +41,18 @@ namespace Scheherazade
 
         bool InReach()
         {
-            Vector3 d = hero.transform.position - transform.position; d.y = 0;
-            return d.magnitude < talkDistance;
+            Vector3 d = hero.transform.position - transform.position; if (Mathf.Abs(d.y) > 1.5f) return false;
+            d.y = 0; return d.magnitude < talkDistance;
         }
 
         void Update()
         {
             bool near = InReach();
-            hud.ShowTalk(near && !open, request.displayName);
+            if (near && !open) hud.OfferTalk(request.displayName);
             float yaw = homeYaw;
             if (near) { Vector3 d = hero.transform.position - transform.position; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
             if (open) hero.FaceTowards(transform.position);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, yaw, 0), 1 - Mathf.Exp(-Time.deltaTime * 4));
-            transform.localScale = new Vector3(1, 1 + 0.006f * Mathf.Sin(Time.time * 1.7f), 1);
         }
     }
 }

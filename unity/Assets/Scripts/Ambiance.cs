@@ -11,7 +11,9 @@ namespace Scheherazade
         public Color haze = new Color(0.27f, 0.20f, 0.22f, 1);      // valeurs linéaires
         public Vector3 panorama = new Vector3(0, 1.2f, 3);
 
-        void OnEnable()
+        void OnEnable() { Apply(); }
+
+        public void Apply()
         {
             Shader.SetGlobalTexture("_Sondes", probes);
             Shader.SetGlobalVector("_SondesZone", new Vector4(area.x, area.y, 1 / area.width, 1 / area.height));

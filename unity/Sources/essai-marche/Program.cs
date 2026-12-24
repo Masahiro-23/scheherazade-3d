@@ -1,6 +1,7 @@
 // Mesure le glissement du pied d'appui sans Unity : dotnet run
 using System; using System.IO; using System.Linq; using UnityEngine; using Scheherazade;
-var rows = File.ReadAllLines("pieds.txt").Select(l => l.Split(' ').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
+var lines = File.ReadAllLines("pieds.txt"); int[] N = lines[0].Split(' ').Select(int.Parse).ToArray();
+var rows = lines.Skip(1).Select(l => l.Split(' ').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
 Vector3 At(int start, int n, float phase, int side) {
     float f = phase * n; int i = Math.Min((int)f, n - 1); float k = f - i; int o = side * 3;
     var a = rows[start + i]; var b = rows[start + i + 1];
@@ -15,8 +16,8 @@ void Trial(string name, Func<float, float> target, Func<float, float> turn, floa
         float tg = target(t), acc = tg > speed ? 6 : 9; speed = Mathf.MoveTowards(speed, tg, acc * dt); head += turn(t) * MathF.PI / 180 * dt;
         pos += Rot(new Vector3(0, 0, speed), head) * dt; g.Step(speed, dt);
         for (int s = 0; s < 2; s++) {
-            var a = At(0, 60, 0, s) * g.Idle + At(61, 32, g.Phase, s) * g.Walk + At(94, 32, g.RunPhase, s) * g.Run;
-            var w = pos + Rot(a, head); bool p = g.Planted(s); var r = locks[s].Solve(w, p, 0.099f, dt);
+            var a = At(0, N[0], 0, s) * g.Idle + At(N[0] + 1, N[1], g.Phase, s) * g.Walk + At(N[0] + N[1] + 2, N[2], g.RunPhase, s) * g.Run;
+            var w = pos + Rot(a, head); bool p = g.Planted(s); var r = locks[s].Solve(w, p, 0.112f, dt);
             pullMax = MathF.Max(pullMax, (r - w).magnitude);
             if (p && was[s] && t > dt) { raw += Flat(w - pa[s]); float d = Flat(r - ps[s]); fixd += d; if (locks[s].Locked && wasL[s]) worst = MathF.Max(worst, d); planted += dt; }
             if (t > dt) jump = MathF.Max(jump, ((r - ps[s]) - (w - pa[s])).magnitude);
@@ -29,11 +30,11 @@ void Trial(string name, Func<float, float> target, Func<float, float> turn, floa
 float Flat(Vector3 v) => MathF.Sqrt(v.x * v.x + v.z * v.z);
 foreach (var dt in new[] { 1 / 60f, 1 / 30f }) {
     Console.WriteLine($"--- {1 / dt:0} images/s");
-    Trial("marche", t => 1.65f, t => 0, 12, dt);
+    Trial("marche", t => 1.55f, t => 0, 12, dt);
     Trial("demi-pas", t => .9f, t => 0, 12, dt);
     Trial("trot", t => 3.2f, t => 0, 12, dt);
-    Trial("course", t => 4.8f, t => 0, 12, dt);
-    Trial("marche en tournant", t => 1.65f, t => 90, 12, dt);
-    Trial("course en tournant", t => 4.8f, t => 120, 12, dt);
-    Trial("départs et arrêts", t => t % 3 < 1.8f ? (t % 6 < 3 ? 1.65f : 4.8f) : 0, t => 40 * MathF.Sin(t), 24, dt);
+    Trial("course", t => 4.5f, t => 0, 12, dt);
+    Trial("marche en tournant", t => 1.55f, t => 90, 12, dt);
+    Trial("course en tournant", t => 4.5f, t => 120, 12, dt);
+    Trial("départs et arrêts", t => t % 3 < 1.8f ? (t % 6 < 3 ? 1.55f : 4.5f) : 0, t => 40 * MathF.Sin(t), 24, dt);
 }

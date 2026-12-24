@@ -8,14 +8,14 @@ namespace Scheherazade
         public Hud hud;
         public HeroController hero;
         public LayerMask walls = 1;
-        public float distance = 3.6f, height = 1.45f;
-        /// Quand on parle : la caméra cadre ce point.
+        public float distance = 3.3f, height = 1.52f, side = 0.0f, fov = 45, closeFov = 30;
+        /// Quand on parle : gros plan sur ce visage.
         public Transform focus;
 
-        float yaw, pitch = 10, dist, idleLook, yawVelocity;
+        Camera view; float close; float yaw, pitch = 5.5f, dist, idleLook; Transform last;
         Vector3 pivot, pivotVelocity;
 
-        void Start() { Snap(); }
+        void Start() { view = GetComponent<Camera>(); Snap(); }
 
         public void Snap()
         {
@@ -27,13 +27,8 @@ namespace Scheherazade
             float dt = Time.deltaTime;
             if (dt <= 0) return;
             Vector2 look = hud.TakeLook();
-            float wantDistance = distance, wantHeight = height;
-            if (focus != null)
-            {
-                Vector3 d = focus.position - hero.transform.position;
-                yaw = Mathf.SmoothDampAngle(yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg - 24, ref yawVelocity, 0.35f);
-                pitch = Mathf.Lerp(pitch, 6, 1 - Mathf.Exp(-dt * 4)); wantDistance = 1.9f; wantHeight = 1.5f;
-            }
+            close = Mathf.MoveTowards(close, focus != null ? 1 : 0, dt / 0.7f);
+            if (focus != null) last = focus;
             else
             {
                 yaw += look.x; pitch = Mathf.Clamp(pitch - look.y, -18, 48);
@@ -45,13 +40,23 @@ namespace Scheherazade
                     if (Mathf.Abs(off) < 130) yaw += off * (1 - Mathf.Exp(-dt * 0.9f));
                 }
             }
-            pivot = Vector3.SmoothDamp(pivot, hero.transform.position + Vector3.up * wantHeight, ref pivotVelocity, 0.06f);
+            pivot = Vector3.SmoothDamp(pivot, hero.transform.position + Vector3.up * height, ref pivotVelocity, 0.06f);
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
-            Vector3 shoulder = pivot + rotation * Vector3.right * 0.28f, back = rotation * Vector3.back;
-            float free = wantDistance;
-            if (Physics.SphereCast(pivot, 0.2f, (shoulder + back * wantDistance - pivot).normalized, out RaycastHit hit, wantDistance, walls, QueryTriggerInteraction.Ignore)) free = Mathf.Max(hit.distance, 0.6f);
+            Vector3 shoulder = pivot + rotation * Vector3.right * side, back = rotation * Vector3.back;
+            float free = distance;
+            if (Physics.SphereCast(pivot, 0.2f, (shoulder + back * distance - pivot).normalized, out RaycastHit hit, distance, walls, QueryTriggerInteraction.Ignore)) free = Mathf.Max(hit.distance, 0.6f);
             dist = free < dist ? free : Mathf.Lerp(dist, free, 1 - Mathf.Exp(-dt * 3.5f));
-            transform.SetPositionAndRotation(Vector3.Lerp(pivot, shoulder, dist / wantDistance) + back * dist, rotation);
+            Vector3 at = Vector3.Lerp(pivot, shoulder, dist / distance) + back * dist;
+            if (close > 0 && last != null)
+            {
+                // Gros plan : on se place entre les deux, un peu de côté, le visage au tiers de l'image.
+                Vector3 to = hero.transform.position + Vector3.up * height - last.position; to.y = 0; to.Normalize();
+                Vector3 eye = last.position + Quaternion.Euler(0, 16, 0) * to * 1.15f + Vector3.up * 0.03f; float k = close * close * (3 - 2 * close);
+                Quaternion face = Quaternion.LookRotation(last.position + Vector3.down * 0.05f + Vector3.Cross(Vector3.up, to) * 0.1f - eye);
+                at = Vector3.Lerp(at, eye, k); rotation = Quaternion.Slerp(rotation, face, k); view.fieldOfView = Mathf.Lerp(fov, closeFov, k);
+            }
+            else view.fieldOfView = fov;
+            transform.SetPositionAndRotation(at, rotation);
         }
     }
 }

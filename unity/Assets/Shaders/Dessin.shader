@@ -8,7 +8,8 @@ Shader "Scheherazade/Dessin"
         _Shade ("Teinte de l'ombre", Color) = (0.60,0.50,0.64,1)
         _Glow ("Lueur propre", Range(0,1)) = 0
         _InkWidth ("Contour (m)", Range(0,0.02)) = 0
-        _Cutoff ("Cutoff", Float) = 0.5
+        [Toggle(_ALPHATEST_ON)] _Decoupe ("Cils et mèches découpés", Float) = 0
+        _Cutoff ("Seuil de découpe", Range(0,1)) = 0.5
     }
     SubShader
     {
@@ -16,8 +17,15 @@ Shader "Scheherazade/Dessin"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor; half4 _Shade; half _Glow; float _InkWidth; half _Cutoff;
+            float4 _BaseMap_ST; half4 _BaseColor; half4 _Shade; half _Glow; float _InkWidth; half _Cutoff, _Decoupe;
         CBUFFER_END
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        void Decouper (float2 uv)
+        {
+            #ifdef _ALPHATEST_ON
+            clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a - _Cutoff);
+            #endif
+        }
         ENDHLSL
 
         Pass
@@ -26,12 +34,12 @@ Shader "Scheherazade/Dessin"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Soir.hlsl"
-            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
             struct V { float4 p : SV_POSITION; float3 w : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
             V vert (A i)
@@ -41,7 +49,7 @@ Shader "Scheherazade/Dessin"
             }
             half4 frag (V i, bool front : SV_IsFrontFace) : SV_Target
             {
-                half3 n = normalize(i.n); if (!front) n = -n;
+                Decouper(i.uv); half3 n = normalize(i.n); if (!front) n = -n;
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.w));
                 half lit = smoothstep(0.02, 0.16, dot(n, sun.direction)) * sun.shadowAttenuation;
                 half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
@@ -66,16 +74,22 @@ Shader "Scheherazade/Dessin"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma multi_compile_fog
-            struct A { float4 p : POSITION; float3 n : NORMAL; };
-            struct V { float4 p : SV_POSITION; half fog : TEXCOORD0; };
+            #include "Soir.hlsl"
+            struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
+            struct V { float4 p : SV_POSITION; float3 w : TEXCOORD0; float2 uv : TEXCOORD1; half fog : TEXCOORD2; };
             V vert (A i)
             {
                 V o; float3 w = TransformObjectToWorld(i.p.xyz); float d = distance(w, _WorldSpaceCameraPos);
                 w += TransformObjectToWorldNormal(i.n) * _InkWidth * clamp(d / 4, 0.4, 2.5);
-                o.p = _InkWidth > 0 ? TransformWorldToHClip(w) : float4(0, 0, -10, 1); o.fog = ComputeFogFactor(o.p.z); return o;
+                o.p = _InkWidth > 0 ? TransformWorldToHClip(w) : float4(0, 0, -10, 1); o.fog = ComputeFogFactor(o.p.z); o.w = w; o.uv = i.uv; return o;
             }
-            half4 frag (V i) : SV_Target { return half4(MixFog(half3(0.10, 0.07, 0.08), i.fog), 1); }
+            half4 frag (V i) : SV_Target
+            {
+                Decouper(i.uv); half3 ink = half3(0.035, 0.022, 0.03);
+                return half4(_BrumeCouleur.a > 0 ? Brume(ink, i.w) : MixFog(ink, i.fog), 1);
+            }
             ENDHLSL
         }
         Pass
@@ -84,10 +98,12 @@ Shader "Scheherazade/Dessin"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
-            struct A { float4 p : POSITION; float3 n : NORMAL; };
-            float4 vert (A i) : SV_POSITION
+            struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
+            struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
+            V vert (A i)
             {
                 float4 c = TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(i.p.xyz), TransformObjectToWorldNormal(i.n), _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -95,9 +111,9 @@ Shader "Scheherazade/Dessin"
                 #else
                 c.z = max(c.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return c;
+                V o; o.p = c; o.uv = i.uv; return o;
             }
-            half4 frag () : SV_Target { return 0; }
+            half4 frag (V i) : SV_Target { Decouper(i.uv); return 0; }
             ENDHLSL
         }
         Pass
@@ -106,8 +122,10 @@ Shader "Scheherazade/Dessin"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert (float4 p : POSITION) : SV_POSITION { return TransformObjectToHClip(p.xyz); }
-            half4 frag () : SV_Target { return 0; }
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
+            V vert (float4 p : POSITION, float2 uv : TEXCOORD0) { V o; o.p = TransformObjectToHClip(p.xyz); o.uv = uv; return o; }
+            half4 frag (V i) : SV_Target { Decouper(i.uv); return 0; }
             ENDHLSL
         }
     }

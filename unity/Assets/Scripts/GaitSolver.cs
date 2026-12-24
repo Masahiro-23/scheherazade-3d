@@ -5,9 +5,9 @@ namespace Scheherazade
     /// Règle la marche sur la vitesse réelle : cadence, mélange repos/marche/course et phase commune.
     public class GaitSolver
     {
-        public const float WalkSpeed = 1.65f, RunSpeed = 4.8f;
-        public const float WalkStride = 1.69f, RunStride = 4.8f;   // mètres par cycle, mesurés sur le pied d'appui
-        public const float RunOffset = 0.14f;                       // décale la course pour que les appuis tombent ensemble
+        public const float WalkSpeed = 1.55f, RunSpeed = 4.5f;
+        public const float WalkStride = 1.42f, RunStride = 3.05f;   // mètres par cycle, mesurés sur le pied d'appui
+        public const float RunOffset = 0.945f;                       // décale la course pour que les appuis tombent ensemble
 
         public float Phase, Idle = 1, Walk, Run;
 
@@ -28,7 +28,7 @@ namespace Scheherazade
         {
             if (Idle > 0.75f) return false;
             float run = Run / Mathf.Max(Run + Walk, 1e-4f);
-            float a = Mathf.Lerp(0.57f, 0.68f, run), b = Mathf.Lerp(0.93f, 0.82f, run);
+            float a = Mathf.Lerp(0.33f, 0.435f, run), b = Mathf.Lerp(0.71f, 0.59f, run);
             float p = Mathf.Repeat(Phase + 0.5f * side, 1);
             return p > a && p < b;
         }

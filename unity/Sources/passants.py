@@ -151,7 +151,7 @@ def make(name, c):
     J = {n: (a*k, b*k) for n, (a, b) in J.items()}; me = o.data; me.materials.clear(); m = bpy.data.materials.new(name); m.use_nodes = True; i = m.node_tree.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/{name}.png'); m.node_tree.links.new(i.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs[0]); me.materials.append(m); me.polygons.foreach_set('material_index', [0]*len(me.polygons))
     [bpy.data.objects.remove(a) for a in (a0,)+((a1,) if c['hair'] else ())]; o.name = me.name = name; arm = squelette(J); o.parent = arm; o.modifiers.new('os', 'ARMATURE').object = arm
     reporter(arm, lib, (('idle', 'Repos'), ('walk', 'Marche')), serre=5); leg = (J['LeftUpLeg'][0]-J['LeftFoot'][0]).length
-    bpy.ops.wm.save_as_mainfile(filepath=f'/tmp/{name}.blend'); exporter(arm, o, f'{art}/{name}.fbx', ('Repos', 'Marche')); print('PERSO', name, len(me.polygons), 'faces', round(leg, 3)); return dict(nom=name, taille=c['h'], foulee=round(1.69*leg/.83, 3), yeux=round(J['Head'][0].z+.07, 3))
+    bpy.ops.wm.save_as_mainfile(filepath=f'/tmp/{name}.blend'); exporter(arm, o, f'{art}/{name}.fbx', ('Repos', 'Marche')); print('PERSO', name, len(me.polygons), 'faces', round(leg, 3)); return dict(nom=name, taille=c['h'], foulee=round(1.70*leg, 3), yeux=round(J['Head'][0].z+.07, 3))
 
 
 for n in only or WHO:
