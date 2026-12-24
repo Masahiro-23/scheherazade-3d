@@ -12,7 +12,7 @@ namespace Scheherazade
         static readonly Stop[] Route =
         {
             new Stop(-0.6f, 0, 2.5f, "carrefour"), new Stop(-5.4f, 0, 8.6f, "trottoir", true), new Stop(-5.4f, 0, 20.8f, "devant-le-bar", true), new Stop(-9.4f, 0, 20.8f, "bar", false, true),
-            new Stop(-5.5f, 0, 20.8f, "sortie"), new Stop(-5.2f, 0, 25, "vers-l-escalier"), new Stop(-6.1f, 0, 26.4f, "pied-de-l-escalier"), new Stop(-6.1f, 5, 40.6f, "haut-de-l-escalier"), new Stop(0, 5, 40.9f, "passerelle", true, false, true)
+            new Stop(-5.8f, 0, 20.8f, "sortie"), new Stop(-6.1f, 0, 21.6f, "pied-de-l-escalier"), new Stop(-6.1f, 5, 30.9f, "haut-de-l-escalier"), new Stop(0, 5, 31.1f, "passerelle", true, false, true)
         };
         int step; float clock, still, wait, slipSum, slipMax, top; int samples; string log = ""; bool talked;
 

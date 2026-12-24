@@ -26,8 +26,8 @@ for y in (18.6, 20.1, 21.6, 23.1): light('POINT', (-11, y, 2.1), (1, .74, .46), 
 light('AREA', (-11.1, 21, 3.0), (1, .8, .56), 90, aim=(0, 0, -1), sx=6, sy=5); light('POINT', (-13.3, 21, 2.5), (1, .82, .6), 30, .3)
 light('POINT', (5.7, -6.0, 2.1), (1, .6, .3), 60, .2); light('POINT', (5.1, -7.8, 2.0), (1, .5, .25), 45, .2); light('POINT', (6.3, -4.8, 2.0), (1, .5, .25), 45, .2)
 for y in (-6.6, -12.8): light('POINT', (12.3, y, 1.7), WARM, 50, .1)
-for x in (-4, 0, 4): light('POINT', (x, 36.5, 3.2), (.95, .9, .8), 120, .5); light('POINT', (x, 40.9, 7.0), (.9, .92, 1), 60, .4)
-for e in (-1, 1): light('POINT', (e*4.0, 30, 6.5), (1, .85, .65), 120, .4)
+for x in (-4, 0, 4): light('POINT', (x, 27.0, 3.0), (.95, .9, .8), 120, .5); light('POINT', (x, 31.1, 7.0), (.9, .92, 1), 60, .4)
+for e in (-1, 1): light('POINT', (e*4.4, 21.5, 5.5), (1, .85, .65), 160, .4)
 light('POINT', (16.1, -9.7, 2.9), WARM, 50, .2)
 D.objects['Collision'].hide_render = True
 moving = [o for o in D.objects if o.name.startswith(('Tokyo_Voiture', 'Tokyo_Train'))]

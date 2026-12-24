@@ -4,7 +4,7 @@ using UnityEngine.Playables;
 
 namespace Scheherazade
 {
-    /// Un passant : il suit son trajet, s'arrête un instant au bout, et attend si le héros est devant lui.
+    /// Un passant : il suit son trajet, s'arrête un instant au bout, et contourne le héros s'il est sur son chemin.
     [RequireComponent(typeof(Animator))]
     public class Passer : MonoBehaviour
     {
@@ -16,7 +16,7 @@ namespace Scheherazade
         public float speed = 1.15f, stride = 1.35f;      // la foulée suit la distance parcourue : les pieds ne patinent pas
 
         PlayableGraph graph; AnimationMixerPlayable mixer; AnimationClipPlayable stand, step;
-        int next = 1; bool crossing; float pause, pace, phase, clock;
+        int next = 1; bool crossing; float pause, pace, phase, clock, aside;
 
         void OnEnable()
         {
@@ -27,6 +27,8 @@ namespace Scheherazade
             AnimationPlayableOutput.Create(graph, name, animator).SetSourcePlayable(mixer); mixer.SetInputWeight(0, 1); graph.Play();
             clock = Random.value * 10;
         }
+
+        static bool OnPavement(Vector3 p) { float x = Mathf.Abs(p.x); return x > 4.75f && x < 6.75f; }
 
         void OnDisable() { if (graph.IsValid()) graph.Destroy(); }
 
@@ -42,7 +44,15 @@ namespace Scheherazade
                 else
                 {
                     Vector3 h = hero.position - mover.position; h.y = 0;
-                    bool blocked = h.magnitude < 1.1f && Vector3.Dot(h, d) > 0;
+                    if (h.magnitude < 1.7f && Vector3.Dot(h, d) > 0)
+                    {
+                        // Il s'écarte du côté où il y a de la place, sans quitter le trottoir.
+                        Vector3 right = Vector3.Cross(Vector3.up, d.normalized); float across = Vector3.Dot(h, right);
+                        if (aside == 0) { aside = across > 0 ? -1 : 1; if (lights == null && !OnPavement(mover.position + right * (aside * 0.7f))) aside = -aside; }
+                        d = d.normalized + right * (aside * 1.6f * Mathf.Clamp01((1.7f - h.magnitude) / 0.8f));
+                    }
+                    else aside = 0;
+                    bool blocked = h.magnitude < 0.5f && Vector3.Dot(h, d) > 0;
                     mover.rotation = Quaternion.RotateTowards(mover.rotation, Quaternion.LookRotation(d), 200 * dt);
                     if (!blocked) want = speed * Mathf.Clamp01(Vector3.Dot(mover.forward, d.normalized));
                 }

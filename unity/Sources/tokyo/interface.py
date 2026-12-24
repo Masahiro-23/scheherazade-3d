@@ -12,7 +12,7 @@ ROAD = (150, 160, 174); rect(-4.2, -60, 4.2, 70, ROAD); rect(-60, 0, 60, 6, ROAD
 for b in boxes:
     lo, hi = b.min(0), b.max(0)
     if hi[2] > 6 and hi[2]-lo[2] > 5 and abs(lo[0]) < 25: rect(lo[0], lo[1], hi[0], hi[1], (104, 114, 131)); d.rectangle([*px(lo[0], hi[1]), *px(hi[0], lo[1])], outline=(72, 80, 95), width=2)
-rect(-7, 39.4, 7, 42.4, (190, 196, 204)); rect(-60, 48.2, 60, 54.8, (124, 116, 112)); [rect(sx*6.1-.8, 27.4, sx*6.1+.8, 39.4, (190, 196, 204)) for sx in (-1, 1)]; rect(-14.7, 17.2, -7.3, 24.9, (206, 128, 72))
+rect(-7, 29.6, 7, 32.6, (190, 196, 204)); rect(-60, 48.2, 60, 54.8, (124, 116, 112)); [rect(sx*6.1-.8, 22.2, sx*6.1+.8, 29.6, (190, 196, 204)) for sx in (-1, 1)]; rect(-14.7, 17.2, -7.3, 24.9, (206, 128, 72))
 im.save(f'{art}/Tokyo-carte.png')
 
 # --- icônes blanches, dessinées en grand puis réduites

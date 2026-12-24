@@ -94,8 +94,8 @@ namespace Scheherazade
             panel = Rect("Conversation", safe, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
             var box = Picture("Sous-titres", panel.transform, null, Ink, new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(1160, 210)).rectTransform;
             subtitle = Label("Texte", box, "", 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1090, 190));
-            missionList = Picture("Missions", panel.transform, null, Ink, new Vector2(0, 1), new Vector2(330, -210), new Vector2(600, 360)).rectTransform;
-            goal = Label("But", missionList, "", 28, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(550, 90)); goal.color = Gold;
+            missionList = Picture("Missions", panel.transform, null, Ink, new Vector2(0, 1), new Vector2(385, -190), new Vector2(710, 320)).rectTransform;
+            goal = Label("But", missionList, "", 28, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(660, 60)); goal.color = Gold;
             Text leave; Button("Partir", panel.transform, Cream, new Vector2(1, 0), new Vector2(-190, 130), new Vector2(280, 110), () => { if (LeavePressed != null) LeavePressed(); }, out leave); leave.text = "Partir";
             panel.SetActive(false);
         }
@@ -135,7 +135,7 @@ namespace Scheherazade
             ReleaseStick(); playing.SetActive(false); panel.SetActive(true); lastSpeaker = null; subtitle.text = "…"; goal.text = request.goal;
             foreach (var m in missions) Destroy(m.gameObject);
             missions = new Text[request.missions.Length];
-            for (int k = 0; k < missions.Length; k++) missions[k] = Label("Mission", missionList, "○  " + request.missions[k], 26, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0, -140 - 54 * k), new Vector2(550, 48));
+            for (int k = 0; k < missions.Length; k++) missions[k] = Label("Mission", missionList, "○  " + request.missions[k], 26, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0, -122 - 52 * k), new Vector2(660, 44));
         }
 
         public void CloseConversation() { panel.SetActive(false); playing.SetActive(true); }
@@ -151,7 +151,7 @@ namespace Scheherazade
         public void Photo(Camera cam, string path, int w = 1920, int h = 1080)
         {
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt;
-            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = 0.2f; Canvas.ForceUpdateCanvases(); cam.Render();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = 0.2f; Canvas.ForceUpdateCanvases(); cam.Render(); cam.Render();
             RenderTexture.active = rt; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply();
             System.IO.File.WriteAllBytes(path, t.EncodeToPNG()); RenderTexture.active = null; cam.targetTexture = null; canvas.renderMode = RenderMode.ScreenSpaceOverlay; Destroy(t); rt.Release();
         }

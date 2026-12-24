@@ -94,6 +94,7 @@ def facade(o, r, length, floors, wall, shops=(), signs=0, seed=0, g=4.1, fh=2.75
     names = list(range(len([k for k in UV if k[0] == 'v' and k[1:].isdigit()]))); q.shuffle(names)
     for j in range(signs):                                                     # enseignes en drapeau
         a = length*(j+.5)/signs+q.uniform(-.3, .3); h = min(q.choice([3.6, 4.4, 5.4]), fd*fh-.6); z = g+.25+q.uniform(0, max(0, min(2, fd*fh-h-.6))); wd = h*.235; p = P(a, .3, z); t = f'v{names[j % len(names)]}'
+        if abs(p.x) < 13 and 31.3 < p.y < 42 and p.z < 10: continue            # rien ne dépasse au-dessus de l'escalier ni de la passerelle
         for e in (-1, 1): quad(t, p+r*(e*.13)+(n*0 if e < 0 else n*wd), n*wd*(1 if e < 0 else -1), up*h)
         B('grisf', a-.12, a+.12, .3+wd, .33+wd, z, z+h); B('grisf', a-.12, a+.12, .27, .3, z, z+h); [B('noir', a-.03, a+.03, 0, .3, z+h*t0, z+h*t0+.06) for t0 in (.12, .85)]
     return M
@@ -165,17 +166,18 @@ for y in (-5.6, 12.5): fflat('grille', -4.15, -3.72, y, y+.6, .011); fflat('gril
 def puddle(x, y, a, b, seed):
     q = random.Random(seed); f = [q.uniform(.75, 1.15) for _ in range(9)]; P = []
     for k in range(36): t = 2*math.pi*k/36; u = k/36*9; i = int(u); w = u-i; w = w*w*(3-2*w); m = f[i % 9]*(1-w)+f[(i+1) % 9]*w; P.append((x+a*m*math.cos(t), y+b*m*math.sin(t), .014))
-    face(P, [(.5, .5)]*36, 'flaque')
+    I = [(x+(a_-x)*.68, y+(b_-y)*.68, z) for a_, b_, z in P]; face(I, [(1, .5)]*36, 'flaque')      # u = 0 au bord : la flaque s'y fond dans la route
+    for k in range(36): j = (k+1) % 36; face([I[k], P[k], P[j], I[j]], [(1, .5), (0, .5), (0, .5), (1, .5)], 'flaque')
 for i, p in enumerate(((-2.1, -6.3, 1.25, .62), (-3.0, 1.3, .95, .75), (-2.9, 4.7, .7, .4), (3.3, 2.3, 1.75, .5), (1.6, 5.2, .7, .3), (2.9, 11.6, .6, 1.4), (-1.9, 14.5, .6, 1.5), (1.4, 22, .7, 1.4), (2.6, -8.4, .9, .5), (-10.5, 2.2, 1.5, .45), (11, 3.8, 1.6, .5), (-2.7, 27, .7, 1.4))): puddle(*p, i)
 # ------------------------------------------------------------------ immeubles (repère de chaque coin : façades à x = ±11.5, bord du carrefour à y = 16.2)
 S = 11.5
 zone('Gauche', FARL)
 building(-25, -S, 16.2, 24, 4, 'gris', side=-1, front=['yaki'], faces='s', sideshops=['mur', 'ramen'], signs=2, seed=1)
-building(-25, -S, 24, 32, 4, 'brique', side=-1, front=['ouvert'], signs=2, seed=2, solid=False)
+building(-25, -S, 24, 32, 4, 'brique', side=-1, front=['ouvert'], signs=4, seed=2, solid=False)
 building(-25, -S, 32, 39, 5, 'bleu', side=-1, front=['cafe'], signs=2, seed=3); building(-25, -S, 39, 47, 4, 'noir', side=-1, front=['livres'], signs=2, seed=4); building(-25, -S, 47, 55, 6, 'creme', side=-1, front=['jeu'], signs=2, seed=5)
 zone('Droite', FARR)
 building(S, 25, 16.2, 24.4, 4, 'gris', side=1, front=['konbini'], faces='s', sideshops=['konbini', 'pharma'], signs=1, seed=6)
-building(S, 25, 24.4, 32.4, 5, 'brique', side=1, front=['udon'], signs=2, seed=7); building(S, 25, 32.4, 40, 4, 'beige', side=1, front=['livres'], signs=2, seed=8); building(S, 25, 40, 55, 5, 'bleu', side=1, front=['fleur', 'soba'], signs=3, seed=9)
+building(S, 25, 24.4, 32.4, 5, 'brique', side=1, front=['udon'], signs=4, seed=7); building(S, 25, 32.4, 40, 4, 'beige', side=1, front=['livres'], signs=2, seed=8); building(S, 25, 40, 55, 5, 'bleu', side=1, front=['fleur', 'soba'], signs=3, seed=9)
 for i, (a, b) in enumerate(((64, 72), (72, 80), (80, 96), (96, 112))):
     zone('Fond', FARL); building(-25, -S, a, b, 4+(i*3) % 4, 'gris', side=-1, front=['soba', 'pharma'], signs=3, seed=20+i, detail=False); zone('Fond', FARR); building(S, 25, a, b, 5+(i*2) % 4, 'gris', side=1, front=['cafe', 'livres'], signs=3, seed=30+i, detail=False)
 for e in (-1, 1):                                          # rue transversale
@@ -203,24 +205,24 @@ for (t, o, r) in (('b0', (-19.5, 33, 15.6), (9, 0, 0)), ('b1', (9.2, 25.5, 18.6)
 # tour de Tokyo
 zone('Tour'); T = V((0, 300, 0)); prof = [(0, 17), (12, 12), (30, 7), (45, 5), (60, 3.6), (76, 2.4), (92, 1.3), (112, .5)]
 for sx in (-1, 1):
-    for sy in (-1, 1): tube('tour', [T+V((sx*r, sy*r, z)) for z, r in prof], [1.3, 1.1, .9, .7, .6, .45, .35, .2], 5)
+    for sy in (-1, 1): tube('e_tourf', [T+V((sx*r, sy*r, z)) for z, r in prof], [1.3, 1.1, .9, .7, .6, .45, .35, .2], 5)
 for i in range(26):
     z = 4+i*4; r = next(a[1]+(b[1]-a[1])*(z-a[0])/(b[0]-a[0]) for a, b in zip(prof, prof[1:]) if a[0] <= z <= b[0]); z2 = z+4; r2 = r*.9
-    for a, b in (((-1, -1), (1, -1)), ((-1, 1), (1, 1)), ((-1, -1), (-1, 1)), ((1, -1), (1, 1))): A, B = T+V((a[0]*r, a[1]*r, z)), T+V((b[0]*r, b[1]*r, z)); C = T+V((b[0]*r2, b[1]*r2, z2)); tube('e_tourlum', [A, B], .16, 3); tube('e_tourlum', [A, C], .12, 3)
+    for a, b in (((-1, -1), (1, -1)), ((-1, 1), (1, 1)), ((-1, -1), (-1, 1)), ((1, -1), (1, 1))): A, B = T+V((a[0]*r, a[1]*r, z)), T+V((b[0]*r, b[1]*r, z)); C = T+V((b[0]*r2, b[1]*r2, z2)); tube('e_tourlum', [A, B], .34, 3); tube('e_tourlum', [A, C], .26, 3)
 for z, r, h in ((44, 7, 4.5), (74, 3.6, 3)): box('blanc', -r, r, 300-r, 300+r, z, z+h); box('e_guirlande', -r-.1, r+.1, 299.9-r, 300.1+r, z+h*.35, z+h*.7)
 tube('tour', [T+V((0, 0, 110)), T+V((0, 0, 126))], .35, 5)
 for mn, L in groups['Tour'].items():                       # plus fine et plus loin, comme sur l'illustration
-    for i, (p, u, g) in enumerate(L): L[i] = ([(x*.8, 300+(y-300)*.8+75, z*.95) for x, y, z in p], u, g)
+    for i, (p, u, g) in enumerate(L): L[i] = ([(x*.66, 300+(y-300)*.66+75, z*.71) for x, y, z in p], u, g)
 # ------------------------------------------------------------------ passerelle : on monte vraiment
-zone('Passerelle'); Z = 5.2; Y0, Y1 = 39.4, 42.4
+zone('Passerelle'); Z = 5.2; Y0, Y1 = 29.6, 32.6
 box('pont', -6.95, 6.95, Y0, Y1, Z-.35, Z, solid=True); box('pontf', -6.95, 6.95, Y0-.05, Y0+.2, Z-1.0, Z-.1); box('pontf', -6.95, 6.95, Y1-.2, Y1+.05, Z-1.0, Z-.1)
 for x in range(-6, 7, 2): box('pontf', x-.06, x+.06, Y0, Y1, Z-.7, Z-.3)
 def rail(a, b, h=1.12, c='pont', step=.16, solid=True):
-    a, b = V(a), V(b); u = V((0, 0, h)); L = (b-a).length; tube(c, [a+u, b+u], .045); tube(c, [a+u*.12, b+u*.12], .03); n = int(L/step)
+    a, b = V(a), V(b); u = V((0, 0, h)); L = (b-a).length; tube('chrome', [a+u, b+u], .05); tube(c, [a+u*.12, b+u*.12], .03); n = int(L/step)
     for i in range(n+1): p = a.lerp(b, i/n); tube('pont', [p+u*.12, p+u], .012 if i % 10 else .04, 4, False)
 rail((-6.95, Y1, Z), (6.95, Y1, Z)); rail((-5.3, Y0, Z), (5.3, Y0, Z)); col(-6.95, 6.95, Y1-.05, Y1+.1, Z, Z+1.3); col(-5.3, 5.3, Y0-.1, Y0+.05, Z, Z+1.3)
 for s in (-1, 1):
-    x0, x1 = sorted((s*5.3, s*6.95)); n = 32; y0 = 27.4; col(*sorted((s*6.95, s*7.1)), Y0, Y1, Z, Z+1.3); rail((s*6.95, Y0, Z), (s*6.95, Y1, Z)); d = (Y0-y0)/n; h = (Z-.15)/n
+    x0, x1 = sorted((s*5.3, s*6.95)); n = 28; y0 = 22.2; col(*sorted((s*6.95, s*7.1)), Y0, Y1, Z, Z+1.3); rail((s*6.95, Y0, Z), (s*6.95, Y1, Z)); d = (Y0-y0)/n; h = (Z-.15)/n
     for i in range(n): box('pierre' if i % 2 else 'gris', x0, x1, y0+i*d, y0+(i+1)*d+.02, .15+i*h+h*.2, .15+(i+1)*h, skip='n')
     for x in (x0, x1): P = [(x, y0-.2, .15), (x, Y0, Z-.05), (x, Y0, Z-.5), (x, y0+.5, .15)]; flat('pontf', P); flat('pontf', P[::-1]); rail((x, y0, .2), (x, Y0, Z)); 
     a = math.atan2(Z-.15, Y0-y0); L = math.hypot(Z-.15, Y0-y0); M = Matrix.Translation((0, y0, .15)) @ Matrix.Rotation(a, 4, 'X'); col(x0, x1, -.1, L, -.3, 0, M); [col(x-.05, x+.05, 0, L, 0, 1.3, M) for x in (x0, x1)]
@@ -271,7 +273,7 @@ stand(-6.5, 11.0, 1.2, 'm0'); stand(-6.7, 15.6, 1.9, 'm2'); stand(-6.6, 29.2, 1.
 def bin_(x, y): box('acier', x-.5, x+.5, y-.28, y+.28, .15, 1.15, solid=True); box('noir', x-.36, x-.12, y-.29, y-.28, .8, .95); box('noir', x+.12, x+.36, y-.29, y-.28, .8, .95)
 bin_(13, 8.8); bin_(-16.9, 8.8)
 def planter(x, y): box('pierre', x-.5, x+.5, y-.3, y+.3, .15, .62, solid=True); leaves(x, y, .95, .5, 60, int(x*7+y))
-planter(-6.75, 26.4); planter(6.75, 25.6); planter(6.75, 45.4)
+planter(6.75, 14.6); planter(6.75, 45.4)
 def tree(x, y, h, r, s): tube('boisf', [(x, y, 0), (x+.1, y, h*.5), (x-.1, y+.1, h)], [.2, .15, .08], 7); [leaves(x+random.Random(s+i).uniform(-r, r)*.6, y+random.Random(s+i+9).uniform(-r, r)*.6, h+random.Random(s+i+5).uniform(-.5, 1.1), r*.75, 110, s+i) for i in range(5)]; col(x-.25, x+.25, y-.25, y+.25, 0, 3)
 for y in (60, 70, 82): tree(-5.8, y, 4, 1.5, y); tree(5.8, y, 4, 1.5, y+3)
 # ------------------------------------------------------------------ sanctuaire et échoppe (à droite, comme dans la vidéo)
@@ -332,7 +334,7 @@ box('boisf', X0, X0+.03, YA, YB, FL, 1.1); box('boisf', X0, X1, YA, YA+.03, FL, 
 for a, b in ((YA-.15, D0), (D1, YB+.15)):
     box('boisf', X1-.16, X1+.02, a, b, 0, .75); box('boisf', X1-.16, X1+.02, a, b, 2.45, 4.1); col(X1-.2, X1+.05, a, b, 0, 3.4); n = int((b-a)/.13); [box('bois', X1-.1, X1-.04, a+i*.13+.03, a+i*.13+.075, .75, 2.45) for i in range(n+1)]
 box('boisf', X1-.16, X1+.02, D0, D1, 2.35, 4.1); [box('boisf', X1-.18, X1+.06, y-.07, y+.07, 0, 2.5) for y in (D0, D1)]
-quad('n_sushi', (X1+.12, D0, 1.88), (0, D1-D0, 0), (0, 0, .5)); quad('n_sushi', (X1+.11, D1, 1.88), (0, D0-D1, 0), (0, 0, .5)); box('blanc', X1+.02, X1+.24, 25.2, 30.8, 2.72, 3.5); quad('h_sushi', (X1+.245, 25.2, 2.72), (0, 5.6, 0), (0, 0, .78)); lantern('l_blanc', X1+.55, 26.6, 2.05, 1.1); lantern('l_blanc', X1+.55, 29.0, 2.05, 1.1); quad('m0', (X1+.05, 25.7, 1.2), (0, .44, 0), (0, 0, .66)); planter(-10.9, 30.4); planter(-10.9, 25.2)
+quad('n_sushi', (X1+.12, D0, 1.88), (0, D1-D0, 0), (0, 0, .5)); quad('n_sushi', (X1+.11, D1, 1.88), (0, D0-D1, 0), (0, 0, .5)); box('blanc', X1+.02, X1+.24, 25.2, 30.8, 2.72, 3.5); quad('h_sushi', (X1+.245, 25.2, 2.72), (0, 5.6, 0), (0, 0, .78)); lantern('l_blanc', X1+.55, 26.6, 2.05, 1.1); lantern('l_blanc', X1+.55, 29.0, 2.05, 1.1); quad('m0', (X1+.05, 25.7, 1.2), (0, .44, 0), (0, 0, .66)); planter(-10.9, 25.2)
 # comptoir : client côté rue, Yuki derrière
 C0, C1 = -16.2, -15.5; box('bois', C0, C1, 24.9, 31.0, FL, 1.12); box('boisc', C0-.05, C1+.22, 24.8, 31.1, 1.12, 1.18); col(C0-.05, C1+.2, 24.8, 31.1, 0, 1.6); box('boisc', X0, C1, 31.0, 31.2, FL, 1.18); col(X0, C1, 31.0, 31.2, 0, 1.6)
 for i in range(18): box('boisf', C1, C1+.015, 24.95+i*.34, 24.98+i*.34, FL, 1.12)
@@ -354,23 +356,40 @@ for i, x in enumerate((-17.6, -14.2, -12.9)): quad(f'm{i}', (x, YB-.04, 1.4), (.
 quad('n_sushi', (-18.9, YA+.04, 1.5), (1.6, 0, 0), (0, 0, .4)) if False else None; lantern('l_blanc', -12.6, 24.9, 2.35, 1); lantern('l_blanc', -12.6, 31.1, 2.35, 1); box('boisf', -14.0, -12.2, YA+.05, YA+.5, FL, .6, solid=True); box('rouge', -14.0, -12.2, YA+.05, YA+.5, .6, .67); leaves(-12.2, 31.4, .95, .45, 60, 5); box('pierre', -12.4, -12, 31.2, 31.6, FL, .6, solid=True)
 # ------------------------------------------------------------------ voitures (à part : elles roulent)
 def car(kind):
-    c = dict(taxi='taxi', blanche='voiture', bleue='voiture2')[kind]; w = .84; prof = [(-2.25, .42), (-2.28, .8), (-1.45, .92), (-.75, 1.42), (.75, 1.45), (1.45, .98), (2.2, .9), (2.3, .72), (2.28, .4)]           # profil : avant vers -y
-    def side(x, s, col_): P = [(x, y, z) for y, z in prof]; flat(col_, P if s > 0 else P[::-1])
-    prof = [(-2.25, .34), (-2.3, .62), (-2.2, .84), (-1.25, .95), (1.45, .97), (2.2, .93), (2.3, .7), (2.26, .34)]; nseg = len(prof)
-    ins = lambda z: w-(0 if .4 < z < .85 else .05)
-    for (y0, z0), (y1, z1) in zip(prof, prof[1:]): a, b = ins(z0), ins(z1); flat(c, [(-a, y0, z0), (-b, y1, z1), (b, y1, z1), (a, y0, z0)][::-1])
-    for s in (-1, 1): L = [(s*ins(z), y, z) for y, z in prof]; flat(c, L[::-1] if s > 0 else L)
-    cab = [(-1.2, .94), (-.55, 1.42), (.85, 1.44), (1.5, .95)]; t = lambda z: .78-(z-.95)*.28
-    for i, ((y0, z0), (y1, z1)) in enumerate(zip(cab, cab[1:])): a, b = t(z0), t(z1); P = [(-a, y0, z0), (a, y0, z0), (b, y1, z1), (-b, y1, z1)]; flat(c if i == 1 else 'verre', P)
-    for s in (-1, 1): L = [(s*t(z), y, z) for y, z in cab]; flat('verre', L if s > 0 else L[::-1]); [tube(c, [(s*(t(.95)+.005), y0, .95), (s*(t(1.42)+.005), y1, 1.43)], .035, 4) for y0, y1 in ((-1.2, -.55), (.18, .18), (1.5, .85))]
+    """berline japonaise anguleuse : sections transversales reliées, puis vitres, montants, portes, calandre. Avant vers -y"""
+    c = dict(taxi='taxi', blanche='voiture', bleue='voiture2')[kind]; van = kind == 'blanche'
+    top = [(-2.30, .70), (-2.26, .80), (-1.9, .86), (-1.15, .93), (1.5, .95), (2.05, .93), (2.27, .86), (2.32, .72)] if not van else [(-2.12, .72), (-2.08, .86), (-1.75, .95), (-1.35, 1.02), (1.9, 1.02), (2.1, 1.0), (2.2, .92), (2.24, .74)]
+    def ring(y, zt):
+        e = abs(y)/2.32; w = .85-(.10 if e > .985 else .04 if e > .93 else 0); return [(-w+.07, y, .27), (-w, y, .36), (-w-.012, y, .58), (-w+.02, y, zt-.09), (-w+.10, y, zt), (w-.10, y, zt), (w-.02, y, zt-.09), (w+.012, y, .58), (w, y, .36), (w-.07, y, .27)]
+    S = [ring(*q) for q in top]; m = len(S[0])
+    for A, B in zip(S, S[1:]):
+        for i in range(m-1): flat(c, [A[i], B[i], B[i+1], A[i+1]][::-1])
+        flat('caoutchouc', [A[0], A[-1], B[-1], B[0]][::-1])
+    flat(c, S[0]); flat(c, S[-1][::-1])
+    cab = [(-1.12, .93), (-.42, 1.44), (-.25, 1.475), (.95, 1.475), (1.12, 1.44), (1.62, .95)] if not van else [(-1.42, 1.0), (-.62, 1.60), (-.4, 1.65), (1.75, 1.66), (1.92, 1.62), (2.1, 1.0)]
+    z0, z1 = cab[0][1], cab[2][1]; t = lambda z: .76-(z-z0)/(z1-z0)*.15; N = len(cab)
+    for i in range(N-1): (y0, a0), (y1, a1) = cab[i], cab[i+1]; p, q = t(a0), t(a1); flat(c if 0 < i < N-2 else 'verre', [(-p, y0, a0), (p, y0, a0), (q, y1, a1), (-q, y1, a1)])
+    yb = lambda z, k: cab[0][0]+(cab[1][0]-cab[0][0])*(z-z0)/(cab[1][1]-z0) if k else cab[-1][0]+(cab[-2][0]-cab[-1][0])*(z-z0)/(cab[-2][1]-z0)
     for s in (-1, 1):
-        for y in (-1.4, 1.42): lathe_x(s*.8, y, .31, s)
-        box('e_phare', s*.62-.17, s*.62+.17, -2.315, -2.27, .6, .76); box('e_arriere', s*.64-.14, s*.64+.14, 2.27, 2.315, .62, .78); box('noir', s*.98-.1, s*.98+.06, -.98, -.86, .98, 1.1)
-    box('chrome', -.4, .4, -2.31, -2.27, .58, .74); box('noir', -.86, .86, -2.33, -2.2, .34, .5); box('noir', -.86, .86, 2.2, 2.33, .34, .5); box('blanc', -.17, .17, -2.335, -2.33, .37, .47)
-    if kind == 'taxi': lathe('e_guirlande', 0, .1, [(.0, 1.44), (.17, 1.44), (.15, 1.56), (0, 1.6)], 10); [box('noir', *sorted((s*.842, s*.846)), -1.0, 1.4, .6, .66) for s in (-1, 1)]
-def lathe_x(x, y, r, s):
+        L = [(s*t(z), y, z) for y, z in cab]; flat(c, L if s > 0 else L[::-1])
+        lo, hi = z0+.05, z1-.09; mid = [.14] if not van else [-.05, .95]; cuts = [None]+mid+[None]
+        for i in range(len(cuts)-1):                           # une vitre par portière
+            f0 = (yb(lo, 1)+.12, yb(hi, 1)+.10) if cuts[i] is None else (cuts[i]+.05,)*2; f1 = (yb(lo, 0)-.14, yb(hi, 0)-.10) if cuts[i+1] is None else (cuts[i+1]-.05,)*2
+            P = [(s*(t(lo)+.008), f0[0], lo), (s*(t(lo)+.008), f1[0], lo), (s*(t(hi)+.008), f1[1], hi), (s*(t(hi)+.008), f0[1], hi)]; flat('verre', P if s > 0 else P[::-1])
+        for y in [-.98]+mid+[1.28]: box('noir', *sorted((s*.862, s*.868)), y-.008, y+.008, .40, z0-.10)                              # joints des portes
+        for y in mid: box('chrome', *sorted((s*.868, s*.885)), y-.30, y-.14, .74, .775)
+        box('noir' if kind != 'blanche' else 'chrome', *sorted((s*.862, s*.874)), -1.95, 1.95, .50, .545)                             # baguette
+        for y in (-1.42, 1.42): lathe_x(s*.77, y, .33, s, .40); lathe_x(s*.82, y, .31, s)
+        box('noir', *sorted((s*.86, s*1.02)), cab[0][0]+.22, cab[0][0]+.34, z0+.02, z0+.15); box('chrome', *sorted((s*.80, s*.88)), cab[0][0]+.27, cab[0][0]+.31, z0, z0+.05)
+        f = top[0][0]; r = top[-1][0]; box('e_phare', *sorted((s*.44, s*.76)), f-.025, f+.03, .60, .74); box('chrome', *sorted((s*.42, s*.78)), f-.015, f+.03, .58, .76); box('e_saumon' if 'e_saumon' in UV else 'saumon', *sorted((s*.60, s*.74)), f-.035, f+.03, .42, .48)
+        box('e_arriere', *sorted((s*.46, s*.77)), r-.03, r+.02, .60, .76)
+    f = top[0][0]; r = top[-1][0]; box('noir', -.40, .40, f-.02, f+.03, .59, .74); [box('chrome', -.40, .40, f-.03, f+.02, z, z+.012) for z in (.60, .635, .67, .705)]
+    for y, q in ((f, -1), (r, 1)): box('chrome' if kind == 'taxi' else 'noir', -.80, .80, *sorted((y+q*.05, y-q*.12)), .34, .47); box('vertf' if kind == 'taxi' else 'blanc', -.17, .17, *sorted((y+q*.055, y+q*.06)), .36, .45)
+    if kind == 'taxi': box('noir', -.16, .16, .22, .36, 1.475, 1.49); lathe('e_guirlande', 0, .29, [(0, 1.49), (.15, 1.49), (.13, 1.60), (0, 1.63)], 10); box('e_neonbleu', -.62, -.40, -.79, -.77, 1.0, 1.05)
+def lathe_x(x, y, r, s, arch=0):
     P = lambda R_, X: [(X, y+R_*math.cos(k*math.pi/9), r+R_*math.sin(k*math.pi/9)) for k in range(18)]; A, B = P(r, x-s*.12), P(r, x+s*.06)
     for k in range(18): f = [A[k], A[(k+1) % 18], B[(k+1) % 18], B[k]]; flat('caoutchouc', f if s < 0 else f[::-1])
+    if arch: C = P(arch, x+s*.097); flat('noir', C if s > 0 else C[::-1]); return
     C = P(r, x+s*.06); flat('caoutchouc', C if s > 0 else C[::-1]); C = P(r*.6, x+s*.065); flat('chrome', C if s > 0 else C[::-1])
 for k in ('taxi', 'blanche', 'bleue'): zone('Voiture_'+k); car(k)
 # limites du quartier

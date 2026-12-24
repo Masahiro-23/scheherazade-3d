@@ -26,8 +26,8 @@ def ranger(arm, name, frames):
     t = arm.animation_data.nla_tracks.new(); t.name = name; t.strips.new(name, 0, act); arm.animation_data.action = None; print('clip', name, len(frames))
 
 
-def reporter(arm, lib, clips, amp={}, serre=0):
-    """clips = ((nom dans la bibliothèque, nom chez nous), ...) ; serre = degrés pour rapprocher les pieds au repos ; rend l'ordre des os et les poses de repos"""
+def reporter(arm, lib, clips, amp={}, serre=0, bras=0):
+    """clips = ((nom dans la bibliothèque, nom chez nous), ...) ; serre, bras = degrés pour rapprocher les pieds au repos, les bras du corps ; rend l'ordre des os et les poses de repos"""
     ad = arm.data; names = [b.name for b in ad.bones]; before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=lib); new = [q for q in bpy.data.objects if q not in before]; S = {q.name.split('.')[0].replace('mixamorig:', ''): q for q in new}; emp = [q for q in new if q.animation_data]; sc = bpy.context.scene
 
     def solo(track):
@@ -49,6 +49,7 @@ def reporter(arm, lib, clips, amp={}, serre=0):
             for n in order:
                 b = ad.bones[n]; q = rot(S[n].matrix_world) @ SR[n].inverted() @ A[n] @ TR[n]
                 if serre and dst == 'Repos' and n[-3:] == 'Leg': q = Quaternion((0, 1, 0), math.radians(serre if n[0] == 'L' else -serre)) @ q
+                if bras and dst != 'Course' and n[-3:] == 'Arm': q = Quaternion((0, 1, 0), math.radians(bras if n[0] == 'L' else -bras)) @ q
                 if n in ('Neck', 'Head'): p = b.parent.name; q = (PM[p].to_quaternion() @ TR[p].inverted() @ TR[n]).slerp(q, .35)
                 B = PM[b.parent.name] @ rest[b.parent.name].inverted() @ rest[n] if b.parent else rest[n]; head = B.translation if b.parent else B.translation+Vector((0, 0, (hp[k]-tall)*ratio)); M = Matrix.Translation(head) @ q.to_matrix().to_4x4(); PM[n] = M; fr[n] = B.inverted() @ M
             F.append(fr)

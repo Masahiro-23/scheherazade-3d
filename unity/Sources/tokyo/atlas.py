@@ -33,8 +33,8 @@ def vsign(name, text, bg, fg, top=None, foot=None, w=150, h=640, em=.95, band=No
         else: center(d, (w/2, cy), c, font(s*.94), fg)
     d.rectangle((0, 0, w-1, h-1), outline=mix(hx(bg), (255, 255, 255), .35), width=6); put(name, im, em)
 VS = [('ラーメン', '#F6C62E', '#5A1408', '一番', '営業中', '#C22A1C'), ('寿司', '#F7F1E2', '#B3201C', '海鮮', '二階', '#1D3E72'), ('居酒屋', '#C4281E', '#FFF3D0', None, '3F', None), ('カラオケ', '#1BA59A', '#FFFFFF', '24H', '5F', '#0B5F60'),
-      ('焼き鳥', '#F2EBDD', '#23201E', None, '炭火', '#C22A1C'), ('珈琲', '#4A2C1C', '#F8E3B8', '喫茶', '2F', '#C98A3C'), ('歯科', '#EAF6F4', '#1F8F8A', None, '4F', '#1F8F8A'), ('麻雀', '#F0509A', '#FFFFFF', None, '6F', None),
-      ('本と文具', '#2B66B8', '#FFFFFF', None, '1F', None), ('うなぎ', '#EFE0B4', '#4B2A12', '老舗', None, '#7A2B18'), ('薬', '#FFFFFF', '#D2322A', 'くすり', '24H', '#D2322A'), ('占い', '#5D3B9A', '#FFE6A8', None, '3F', None), ('蕎麦', '#F4EEDC', '#2A2A33', None, '手打', '#2F4A6E'), ('お好み焼', '#E8542A', '#FFF6DA', None, None, None)]
+      ('焼き鳥', '#EFE3CC', '#23201E', None, '炭火', '#C22A1C'), ('珈琲', '#4A2C1C', '#F8E3B8', '喫茶', '2F', '#C98A3C'), ('歯科', '#DCEBE4', '#1F8F8A', None, '4F', '#1F8F8A'), ('麻雀', '#F0509A', '#FFFFFF', None, '6F', None),
+      ('本と文具', '#2B66B8', '#FFFFFF', None, '1F', None), ('うなぎ', '#EFE0B4', '#4B2A12', '老舗', None, '#7A2B18'), ('薬', '#F4EADA', '#D2322A', 'くすり', '24H', '#D2322A'), ('占い', '#5D3B9A', '#FFE6A8', None, '3F', None), ('蕎麦', '#EEE2C8', '#2A2A33', None, '手打', '#2F4A6E'), ('お好み焼', '#E8542A', '#FFF6DA', None, None, None)]
 for i, v in enumerate(VS): vsign(f'v{i}', v[0], v[1], v[2], v[3], v[4], band=v[5])
 # --- enseignes horizontales
 def hsign(name, text, bg, fg, w=760, h=190, em=.95, sub=None, serif=False, edge=None):
@@ -170,9 +170,9 @@ for nm, ch, bg in (('bambou', '竹', '#C9A46A'), ('sashimi', '', '#F4EDE2')):
         for x in range(0, 420, 21): d.rectangle((x, 0, x+18, 160), fill=mix(hx(bg), (80, 50, 20), R.random()*.25))
     put(nm, im, .15)
 # --- couleurs unies
-SW = dict(blanc='#EDEAE2', craie='#D9D6CC', noir='#1E1D24', gris='#7E7C86', grisf='#4E4D58', acier='#9AA0A6', vert='#2F6B52', vertf='#22483C', pont='#4F7068', pontf='#3A544F', jaune='#E8B93A', rouge='#B8302A', rougef='#7E2420', torii='#D2432A', bois='#7A4A2E', boisf='#4A2C1E', boisc='#C08A56', tatami='#B9AE78', pierre='#8C8A84', feuille='#3E6B3A', feuille2='#56864A', feuille3='#2C5232', caoutchouc='#26252A', chrome='#C6CACC', taxi='#E9A92C', voiture='#D8DADC', voiture2='#3C4658', voiture3='#7C2C2C', verre='#31405A', bleu='#2A4A86', creme='#EAD9B4', tour='#E2622E', nappe='#B9372C', poteau='#A7A29A', cable='#1B1A20', peinture='#E2DFD6', bordure='#A9A6A0', saumon='#F08A4A', thon='#D23A3A', riz='#FFFDF6', feu='#C8CDD2', plafond='#8E6A48')
+SW = dict(blanc='#EDEAE2', craie='#D9D6CC', noir='#1E1D24', gris='#7E7C86', grisf='#4E4D58', acier='#9AA0A6', vert='#2F6B52', vertf='#22483C', pont='#66897F', pontf='#456A62', jaune='#E8B93A', rouge='#B8302A', rougef='#7E2420', torii='#D2432A', bois='#7A4A2E', boisf='#4A2C1E', boisc='#C08A56', tatami='#B9AE78', pierre='#8C8A84', feuille='#3E6B3A', feuille2='#56864A', feuille3='#2C5232', caoutchouc='#26252A', chrome='#C6CACC', taxi='#E9A92C', voiture='#D8DADC', voiture2='#3C4658', voiture3='#7C2C2C', verre='#31405A', bleu='#2A4A86', creme='#EAD9B4', tour='#E2622E', nappe='#B9372C', poteau='#A7A29A', cable='#1B1A20', peinture='#E2DFD6', bordure='#A9A6A0', saumon='#F08A4A', thon='#D23A3A', riz='#FFFDF6', feu='#C8CDD2', plafond='#8E6A48')
 for k, c in SW.items(): put('c_'+k, Image.new('RGB', (30, 30), c), 0)
-for k, c, e in (('neon', '#FFF6DC', 1), ('phare', '#FFF4D0', 1), ('arriere', '#FF3A2A', 1), ('ampoule', '#FFD890', 1), ('tourlum', '#FF9A4A', .75), ('neonrose', '#FF6AB8', 1), ('neonbleu', '#6AD8FF', 1), ('guirlande', '#FFE08A', 1)): put('e_'+k, Image.new('RGB', (30, 30), c), e)
+for k, c, e in (('neon', '#FFF6DC', 1), ('phare', '#FFF4D0', 1), ('arriere', '#FF3A2A', 1), ('ampoule', '#FFD890', 1), ('tourlum', '#FFB65E', 1), ('tourf', '#EE5A2A', .6), ('neonrose', '#FF6AB8', 1), ('neonbleu', '#6AD8FF', 1), ('guirlande', '#FFE08A', 1)): put('e_'+k, Image.new('RGB', (30, 30), c), e)
 print('atlas rempli à', round(100*(shelf[1]+shelf[2])/N), '%')
 out = sys.argv[1]; A.putalpha(E); A.save(os.path.join(out, 'Tokyo-atlas.png')); json.dump(rects, open(os.path.join(out, 'atlas.json'), 'w'))
 # --- sols répétés et ciel
@@ -192,7 +192,7 @@ def bricks(n):
             for q in (0, n): d.rectangle((x+1+q, j*s+1, x+2*s-2+q, j*s+s-2), fill=c)
     return im
 tile('Tokyo-asphalte.png', 512, asphalt); tile('Tokyo-paves.png', 512, bricks)
-w, h = 2048, 1024; im = Image.new('RGB', (w, h)); d = ImageDraw.Draw(im); K = [(0, '#232B5A'), (.55, '#35406F'), (.78, '#4E5680'), (.87, '#746688'), (.93, '#B47C84'), (.975, '#EA9674'), (1, '#F6B27E')]
+w, h = 2048, 1024; im = Image.new('RGB', (w, h)); d = ImageDraw.Draw(im); K = [(0, '#252B4C'), (.55, '#383D60'), (.78, '#544F6E'), (.87, '#765F78'), (.93, '#A27278'), (.975, '#D98C70'), (1, '#F0AE80')]
 for y in range(h):
     t = y/(h-1); i = max(k for k in range(len(K)-1) if K[k][0] <= t); a, b = K[i], K[i+1]; d.line((0, y, w, y), fill=mix(hx(a[1]), hx(b[1]), (t-a[0])/(b[0]-a[0])))
 cl = Image.new('L', (w, h), 0); c = ImageDraw.Draw(cl); r = random.Random(8)

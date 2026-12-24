@@ -9,6 +9,7 @@ Shader "Scheherazade/Dessin"
         _Glow ("Lueur propre", Range(0,1)) = 0
         _InkWidth ("Contour (m)", Range(0,0.02)) = 0
         [Toggle(_ALPHATEST_ON)] _Decoupe ("Cils et mèches découpés", Float) = 0
+        _Portees ("Ombres reçues", Range(0,1)) = 1
         _Cutoff ("Seuil de découpe", Range(0,1)) = 0.5
     }
     SubShader
@@ -17,7 +18,7 @@ Shader "Scheherazade/Dessin"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor; half4 _Shade; half _Glow; float _InkWidth; half _Cutoff, _Decoupe;
+            float4 _BaseMap_ST; half4 _BaseColor; half4 _Shade; half _Glow; float _InkWidth; half _Cutoff, _Decoupe, _Portees;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         void Decouper (float2 uv)
@@ -50,8 +51,8 @@ Shader "Scheherazade/Dessin"
             half4 frag (V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 Decouper(i.uv); half3 n = normalize(i.n); if (!front) n = -n;
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w));
-                half lit = smoothstep(0.02, 0.16, dot(n, sun.direction)) * sun.shadowAttenuation;
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w)); half shadow = lerp(1, sun.shadowAttenuation, _Portees);
+                half lit = smoothstep(0.02, 0.16, dot(n, sun.direction)) * shadow;
                 half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
                 half sky = n.y * 0.5 + 0.5;                                  // les faces tournées vers le ciel restent plus claires à l'ombre
                 half3 dark = paint * _Shade.rgb * lerp(0.82, 1.12, sky);
@@ -59,7 +60,7 @@ Shader "Scheherazade/Dessin"
                 c = lerp(c, paint * 1.25, _Glow);
                 if (_BrumeCouleur.a > 0)                                     // le soir : la lumière vient des enseignes et des lampes autour
                 {
-                    half3 around = Sonde(i.w); half key = smoothstep(-0.05, 0.12, dot(n, sun.direction)) * lerp(0.6, 1, sun.shadowAttenuation);
+                    half3 around = Sonde(i.w); half key = smoothstep(-0.05, 0.12, dot(n, sun.direction)) * lerp(0.6, 1, shadow);
                     half rim = pow(1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.w))), 4);
                     half3 warm = paint * (around * 0.9 + half3(0.42, 0.42, 0.46)); c = lerp(warm * _Shade.rgb, warm, key) + around * rim * 0.25;
                     return half4(Brume(c, i.w), 1);

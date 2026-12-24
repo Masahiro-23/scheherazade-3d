@@ -120,10 +120,11 @@ namespace Scheherazade.EditorTools
         static Material City(string name, bool moving)
         {
             bool puddle = name == "flaque"; var m = Paint(name + (moving ? "-mobile" : ""), "Scheherazade/Ville", puddle ? null : Load<Texture2D>(Art + "Tokyo-" + name + ".png"));
-            m.SetFloat("_Mobile", moving ? 1 : 0); m.SetFloat("_EmitGain", name == "atlas" || name == "facades" ? 0.85f : 0);
+            m.SetFloat("_Mobile", moving ? 1 : 0); m.SetFloat("_EmitGain", name == "atlas" ? 0.7f : name == "facades" ? 0.8f : 0);
             m.SetColor("_Ambient", name == "facades" ? Linear(0.66f, 0.66f, 0.66f) : Linear(0.2f, 0.21f, 0.25f)); m.SetColor("_BaseColor", puddle ? Linear(0.05f, 0.055f, 0.08f) : Color.white);
             if (puddle || name == "asphalte")
             {
+                if (puddle) { m.SetFloat("_Fondu", 1); m.SetFloat("_Source", (float)BlendMode.SrcAlpha); m.SetFloat("_Dest", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_Profondeur", 0); m.renderQueue = 3000; }
                 m.EnableKeyword("_REFLET"); m.SetTexture("_Reflet", Load<Texture2D>(Art + "Tokyo-reflet.png")); m.SetFloat("_Wet", puddle ? 1 : 0.35f); m.SetFloat("_Blur", puddle ? 0 : 3.5f);
             }
             return m;
@@ -143,6 +144,7 @@ namespace Scheherazade.EditorTools
             var go = UnityEngine.Object.Instantiate(Load<GameObject>(Art + name + ".fbx")); go.name = "Corps"; go.transform.SetParent(parent, false);
             var skin = go.GetComponentInChildren<SkinnedMeshRenderer>(); bool hero = name == "Heros"; skin.updateWhenOffscreen = hero;
             var m = Paint(name, "Scheherazade/Dessin", Load<Texture2D>(Art + name + (hero ? ".jpg" : ".png"))); m.SetFloat("_InkWidth", ink); m.SetColor("_Shade", new Color(0.62f, 0.58f, 0.72f));
+            m.SetFloat("_Portees", hero ? 0.6f : 0);       // les ombres dures sur un visage de dessin animé font sale
             m.SetFloat("_Decoupe", hero ? 0 : 1); if (hero) m.DisableKeyword("_ALPHATEST_ON"); else m.EnableKeyword("_ALPHATEST_ON");
             skin.sharedMaterials = Enumerable.Repeat(m, skin.sharedMaterials.Length).ToArray(); if (go.GetComponent<Animator>() == null) go.AddComponent<Animator>(); return go;
         }
@@ -173,7 +175,7 @@ namespace Scheherazade.EditorTools
                 if (moving) models[r.name] = r.transform; else r.gameObject.isStatic = true;
             }
 
-            var hero = new GameObject("Héros"); hero.transform.position = new Vector3(-0.6f, 0.03f, -5.8f);
+            var hero = new GameObject("Héros"); hero.transform.position = new Vector3(-0.68f, 0.03f, -5.5f);
             var body = hero.AddComponent<CharacterController>(); body.height = 1.72f; body.radius = 0.25f; body.center = new Vector3(0, 0.88f, 0); body.stepOffset = 0.32f; body.skinWidth = 0.02f; body.slopeLimit = 50;
             hero.layer = 2;                                           // Ignore Raycast : ni la caméra ni les pieds ne touchent le héros
             var control = hero.AddComponent<HeroController>();
@@ -182,11 +184,11 @@ namespace Scheherazade.EditorTools
 
             var camera = new GameObject("Caméra") { tag = "MainCamera" }.AddComponent<Camera>(); camera.gameObject.AddComponent<AudioListener>();
             camera.fieldOfView = 45; camera.nearClipPlane = 0.1f; camera.farClipPlane = 700; camera.clearFlags = CameraClearFlags.Skybox; camera.allowHDR = true; camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-            camera.transform.position = new Vector3(-0.78f, 1.85f, -9.1f); camera.transform.LookAt(new Vector3(-0.6f, 0.98f, 0));
+            camera.transform.position = new Vector3(-0.78f, 1.66f, -9.2f); camera.transform.LookAt(new Vector3(-0.6f, 0.68f, 0));
             var hud = new GameObject("Interface").AddComponent<Hud>(); hud.hero = anim; hud.transformCam = camera.transform;
             hud.map = Load<Texture2D>(Art + "Tokyo-carte.png"); Texture2D Icon(string n) { return Load<Texture2D>(Art + "icone-" + n + ".png"); }
             hud.talkIcon = Icon("parler"); hud.jumpIcon = Icon("saut"); hud.runIcon = Icon("course"); hud.exitIcon = Icon("sortir"); hud.arrowIcon = Icon("fleche"); hud.ringIcon = Icon("anneau");
-            var view = camera.gameObject.AddComponent<FollowCamera>(); view.hud = hud; view.hero = control;
+            var view = camera.gameObject.AddComponent<FollowCamera>(); view.hud = hud; view.hero = control; view.rooms = new[] { new Bounds(new Vector3(-11.1f, 1.5f, 21), new Vector3(7, 4, 7.8f)) };
             control.hud = hud; control.cam = camera.transform;
 
             // Halo des enseignes.
@@ -214,12 +216,15 @@ namespace Scheherazade.EditorTools
                 var solid = go.AddComponent<CapsuleCollider>(); solid.height = cast[who].taille; solid.radius = 0.22f; solid.center = Vector3.up * cast[who].taille / 2; return p;
             }
             Vector3 V(float x, float z) { return new Vector3(x, 0.15f, z); }
-            Someone("Homme1", "Passant chemise claire", V(-5.2f, 7.6f), 165, false);
-            Someone("Homme2", "Passant sweat", V(-5.5f, 12), 0, false, V(-5.5f, 12), V(-5.5f, 25), V(-5.5f, 8.2f));
-            Someone("Femme1", "Passante pull rose", V(-5.9f, 14), 180, false, V(-5.9f, 14), V(-5.9f, 8.6f), V(-5.6f, 24.5f));
-            Someone("Femme2", "Passante jupe bleue", V(5.5f, 22), 180, false, V(5.5f, 22), V(5.5f, 8), V(5.5f, 24));
+            Someone("Homme1", "Passant chemise claire", V(-6.4f, 7.9f), 150, false);
+            Someone("Homme2", "Passant sweat", V(-5.5f, 12), 0, false, V(-5.5f, 12), V(-5.5f, 19.5f), V(-5.5f, 8.2f));
+            Someone("Femme1", "Passante pull rose", V(-5.9f, 14), 180, false, V(-5.9f, 14), V(-5.9f, 8.6f), V(-5.7f, 19));
+            Someone("Femme2", "Passante jupe bleue", V(5.5f, 18), 180, false, V(5.5f, 18), V(5.5f, 8), V(5.5f, 20.5f));
             Someone("Homme3", "Passant chemise bleue", V(6.3f, 7.9f), -90, true, V(5.6f, 7.9f), V(-5.6f, 7.7f));
             Someone("Femme1", "Cliente de la supérette", V(9.2f, 7.7f), 20, false); Someone("Homme2", "Client de la supérette", V(10, 8), -60, false);
+
+            Someone("Homme3", "Passant au distributeur", V(-6.4f, 10.6f), -80, false); Someone("Femme2", "Passante devant le café", V(-6.5f, 26.5f), 120, false);
+            Someone("Homme1", "Passant en face", V(5.9f, 10.5f), 180, false, V(5.9f, 10.5f), V(5.9f, 20), V(5.9f, 7.8f)); Someone("Femme1", "Passante au feu", V(5.1f, 8.1f), -120, false);
 
             void Talker(string who, string label, Vector3 at, float yaw, ConversationRequest request, float reach)
             {
@@ -232,7 +237,7 @@ namespace Scheherazade.EditorTools
                 situation = "jp-sushi", character = "yuki", displayName = "Yuki", language = "jp", goal = "Commander des sushis au comptoir, en japonais.",
                 missions = new[] { "Saluer Yuki (konbanwa)", "Demander ce qu’elle conseille (osusume wa ?)", "Commander deux sushis (… o kudasai)", "Demander l’addition (o-kaikei)" },
                 greeting = "いらっしゃいませ！何になさいますか？", translation = "(Bienvenue ! Que désirez-vous ?)"
-            }, 3.6f);
+            }, 4.2f);
             Talker("Artisan", "Ancien Artisan", V(6.0f, -3.5f), -110, new ConversationRequest
             {
                 situation = "jp-artisan", character = "artisan", displayName = "Ancien Artisan", language = "jp", goal = "Trouver où aller manger ce soir.",
@@ -249,7 +254,8 @@ namespace Scheherazade.EditorTools
         {
             EditorSceneManager.OpenScene(ScenePath); Directory.CreateDirectory("Captures"); UnityEngine.Object.FindAnyObjectByType<Ambiance>().Apply();
             var cam = Camera.main; var hero = GameObject.Find("Héros").transform; var anim = hero.GetComponentInChildren<HeroAnimator>();
-            foreach (var p in UnityEngine.Object.FindObjectsByType<Passer>(FindObjectsSortMode.None)) (p.route.Length > 1 ? p.walk : p.idle).SampleAnimation(p.gameObject, p.route.Length > 1 ? 0.2f + Mathf.Abs(p.mover.position.x) % 0.5f : 0);
+            foreach (var p in UnityEngine.Object.FindObjectsByType<Passer>()) (p.route.Length > 1 ? p.walk : p.idle).SampleAnimation(p.gameObject, p.route.Length > 1 ? 0.2f + Mathf.Abs(p.mover.position.x) % 0.5f : 0);
+            foreach (var s in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>()) s.forceMatrixRecalculationPerRender = true;
             void View(string name, Vector3 at, float yaw, AnimationClip clip, float phase, Vector3 eye, Vector3 target, float fov = 45)
             {
                 hero.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0)); clip.SampleAnimation(anim.gameObject, phase * clip.length);
@@ -258,11 +264,11 @@ namespace Scheherazade.EditorTools
                 RenderTexture.active = rt; var t = new Texture2D(1920, 1080, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); t.Apply();
                 File.WriteAllBytes("Captures/" + name + ".png", t.EncodeToPNG()); cam.targetTexture = null; RenderTexture.active = null;
             }
-            View("1-video", new Vector3(-0.6f, 0, -5.8f), 0, anim.walk, 0.7f, new Vector3(-0.78f, 1.85f, -9.1f), new Vector3(-0.6f, 0.98f, 0));
+            View("1-video", new Vector3(-0.68f, 0, -5.5f), 0, anim.walk, 0.7f, new Vector3(-0.78f, 1.66f, -9.2f), new Vector3(-0.6f, 0.68f, 0));
             View("2-bar", new Vector3(-9.6f, 0.15f, 20.8f), -90, anim.idle, 0, new Vector3(-7.9f, 1.75f, 21.5f), new Vector3(-13, 1.25f, 20.4f), 52);
             View("3-yuki", new Vector3(-9.6f, 0.15f, 20.8f), -90, anim.idle, 0, new Vector3(-11.4f, 1.62f, 20.5f), new Vector3(-12.75f, 1.5f, 20.85f), 30);
             View("4-artisan", new Vector3(2.6f, 0, -5), 70, anim.idle, 0, new Vector3(-0.6f, 1.9f, -6.8f), new Vector3(6, 1.2f, -3.4f));
-            View("5-passerelle", new Vector3(0, 5.2f, 40.6f), 180, anim.idle, 0, new Vector3(0.7f, 7.2f, 44), new Vector3(0, 4.6f, 30));
+            View("5-passerelle", new Vector3(0, 5.2f, 30.8f), 180, anim.idle, 0, new Vector3(0.7f, 7.2f, 34.2f), new Vector3(0, 4.6f, 20));
             View("6-saut", new Vector3(-0.4f, 0.8f, 2), 20, anim.jump, 0.55f, new Vector3(-3.4f, 1.6f, -0.6f), new Vector3(0, 1.4f, 3));
             View("7-face", new Vector3(-0.6f, 0, -5.8f), 180, anim.idle, 0, new Vector3(-0.2f, 1.5f, -8.2f), new Vector3(-0.6f, 1.0f, -5.8f));
             Debug.Log("TOKYO: captures faites");

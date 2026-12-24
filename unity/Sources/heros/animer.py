@@ -66,7 +66,7 @@ for f in bm.faces:                                             # éclats laissé
 print('éclats retirés', len(drop)); bmesh.ops.delete(bm, geom=drop, context='FACES'); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=60); bm.to_mesh(me); bm.free()
 o.parent = arm; o.modifiers.new('Armature', 'ARMATURE').object = arm; o.modifiers['Armature'].show_viewport = False
 # animations : capture de mouvement libre, reportée os par os
-order, rest = reporter(arm, lib, (('idle', 'Repos'), ('walk', 'Marche'), ('run', 'Course')), dict(Course=dict(LeftUpLeg=1.4, RightUpLeg=1.4, LeftLeg=1.15, RightLeg=1.15, LeftArm=1.15, RightArm=1.15))); sc = bpy.context.scene
+order, rest = reporter(arm, lib, (('idle', 'Repos'), ('walk', 'Marche'), ('run', 'Course')), dict(Course=dict(LeftUpLeg=1.4, RightUpLeg=1.4, LeftLeg=1.15, RightLeg=1.15, LeftArm=1.15, RightArm=1.15)), serre=4, bras=6); sc = bpy.context.scene
 # saut : appel, genou levé, réception. Angles en degrés autour de l'axe gauche-droite (positif = vers l'avant)
 KEY = [(0, dict(z=-.07, LU=22, LL=-40, RU=28, RL=-48, S=12, LA=-28, RA=-28, F=14)), (.09, dict(z=0, LU=-8, LL=-6, RU=34, RL=-40, S=2, LA=30, RA=12, F=-28)), (.28, dict(z=.02, LU=-16, LL=-34, RU=62, RL=-72, S=6, LA=48, RA=-26, F=-20)), (.48, dict(z=0, LU=14, LL=-26, RU=34, RL=-34, S=8, LA=26, RA=6, F=-4)), (.72, dict(z=0, LU=20, LL=-24, RU=24, RL=-28, S=10, LA=10, RA=4, F=4))]
 idle0 = None; arm.animation_data.nla_tracks['Repos'].is_solo = True; sc.frame_set(0); idle0 = {n: arm.pose.bones[n].matrix_basis.copy() for n in order}; arm.animation_data.nla_tracks['Repos'].is_solo = False; F = []; FPS = 24; sc.render.fps = FPS

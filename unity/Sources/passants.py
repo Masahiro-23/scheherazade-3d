@@ -16,7 +16,9 @@ mix = lambda a, b, k: a*(1-k[..., None])+b*k[..., None]
 # Chaque habit rend la couleur voulue en un point du modèle (x, y vers l'arrière, z), sachant sa clarté d'origine l.
 def kimono(p, l):
     x, y, z = np.moveaxis(p, -1, 0); c = np.broadcast_to(INDIGO, p.shape).copy(); ax = np.abs(x)
-    c = mix(c, CREME, ((y < .0) & (ax < .012+np.clip(1.40-z, 0, .2)*0+.055*st(z, 1.18, 1.36)) & (z > 1.17) & (ax > .055*st(z, 1.18, 1.36)-.012))*1.)            # col croisé
+    v = .062*np.clip((z-1.25)/.12, 0, 1.1); front = st(-y, -.02, .0)*st(z, 1.22, 1.235)
+    c = mix(c, CREME, front*(1-st(ax, v+.013, v+.017))); c = mix(c, BLANC, front*(1-st(ax, v-.004, v)))            # col croisé, linge blanc dessous
+    c = mix(c, hx('f6dccf'), np.maximum(front*(1-st(ax, v-.022, v-.018)), st(z, 1.375, 1.385)*(1-st(ax, .085, .095))))            # la peau du cou
     c = mix(c, BLANC, ((y < .02) & (ax < .125+.03*st(z, .98, .6)) & (z > .58) & (z < 1.02))*1.); return mix(c, ROUGE, ((z > .985) & (z < 1.065) & (ax < .2))*1.)
 def samue(p, l):
     x, y, z = np.moveaxis(p, -1, 0); c = np.broadcast_to(INDIGO*1.15, p.shape).copy(); ax = np.abs(x)

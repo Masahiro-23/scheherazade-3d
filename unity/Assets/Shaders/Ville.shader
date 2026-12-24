@@ -13,6 +13,10 @@ Shader "Scheherazade/Ville"
         _Wet ("Reflet", Range(0,1)) = 0
         _Blur ("Flou du reflet", Range(0,6)) = 0
         _Mobile ("Objet qui bouge", Float) = 0
+        _Fondu ("Bord fondu (flaques)", Float) = 0
+        [HideInInspector] _Source ("", Float) = 1
+        [HideInInspector] _Dest ("", Float) = 0
+        [HideInInspector] _Profondeur ("", Float) = 1
         _Cutoff ("Cutoff", Float) = 0.5
     }
     SubShader
@@ -21,13 +25,13 @@ Shader "Scheherazade/Ville"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor; half4 _Ambient; half _LightGain, _EmitGain, _Wet, _Blur, _Mobile, _Cutoff;
+            float4 _BaseMap_ST; half4 _BaseColor; half4 _Ambient; half _LightGain, _EmitGain, _Wet, _Blur, _Mobile, _Fondu, _Cutoff;
         CBUFFER_END
         ENDHLSL
 
         Pass
         {
-            Name "Ville" Tags { "LightMode"="UniversalForward" } Cull Back
+            Name "Ville" Tags { "LightMode"="UniversalForward" } Cull Back Blend [_Source] [_Dest] ZWrite [_Profondeur]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -48,7 +52,7 @@ Shader "Scheherazade/Ville"
             half4 frag (V i) : SV_Target
             {
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uvg.xy) * half4(_BaseColor.rgb, 1);
-                half shade = lerp(0.5, 1, MainLightRealtimeShadow(TransformWorldToShadowCoord(i.w)));
+                half shade = lerp(0.3, 1, MainLightRealtimeShadow(TransformWorldToShadowCoord(i.w)));
                 half3 c = t.rgb * i.light * shade;
                 #ifdef _REFLET
                 half3 view = normalize(i.w - _WorldSpaceCameraPos), r = reflect(view, half3(0, 1, 0));
@@ -59,7 +63,7 @@ Shader "Scheherazade/Ville"
                 c = lerp(c, mirror, saturate(_Wet * (fresnel * 1.6 + 0.12)) * lerp(0.75, 1, t.g));
                 #endif
                 c += t.rgb * t.a * i.uvg.z * _EmitGain;
-                return half4(Brume(c, i.w), 1);
+                return half4(Brume(c, i.w), lerp(1, smoothstep(0, 1, i.uvg.x), _Fondu));
             }
             ENDHLSL
         }
