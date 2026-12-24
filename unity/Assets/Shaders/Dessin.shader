@@ -30,6 +30,7 @@ Shader "Scheherazade/Dessin"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Soir.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; };
             struct V { float4 p : SV_POSITION; float3 w : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
@@ -48,6 +49,13 @@ Shader "Scheherazade/Dessin"
                 half3 dark = paint * _Shade.rgb * lerp(0.82, 1.12, sky);
                 half3 c = lerp(dark, paint * sun.color, lit);
                 c = lerp(c, paint * 1.25, _Glow);
+                if (_BrumeCouleur.a > 0)                                     // le soir : la lumière vient des enseignes et des lampes autour
+                {
+                    half3 around = Sonde(i.w); half key = smoothstep(-0.05, 0.12, dot(n, sun.direction)) * lerp(0.6, 1, sun.shadowAttenuation);
+                    half rim = pow(1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.w))), 4);
+                    half3 warm = paint * (around * 0.9 + half3(0.42, 0.42, 0.46)); c = lerp(warm * _Shade.rgb, warm, key) + around * rim * 0.25;
+                    return half4(Brume(c, i.w), 1);
+                }
                 return half4(MixFog(c, i.fog), 1);
             }
             ENDHLSL

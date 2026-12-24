@@ -8,7 +8,7 @@ namespace Scheherazade
     [RequireComponent(typeof(Animator))]
     public class HeroAnimator : MonoBehaviour
     {
-        public AnimationClip idle, walk, run;
+        public AnimationClip idle, walk, run, jump;
         public HeroController hero;
         public LayerMask ground = 1;
         public float ankleHeight = 0.099f;
@@ -26,15 +26,15 @@ namespace Scheherazade
         readonly GaitSolver gait = new GaitSolver();
         readonly Leg[] legs = { new Leg(), new Leg() };
         PlayableGraph graph; AnimationMixerPlayable mixer; AnimationClipPlayable[] clips;
-        float idleTime, i, w, r;
+        float idleTime, i, w, r, air;
 
         void OnEnable()
         {
             var animator = GetComponent<Animator>(); animator.applyRootMotion = false;
             graph = PlayableGraph.Create("Voyageur"); graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            mixer = AnimationMixerPlayable.Create(graph, 3);
-            clips = new[] { AnimationClipPlayable.Create(graph, idle), AnimationClipPlayable.Create(graph, walk), AnimationClipPlayable.Create(graph, run) };
-            for (int k = 0; k < 3; k++) { clips[k].SetSpeed(0); graph.Connect(clips[k], 0, mixer, k); }
+            mixer = AnimationMixerPlayable.Create(graph, 4);
+            clips = new[] { AnimationClipPlayable.Create(graph, idle), AnimationClipPlayable.Create(graph, walk), AnimationClipPlayable.Create(graph, run), AnimationClipPlayable.Create(graph, jump != null ? jump : run) };
+            for (int k = 0; k < 4; k++) { clips[k].SetSpeed(0); graph.Connect(clips[k], 0, mixer, k); }
             AnimationPlayableOutput.Create(graph, "Voyageur", animator).SetSourcePlayable(mixer);
             mixer.SetInputWeight(0, 1); graph.Play();
             Bind(legs[0], "Left"); Bind(legs[1], "Right");
@@ -59,8 +59,11 @@ namespace Scheherazade
             // Fondu court entre les allures : les poids ne sautent jamais d'une image à l'autre.
             float k = 1 - Mathf.Exp(-dt / 0.07f);
             i = Mathf.Lerp(i, gait.Idle, k); w = Mathf.Lerp(w, gait.Walk, k); r = Mathf.Lerp(r, gait.Run, k);
-            float sum = Mathf.Max(i + w + r, 1e-4f);
-            mixer.SetInputWeight(0, i / sum); mixer.SetInputWeight(1, w / sum); mixer.SetInputWeight(2, r / sum);
+            air = Mathf.MoveTowards(air, hero.Airborne > 0 ? 1 : 0, dt / (hero.Airborne > 0 ? 0.09f : 0.14f));
+            float sum = Mathf.Max(i + w + r, 1e-4f) / (1 - air + 1e-5f);
+            mixer.SetInputWeight(0, i / sum); mixer.SetInputWeight(1, w / sum); mixer.SetInputWeight(2, r / sum); mixer.SetInputWeight(3, air);
+            // Clip de saut : appel, montée, chute. Sans clip, une foulée de course suspendue.
+            clips[3].SetTime(jump != null ? Mathf.Min(hero.Airborne, jump.length * 0.98f) : run.length * 0.12f);
             clips[0].SetTime(Mathf.Repeat(idleTime, idle.length));
             clips[1].SetTime(gait.Phase * walk.length); clips[2].SetTime(gait.RunPhase * run.length);
         }
@@ -76,6 +79,7 @@ namespace Scheherazade
                 Vector3 want = leg.foot.position; Quaternion footRotation = leg.foot.rotation;
                 float floor = transform.position.y;
                 if (Physics.Raycast(new Vector3(want.x, floor + 0.45f, want.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) floor = hit.point.y;
+                if (air > 0.01f) { leg.hold.Release(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
                 Vector3 target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
                 TwoBone(leg, target, transform.forward);
                 leg.foot.rotation = footRotation;

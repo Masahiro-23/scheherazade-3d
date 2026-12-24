@@ -8,14 +8,17 @@ namespace Scheherazade
     {
         public Hud hud;
         public Transform cam;
-        public float acceleration = 6f, braking = 9f, turnTime = 0.13f;
+        public float acceleration = 6f, braking = 9f, turnTime = 0.13f, jumpHeight = 0.95f, gravity = 17;
+        public Vector3 home = new Vector3(0, 0.05f, 3); public float homeYaw;
 
         /// Vitesse réelle au sol : si un mur nous arrête, elle tombe à zéro et les jambes aussi.
         public float Speed { get; private set; }
         public bool Frozen;
+        /// En l'air : 0 au sol, puis temps écoulé depuis l'appel.
+        public float Airborne { get; private set; }
 
         CharacterController body;
-        float wanted, heading, turnVelocity, fall;
+        float wanted, heading, turnVelocity, fall, coyote, asked = 9;
 
         void Awake() { body = GetComponent<CharacterController>(); heading = transform.eulerAngles.y; }
 
@@ -50,14 +53,19 @@ namespace Scheherazade
             }
             wanted = Mathf.MoveTowards(wanted, target, (target > wanted ? acceleration : braking) * dt);
             transform.rotation = Quaternion.Euler(0, heading, 0);
-            fall = body.isGrounded ? -1 : fall - 9.81f * dt;
+            // Saut : on accepte l'appui un court instant avant de toucher le sol ou après l'avoir quitté.
+            coyote = body.isGrounded ? 0 : coyote + dt; asked = !Frozen && hud != null && hud.TakeJump() ? 0 : asked + dt;
+            if (body.isGrounded && fall < 0) fall = -4; else fall -= gravity * dt;      // -4 : on reste collé aux marches en descendant
+            if (asked < 0.14f && coyote < 0.12f) { fall = Mathf.Sqrt(2 * gravity * jumpHeight); asked = coyote = 9; Airborne = 0.001f; }
+            if ((body.collisionFlags & CollisionFlags.Above) != 0 && fall > 0) fall = 0;
             Vector3 before = transform.position;
             body.Move((transform.forward * wanted + Vector3.up * fall) * dt);
+            if (body.isGrounded && fall <= 0) { Airborne = 0; coyote = 0; } else if (Airborne > 0 || coyote > 0.15f) Airborne += dt;
             Vector3 moved = transform.position - before; moved.y = 0;
             float real = moved.magnitude / dt;
             wanted = Mathf.Min(wanted, real + 1.2f);
             Speed = Mathf.Min(real, GaitSolver.RunSpeed * 1.05f);
-            if (transform.position.y < -5) Place(new Vector3(0, 0.05f, 3), 0);
+            if (transform.position.y < -5) Place(home, homeYaw);
         }
     }
 }
