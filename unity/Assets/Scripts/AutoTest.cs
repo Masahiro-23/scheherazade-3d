@@ -48,8 +48,8 @@ namespace Scheherazade
         /// Le héros vu de côté au milieu de l'escalier : on y contrôle les bottes sur les marches.
         void Profile()
         {
-            var side = new GameObject("Profil").AddComponent<Camera>(); side.CopyFrom(Camera.main); side.fieldOfView = 40;
-            Vector3 p = hero.transform.position; side.transform.position = p + new Vector3(2.6f, 1, 0); side.transform.LookAt(p + Vector3.up * 0.7f);
+            var side = new GameObject("Profil").AddComponent<Camera>(); side.CopyFrom(Camera.main); side.fieldOfView = 75;
+            Vector3 p = hero.transform.position; side.transform.position = p + new Vector3(1.35f, 0.8f, 0); side.transform.LookAt(p + Vector3.up * 0.75f);
             hud.Photo(side, "Captures/essai-profil-escalier.png"); Destroy(side.gameObject);
         }
 

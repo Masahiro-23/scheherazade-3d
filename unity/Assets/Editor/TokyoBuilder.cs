@@ -228,7 +228,7 @@ namespace Scheherazade.EditorTools
             Someone("Homme2", "Passant sweat", V(-6.5f, 12), 0, false, V(-6.5f, 12), V(-6.6f, 18.3f), V(-6.5f, 10));
             Someone("Femme1", "Passante pull rose", V(-6.6f, 14.5f), 180, false, V(-6.6f, 14.5f), V(-6.4f, 11.4f), V(-6.6f, 17.6f));
             Someone("Femme2", "Passante jupe bleue", V(5.5f, 18), 180, false, V(5.5f, 18), V(5.5f, 8), V(5.5f, 20.5f));
-            Someone("Homme3", "Passant chemise bleue", V(6.3f, 7.9f), -90, true, V(5.6f, 7.9f), V(-5.6f, 7.7f));
+            Someone("Homme3", "Passant chemise bleue", V(6.3f, 7.9f), -90, true, V(5.6f, 7.9f), V(-8.6f, 7.6f));
             Someone("Femme1", "Cliente de la supérette", V(9.2f, 7.7f), 20, false); Someone("Homme2", "Client de la supérette", V(10, 8), -60, false);
 
             Someone("Homme3", "Passant devant la supérette", V(6.5f, 13.2f), 70, false); Someone("Femme2", "Passante devant le café", V(-6.5f, 26.5f), 120, false);

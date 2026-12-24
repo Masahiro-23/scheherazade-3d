@@ -123,8 +123,10 @@ namespace Scheherazade
             float ab = Vector3.Distance(a, b), bc = Vector3.Distance(b, c);
             Vector3 dir = target - a; float reach = Mathf.Clamp(dir.magnitude, 0.05f, (ab + bc) * 0.999f);
             dir.Normalize();
-            Vector3 pole = Vector3.ProjectOnPlane(b - a, dir);
-            if (pole.sqrMagnitude < 1e-5f) pole = Vector3.ProjectOnPlane(forward, dir);
+            // Le genou garde le côté qu'il a dans l'animation, tourné avec la jambe : levée haut, elle ne se plie pas à l'envers.
+            Vector3 before = (c - a).normalized, pole = Vector3.ProjectOnPlane(b - a, before), ahead = Vector3.ProjectOnPlane(forward, before);
+            if (pole.sqrMagnitude < 1e-5f || Vector3.Dot(pole, ahead) < 0) pole = ahead;
+            pole = Vector3.ProjectOnPlane(Quaternion.FromToRotation(before, dir) * pole, dir);
             pole.Normalize();
             float cos = Mathf.Clamp((ab * ab + reach * reach - bc * bc) / (2 * ab * reach), -1, 1);
             Vector3 knee = a + dir * (ab * cos) + pole * (ab * Mathf.Sqrt(1 - cos * cos));
