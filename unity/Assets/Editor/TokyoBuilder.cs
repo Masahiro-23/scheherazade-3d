@@ -42,6 +42,9 @@ namespace Scheherazade.EditorTools
             t.textureType = TextureImporterType.Default; t.alphaIsTransparency = false; t.anisoLevel = 4; t.maxTextureSize = 2048; t.textureCompression = TextureImporterCompression.CompressedHQ;
             if (n == "Tokyo-facades" || n == "Tokyo-atlas" || n == "Heros") { t.maxTextureSize = 4096; t.anisoLevel = 8; }
             if (n == "Tokyo-asphalte" || n == "Tokyo-paves") t.anisoLevel = 8;
+            // Navigateur : ASTC, lu par le S24 et le Mac M1, plus léger à télécharger.
+            bool raw = n == "Tokyo-sondes" || n == "Tokyo-ciel" || n == "Tokyo-carte" || n.StartsWith("icone-");
+            if (!raw) t.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "WebGL", overridden = true, maxTextureSize = t.maxTextureSize, format = TextureImporterFormat.ASTC_6x6, compressionQuality = 50 });
             if (n == "Tokyo-sondes") { t.sRGBTexture = false; t.mipmapEnabled = false; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.textureCompression = TextureImporterCompression.Uncompressed; }
             if (n == "Tokyo-ciel") { t.mipmapEnabled = false; t.wrapMode = TextureWrapMode.Clamp; t.textureCompression = TextureImporterCompression.Uncompressed; }
             if (n == "Tokyo-reflet") { t.wrapModeV = TextureWrapMode.Clamp; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 1; }
@@ -194,7 +197,7 @@ namespace Scheherazade.EditorTools
             camera.fieldOfView = 45; camera.nearClipPlane = 0.1f; camera.farClipPlane = 700; camera.clearFlags = CameraClearFlags.Skybox; camera.allowHDR = true; camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             camera.transform.position = new Vector3(-0.78f, 1.66f, -9.2f); camera.transform.LookAt(new Vector3(-0.6f, 0.68f, 0));
             var hud = new GameObject("Interface").AddComponent<Hud>(); hud.hero = anim; hud.transformCam = camera.transform;
-            hud.map = Load<Texture2D>(Art + "Tokyo-carte.png"); Texture2D Icon(string n) { return Load<Texture2D>(Art + "icone-" + n + ".png"); }
+            hud.police = Load<Font>(Art + "Police.otf"); hud.map = Load<Texture2D>(Art + "Tokyo-carte.png"); Texture2D Icon(string n) { return Load<Texture2D>(Art + "icone-" + n + ".png"); }
             hud.talkIcon = Icon("parler"); hud.jumpIcon = Icon("saut"); hud.runIcon = Icon("course"); hud.exitIcon = Icon("sortir"); hud.arrowIcon = Icon("fleche"); hud.ringIcon = Icon("anneau");
             var view = camera.gameObject.AddComponent<FollowCamera>(); view.hud = hud; view.hero = control; view.rooms = new[] { new Bounds(new Vector3(-11.1f, 1.5f, 21), new Vector3(7, 4, 7.8f)) };
             control.hud = hud; control.cam = camera.transform;
@@ -289,6 +292,17 @@ namespace Scheherazade.EditorTools
             var hud = UnityEngine.Object.FindAnyObjectByType<Hud>(); var test = new GameObject("Essai").AddComponent<AutoTest>(); test.hud = hud; test.anim = hud.hero; test.hero = hud.hero.hero;
             EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             EditorApplication.EnterPlaymode();
+        }
+
+        /// Version navigateur, servie par Web/index.html. Sans compression : l'hébergement s'en charge.
+        public static void Web()
+        {
+            Directory.CreateDirectory("Build"); PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled; PlayerSettings.WebGL.nameFilesAsHashes = false; PlayerSettings.WebGL.dataCaching = false;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.None; PlayerSettings.WebGL.template = "APPLICATION:Minimal"; PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Medium);
+            EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, target = BuildTarget.WebGL, locationPathName = "Build/jeu", options = BuildOptions.None });
+            Debug.Log("TOKYO: version navigateur " + report.summary.result + " " + report.summary.totalSize / 1048576 + " Mo");
+            if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
         /// Appli Mac à double-cliquer, pour jouer sans ouvrir Unity.

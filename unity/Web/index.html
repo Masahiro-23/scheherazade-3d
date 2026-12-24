@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Scheherazade Tokyo</title>
+<meta name="claude:search" content="Jeu 3D jouable dans le navigateur : une rue de Tokyo le soir, dessinée comme un anime. On marche avec un joystick, on saute, on monte sur une passerelle et on entre dans un bar à sushis pour parler japonais.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#1b1424;color:#fff3dc;font:17px/1.5 system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;background:#1b1424}
+#porte{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:linear-gradient(#3a2a5c,#d0694f 70%,#1b1424)}
+h1{margin:0;font-size:36px;line-height:1.1}p{margin:0;max-width:34em}
+button{font:600 20px system-ui,sans-serif;padding:14px 36px;border:0;border-radius:999px;background:#fff3dc;color:#2a1a2e;min-height:52px;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd36b;outline-offset:3px}
+progress{width:min(320px,70vw);height:12px;accent-color:#ffd36b}
+#tourne{display:none;position:fixed;inset:auto 0 24px;text-align:center;font-size:16px;text-shadow:0 1px 4px #000;pointer-events:none}
+@media(orientation:portrait) and (pointer:coarse){#tourne{display:block}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="porte">
+  <h1>Scheherazade Tokyo</h1>
+  <p id="mot">Le jeu pèse environ <span id="poids">…</span> Mo. Mieux vaut être en Wi-Fi.</p>
+  <button id="jouer">Jouer</button>
+  <progress id="barre" max="1" value="0" hidden></progress>
+</div>
+<div id="tourne">Tourne ton téléphone à l'horizontale.</div>
+<script>
+{
+  const $ = id => document.getElementById(id), vrai = window.fetch.bind(window), dossier = 'Build/';
+  const liste = vrai('fichiers.json').then(r => r.json());
+  liste.then(l => { $('poids').textContent = Math.round(l.total / 1048576); }).catch(() => { $('mot').textContent = "Les fichiers du jeu ne répondent pas."; });
+
+  // Les gros fichiers sont coupés en morceaux : on les recolle à la volée quand Unity les demande.
+  function recolle(morceaux, type) {
+    let i = 0, lecteur = null;
+    return new Response(new ReadableStream({
+      async pull(sortie) {
+        for (;;) {
+          if (!lecteur) {
+            if (i >= morceaux.length) { sortie.close(); return; }
+            const r = await vrai(dossier + morceaux[i++]); if (!r.ok) throw new Error('fichier absent (' + r.status + ')'); lecteur = r.body.getReader();
+          }
+          const { done, value } = await lecteur.read();
+          if (done) { lecteur = null; continue; }
+          sortie.enqueue(value); return;
+        }
+      }
+    }), { headers: { 'Content-Type': type } });
+  }
+
+  function rate(e) { $('porte').hidden = false; $('barre').hidden = true; $('mot').textContent = "Le jeu n'a pas démarré : " + (e && e.message || e); $('jouer').hidden = true; }
+
+  $('jouer').onclick = async () => {
+    $('jouer').hidden = true; $('barre').hidden = false; $('mot').textContent = 'Chargement de la rue…';
+    if (matchMedia('(pointer:coarse)').matches) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) { /* le jeu marche aussi sans plein écran */ }
+    try {
+      const l = await liste;
+      window.fetch = (u, o) => { const n = String(u && u.url || u); return n.includes('jeu.data') ? Promise.resolve(recolle(l.data, 'application/octet-stream')) : n.includes('jeu.wasm') ? Promise.resolve(recolle(l.wasm, 'application/wasm')) : vrai(u, o); };
+      await new Promise((ok, non) => { const s = document.createElement('script'); s.src = dossier + 'jeu.loader.js'; s.onload = ok; s.onerror = () => non(new Error('chargeur absent')); document.body.append(s); });
+      await createUnityInstance($('unity-canvas'), {
+        dataUrl: dossier + 'jeu.data', frameworkUrl: dossier + 'jeu.framework.js', codeUrl: dossier + 'jeu.wasm',
+        companyName: 'Scheherazade', productName: 'Scheherazade Tokyo', productVersion: '0.2',
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), cacheControl: () => 'no-store'
+      }, p => { $('barre').value = p; });
+      $('porte').hidden = true; $('unity-canvas').focus();
+    } catch (e) { rate(e); }
+  };
+}
+</script>
+</body>
+</html>

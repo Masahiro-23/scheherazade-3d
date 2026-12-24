@@ -19,6 +19,7 @@ namespace Scheherazade
         public bool TakeJump() { bool v = jump; jump = false; return v; }
 
         [Header("Images")]
+        public Font police;
         public Texture2D map, talkIcon, jumpIcon, runIcon, exitIcon, arrowIcon, ringIcon;
         /// La carte couvre mapSize mètres, centrée sur mapCentre (x, z).
         public Vector2 mapCentre = new Vector2(0, 5); public float mapSize = 120, mapSpan = 62;
@@ -55,7 +56,7 @@ namespace Scheherazade
         void Awake()
         {
             Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); disc = Disc();
+            font = police != null ? police : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); disc = Disc();
             if (FindAnyObjectByType<EventSystem>() == null) new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             canvas = gameObject.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = gameObject.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -89,7 +90,7 @@ namespace Scheherazade
             Picture("Bord", play, Icon(ringIcon), new Color(0.85f, 0.88f, 0.92f, 0.7f), new Vector2(0, 1), new Vector2(200, -166), new Vector2(246, 246));
             arrow = Picture("Flèche", play, Icon(arrowIcon), new Color(0.45f, 0.82f, 1), new Vector2(0, 1), new Vector2(200, -166), new Vector2(30, 32)).rectTransform;
             var nord = Label("Nord", play, "N", 24, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(200, -64), new Vector2(40, 32)); nord.fontStyle = FontStyle.Bold; nord.color = Color.white;
-            RoundButton("Quitter", play, exitIcon, new Vector2(70, 1010), 56, Application.Quit, true);
+            RoundButton("Quitter", play, exitIcon, new Vector2(70, 1010), 56, Leave, true);
 
             panel = Rect("Conversation", safe, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
             var box = Picture("Sous-titres", panel.transform, null, Ink, new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(1160, 210)).rectTransform;
@@ -98,6 +99,16 @@ namespace Scheherazade
             goal = Label("But", missionList, "", 28, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(660, 60)); goal.color = Gold;
             Text leave; Button("Partir", panel.transform, Cream, new Vector2(1, 0), new Vector2(-190, 130), new Vector2(280, 110), () => { if (LeavePressed != null) LeavePressed(); }, out leave); leave.text = "Partir";
             panel.SetActive(false);
+        }
+
+        /// Dans un navigateur, on ne peut pas fermer le jeu : le bouton ramène au départ.
+        void Leave()
+        {
+            #if UNITY_WEBGL
+            hero.hero.Place(hero.hero.home, hero.hero.homeYaw);
+            #else
+            Application.Quit();
+            #endif
         }
 
         void ReleaseStick() { stickFinger = int.MinValue; stick = Vector2.zero; if (knob != null) knob.anchoredPosition = Vector2.zero; if (ring != null) ring.anchoredPosition = new Vector2(250, 250); }
