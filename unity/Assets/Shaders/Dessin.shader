@@ -60,7 +60,9 @@ Shader "Scheherazade/Dessin"
                 c = lerp(c, paint * 1.25, _Glow);
                 if (_BrumeCouleur.a > 0)                                     // le soir : la lumière vient des enseignes et des lampes autour
                 {
-                    half3 around = Sonde(i.w); half key = smoothstep(-0.05, 0.12, dot(n, sun.direction)) * lerp(0.6, 1, shadow);
+                    half3 around = Sonde(i.w); half turn = dot(n, sun.direction);
+                    // sans ombres reçues (visages de dessin animé), le modelé reste doux et sans bord net
+                    half key = lerp(smoothstep(-1.1, 0.35, turn), smoothstep(-0.05, 0.12, turn), step(0.01, _Portees)) * lerp(0.6, 1, shadow);
                     half rim = pow(1 - saturate(dot(n, normalize(_WorldSpaceCameraPos - i.w))), 4);
                     half3 warm = paint * (around * 0.9 + half3(0.42, 0.42, 0.46)); c = lerp(warm * _Shade.rgb, warm, key) + around * rim * 0.25;
                     return half4(Brume(c, i.w), 1);

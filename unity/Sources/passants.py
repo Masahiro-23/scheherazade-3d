@@ -115,7 +115,7 @@ def make(name, c):
                 P = raster(im.size, uv[lo[q]], co[vi[q]]); P = np.nan_to_num(P, nan=1.2); seen = A[..., 3] > .5
                 # clarté ramenée autour de la médiane locale : on garde les plis, pas la couleur d'origine
                 big = np.asarray(Image.fromarray((L*255).astype(np.uint8)).resize((max(im.size[0]//32, 2), max(im.size[1]//32, 2)), Image.BOX).resize(im.size, Image.BILINEAR))/255. if kind in ('top', 'bottom') else np.full(L.shape, np.median(L[seen]) if seen.any() else .5)
-                f = np.clip((L+.08)/(big+.08), .45, 1.45); f = 1+(f-1)*(.35 if c.get('band') and hairy(kind) else .9 if hairy(kind) else .8); A[..., :3] = np.clip(paint(P, L)*f[..., None], 0, 1)
+                f = np.clip((L+.08)/(big+.08), .45, 1.45); f = 1+(f-1)*(.35 if c.get('band') and hairy(kind) else .9 if hairy(kind) else .8); f = np.where((kind == 'top') & (c['top'] is kimono) & (P[..., 2] > 1.27) & (np.abs(P[..., 0]) < .095), 1+(f-1)*.25, f); A[..., :3] = np.clip(paint(P, L)*f[..., None], 0, 1)
             else: A[..., :3] *= col
             tiles[(p.name, k)] = (A, im.size, kind)
     order = sorted(tiles, key=lambda t: -tiles[t][1][1]*4096-tiles[t][1][0]); X = 2048; sky = np.zeros(X, int); at = {}

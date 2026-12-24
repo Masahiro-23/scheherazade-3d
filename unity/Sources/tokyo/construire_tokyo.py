@@ -34,7 +34,9 @@ def tube(c, pts, r, n=6, cap=True):
     for A, B in zip(rings, rings[1:]):
         for k in range(n): flat(c, [A[(k+1) % n], A[k], B[k], B[(k+1) % n]])
     if cap: flat(c, rings[0]); flat(c, rings[-1][::-1])
+ROND = 0                                                      # nombre de côtés minimal des objets tournés, plus grand quand on les voit de près
 def lathe(c, x, y, prof, n=12, tex=None):
+    n = max(n, ROND)
     for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
         for k in range(n):
             a, b = 2*math.pi*k/n, 2*math.pi*(k+1)/n; P = [(x+r0*math.cos(a), y+r0*math.sin(a), z0), (x+r0*math.cos(b), y+r0*math.sin(b), z0), (x+r1*math.cos(b), y+r1*math.sin(b), z1), (x+r1*math.cos(a), y+r1*math.sin(a), z1)]
@@ -324,7 +326,7 @@ def lathe_wheel(x, y):
 MY = Matrix.Translation((10.4, -7.0, .15)) @ Matrix.Rotation(math.radians(-62), 4, 'Z')
 turned(yatai, MY)
 # ------------------------------------------------------------------ bar à sushis « Yuki » : x -19 à -11.5, y 24 à 32
-zone('Bar', FARL); X0, X1, YA, YB, FL, CE = -19.0, -S, 24.15, 31.85, .15, 3.1; D0, D1 = 27.0, 28.6
+ROND = 24; zone('Bar', FARL); X0, X1, YA, YB, FL, CE = -19.0, -S, 24.15, 31.85, .15, 3.1; D0, D1 = 27.0, 28.6
 quad('tatami' if 'tatami' in UV else 'bambou', (0, 0, -50), (.01, 0, 0), (0, 0, .01)) if False else None
 for i in range(24): x = X0+(X1-X0)*i/24; flat('boisc' if i % 2 else 'bois', [(x, YA, FL+.003), (x+(X1-X0)/24, YA, FL+.003), (x+(X1-X0)/24, YB, FL+.003), (x, YB, FL+.003)])
 col(X0-.5, X1+.2, YA-.2, YB+.2, -.2, FL); box('plafond', X0, X1, YA, YB, CE, CE+.1); [box('boisf', X0, X1, y-.07, y+.07, CE-.16, CE) for y in (25.2, 26.6, 28, 29.4, 30.8)]
@@ -355,6 +357,7 @@ for y in (25.6, 27.1, 28.6, 30.1): tube('cable', [(-15.3, y, CE), (-15.3, y, 2.4
 for i, x in enumerate((-17.6, -14.2, -12.9)): quad(f'm{i}', (x, YB-.04, 1.4), (.44, 0, 0), (0, 0, .66))
 quad('n_sushi', (-18.9, YA+.04, 1.5), (1.6, 0, 0), (0, 0, .4)) if False else None; lantern('l_blanc', -12.6, 24.9, 2.35, 1); lantern('l_blanc', -12.6, 31.1, 2.35, 1); box('boisf', -14.0, -12.2, YA+.05, YA+.5, FL, .6, solid=True); box('rouge', -14.0, -12.2, YA+.05, YA+.5, .6, .67); leaves(-12.2, 31.4, .95, .45, 60, 5); box('pierre', -12.4, -12, 31.2, 31.6, FL, .6, solid=True)
 # ------------------------------------------------------------------ voitures (à part : elles roulent)
+ROND = 0
 def car(kind):
     """berline japonaise anguleuse : sections transversales reliées, puis vitres, montants, portes, calandre. Avant vers -y"""
     c = dict(taxi='taxi', blanche='voiture', bleue='voiture2')[kind]; van = kind == 'blanche'

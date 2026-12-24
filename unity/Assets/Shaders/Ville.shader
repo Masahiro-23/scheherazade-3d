@@ -62,8 +62,9 @@ Shader "Scheherazade/Ville"
                 if (_Blur > 0) mirror = (SAMPLE_TEXTURE2D_LOD(_Reflet, sampler_Reflet, uv, _Blur).rgb + SAMPLE_TEXTURE2D_LOD(_Reflet, sampler_Reflet, uv + float2(0, 0.03), _Blur).rgb) * 0.5;
                 c = lerp(c, mirror, saturate(_Wet * (fresnel * 1.6 + 0.12)) * lerp(0.75, 1, t.g));
                 #endif
-                c += t.rgb * t.a * i.uvg.z * _EmitGain;
-                return half4(Brume(c, i.w), lerp(1, smoothstep(0, 1, i.uvg.x), _Fondu));
+                // une lumière perce mieux la brume qu'un mur : la tour reste vive au loin
+                half3 glow = t.rgb * t.a * i.uvg.z * _EmitGain * exp(-max(distance(i.w, _WorldSpaceCameraPos) - 14, 0) / 420);
+                return half4(Brume(c, i.w) + glow, lerp(1, smoothstep(0, 1, i.uvg.x), _Fondu));
             }
             ENDHLSL
         }
