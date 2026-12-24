@@ -1,5 +1,5 @@
 #!/bin/bash
-# ./construire.sh preparer | captures | essai | apk | installer   (sur le Mac, Unity fermé)
+# ./construire.sh preparer | captures | essai | mac | apk | installer   (sur le Mac, Unity fermé)
 set -e
 cd "$(dirname "$0")"
 V=$(sed -n 's/m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt | head -1)
@@ -10,6 +10,7 @@ case "$1" in
   preparer) run Preparer -quit ;;
   captures) run Captures -quit ;;
   essai) run Essai; cat Captures/essai.txt ;;
+  mac) run Mac -buildTarget StandaloneOSX ;;
   apk) run Apk -buildTarget Android ;;
   installer) "$(dirname "$U")/../../../PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb" install -r Build/Scheherazade-Tokyo.apk ;;
   *) sed -n 2p "$0" ;;

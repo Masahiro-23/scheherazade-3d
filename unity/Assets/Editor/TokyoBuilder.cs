@@ -291,6 +291,16 @@ namespace Scheherazade.EditorTools
             EditorApplication.EnterPlaymode();
         }
 
+        /// Appli Mac à double-cliquer, pour jouer sans ouvrir Unity.
+        [MenuItem("Scheherazade/4. Fabriquer l'appli Mac")]
+        public static void Mac()
+        {
+            Directory.CreateDirectory("Build"); PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720; PlayerSettings.resizableWindow = true;
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, target = BuildTarget.StandaloneOSX, locationPathName = "Build/Scheherazade-Tokyo.app", options = BuildOptions.None });
+            Debug.Log("TOKYO: appli Mac " + report.summary.result + " " + report.summary.totalSize / 1048576 + " Mo");
+            if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
         [MenuItem("Scheherazade/3. Fabriquer l'appli Android")]
         public static void Apk()
         {
