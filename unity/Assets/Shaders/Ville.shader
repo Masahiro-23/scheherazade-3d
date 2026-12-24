@@ -64,7 +64,7 @@ Shader "Scheherazade/Ville"
                 #endif
                 // une lumière perce mieux la brume qu'un mur : la tour reste vive au loin
                 half3 glow = t.rgb * t.a * i.uvg.z * _EmitGain * exp(-max(distance(i.w, _WorldSpaceCameraPos) - 14, 0) / 420);
-                return half4(Brume(c, i.w) + glow, lerp(1, smoothstep(0, 1, i.uvg.x), _Fondu));
+                return half4(lerp(Brume(c, i.w), c, saturate(t.a * i.uvg.z) * 0.6) + glow, lerp(1, smoothstep(0, 1, i.uvg.x), _Fondu));
             }
             ENDHLSL
         }

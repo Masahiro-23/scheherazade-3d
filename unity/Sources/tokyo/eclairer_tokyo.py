@@ -54,7 +54,14 @@ def smooth(me, v):
     m = np.stack([np.bincount(inv, v[:, k])/c for k in range(3)], 1); pos = np.stack([np.bincount(inv, co[:, k])/c for k in range(3)], 1); nor = np.stack([np.bincount(inv, fn[:, k])/c for k in range(3)], 1)
     from scipy.spatial import cKDTree
     q = np.concatenate([pos, nor*3], 1); d, i = cKDTree(q).query(q, k=9, distance_upper_bound=1.5); ok = np.isfinite(d); i = np.where(ok, i, 0); g = np.where(ok, np.exp(-(np.where(ok, d, 0)/.7)**2), 0); m = (m[i]*g[..., None]).sum(1)/g.sum(1)[:, None]
-    return m[inv]
+    return round_off(m[inv], co, fn)
+def round_off(v, co, fn):
+    """objets tournés : la lumière glisse d'une facette à l'autre au lieu de casser (angles de moins de 35 degrés)"""
+    _, inv = np.unique(np.round(co*400).astype(np.int64), axis=0, return_inverse=True); inv = inv.ravel(); order = np.argsort(inv, kind='stable'); cut = np.flatnonzero(np.diff(inv[order]))+1; out = v.copy()
+    for g in np.split(order, cut):
+        if len(g) < 2: continue
+        near = (fn[g] @ fn[g].T > .82).astype(np.float32); out[g] = near @ v[g]/near.sum(1)[:, None]
+    return out
 v = bake(probe)[:, :3].reshape(NY//2, NX//2, 24, 3).mean(2); probe.hide_render = True
 from PIL import Image
 enc = lambda a: (np.sqrt(np.clip(a/4, 0, 1))*255+.5).astype(np.uint8)

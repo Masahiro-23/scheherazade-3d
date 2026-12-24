@@ -20,13 +20,13 @@ namespace Scheherazade
         {
             public Transform hip, knee, foot;
             public readonly FootLock hold = new FootLock();
-            public Vector3 last; public bool wasLocked;
+            public Vector3 last, target; public bool wasLocked;
         }
 
         readonly GaitSolver gait = new GaitSolver();
         readonly Leg[] legs = { new Leg(), new Leg() };
         PlayableGraph graph; AnimationMixerPlayable mixer; AnimationClipPlayable[] clips;
-        float idleTime, i, w, r, air;
+        float idleTime, i, w, r, air, drop;
 
         void OnEnable()
         {
@@ -72,16 +72,31 @@ namespace Scheherazade
         {
             float dt = Time.deltaTime;
             if (dt <= 0) return;
+            float need = 0;
             for (int s = 0; s < 2; s++)
             {
                 Leg leg = legs[s];
                 if (leg.hip == null || leg.knee == null || leg.foot == null) continue;
-                Vector3 want = leg.foot.position; Quaternion footRotation = leg.foot.rotation;
+                Vector3 want = leg.foot.position;
                 float floor = transform.position.y;
                 if (Physics.Raycast(new Vector3(want.x, floor + 0.45f, want.z), Vector3.down, out RaycastHit hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) floor = hit.point.y;
                 if (air > 0.01f) { leg.hold.Reset(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
-                Vector3 target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
-                TwoBone(leg, target, transform.forward);
+                leg.target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
+                if (!leg.hold.Locked) continue;
+                // Jambe trop courte pour rester posée : le bassin descend un peu, sinon le pied serait traîné.
+                float length = (Vector3.Distance(leg.hip.position, leg.knee.position) + Vector3.Distance(leg.knee.position, leg.foot.position)) * 0.995f;
+                Vector3 gap = leg.target - leg.hip.position; float across = gap.x * gap.x + gap.z * gap.z;
+                need = Mathf.Max(need, -gap.y - Mathf.Sqrt(Mathf.Max(length * length - across, 0)));
+            }
+            drop = Mathf.Lerp(drop, Mathf.Min(need, 0.09f), 1 - Mathf.Exp(-dt / (need > drop ? 0.015f : 0.12f)));
+            if (air > 0.01f) { drop = 0; return; }
+            if (drop > 0.0005f && legs[0].hip != null) legs[0].hip.parent.position += Vector3.down * drop;
+            for (int s = 0; s < 2; s++)
+            {
+                Leg leg = legs[s];
+                if (leg.hip == null || leg.knee == null || leg.foot == null) continue;
+                Quaternion footRotation = leg.foot.rotation;
+                TwoBone(leg, leg.target, transform.forward);
                 leg.foot.rotation = footRotation;
                 if (leg.hold.Locked && leg.wasLocked)
                 {

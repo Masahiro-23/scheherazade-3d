@@ -14,19 +14,20 @@ namespace Scheherazade
             new Stop(-0.6f, 0, 2.5f, "carrefour"), new Stop(-5.4f, 0, 8.6f, "trottoir", true), new Stop(-5.4f, 0, 20.8f, "devant-le-bar", true), new Stop(-9.4f, 0, 20.8f, "bar", false, true),
             new Stop(-5.8f, 0, 20.8f, "sortie"), new Stop(-6.1f, 0, 21.6f, "pied-de-l-escalier"), new Stop(-6.1f, 5, 30.9f, "haut-de-l-escalier"), new Stop(0, 5, 31.1f, "passerelle", true, false, true)
         };
-        int step; float clock, still, wait, slipSum, slipMax, top; int samples; string log = ""; bool talked;
+        int step; float clock, still, wait, slipSum, slipMax, slipStep, top, near = 99; Passer[] people; int samples; string log = ""; bool talked;
 
-        void Start() { Time.captureDeltaTime = 1 / 60f; Directory.CreateDirectory("Captures"); }
+        void Start() { Time.captureDeltaTime = 1 / 60f; Directory.CreateDirectory("Captures"); people = FindObjectsByType<Passer>(); }
 
         void Update()
         {
             clock += Time.deltaTime; if (clock < 0.5f) return;
-            if (hero.Speed > 0.5f && clock > 1 && hero.Airborne <= 0) { slipSum += anim.SlipCmPerSecond; samples++; slipMax = Mathf.Max(slipMax, anim.SlipCmPerSecond); }
+            if (hero.Speed > 0.5f && clock > 1 && hero.Airborne <= 0) { slipSum += anim.SlipCmPerSecond; samples++; slipMax = Mathf.Max(slipMax, anim.SlipCmPerSecond); slipStep = Mathf.Max(slipStep, anim.SlipCmPerSecond); }
+            foreach (var p in people) { Vector3 g = p.mover.position - hero.transform.position; if (Mathf.Abs(g.y) < 1 && p.GetComponentInParent<Merchant>() == null) near = Mathf.Min(near, new Vector2(g.x, g.z).magnitude); }
             if (step >= Route.Length) { Finish("OK, tout le parcours est fait"); return; }
             Stop s = Route[step]; Vector3 d = s.at - hero.transform.position; float up = Mathf.Abs(d.y); d.y = 0;
             if (d.magnitude < 0.45f || wait > 0)
             {
-                if (wait == 0) { if (up > 1.2f) { Finish("ÉCHEC, mauvaise hauteur à l'étape " + s.name + " : " + hero.transform.position); return; } log += clock.ToString("0.0") + " s : " + s.name + "\n"; top = hero.transform.position.y; }
+                if (wait == 0) { if (up > 1.2f) { Finish("ÉCHEC, mauvaise hauteur à l'étape " + s.name + " : " + hero.transform.position); return; } log += clock.ToString("0.0") + " s : " + s.name + ", glissement max " + slipStep.ToString("0.0") + " cm/s, passant le plus proche " + near.ToString("0.00") + " m\n"; slipStep = 0; near = 99; top = hero.transform.position.y; }
                 hud.Auto = Vector2.zero; float before = wait; wait += Time.deltaTime;
                 if (s.jump && before == 0) hud.PressJump();
                 if (s.jump) top = Mathf.Max(top, hero.transform.position.y);

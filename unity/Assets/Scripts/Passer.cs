@@ -44,12 +44,12 @@ namespace Scheherazade
                 else
                 {
                     Vector3 h = hero.position - mover.position; h.y = 0;
-                    if (h.magnitude < 1.7f && Vector3.Dot(h, d) > 0)
+                    if (h.magnitude < 2.2f && Vector3.Dot(h, d) > 0)
                     {
                         // Il s'écarte du côté où il y a de la place, sans quitter le trottoir.
                         Vector3 right = Vector3.Cross(Vector3.up, d.normalized); float across = Vector3.Dot(h, right);
                         if (aside == 0) { aside = across > 0 ? -1 : 1; if (lights == null && !OnPavement(mover.position + right * (aside * 0.7f))) aside = -aside; }
-                        d = d.normalized + right * (aside * 1.6f * Mathf.Clamp01((1.7f - h.magnitude) / 0.8f));
+                        d = d.normalized + right * (aside * 1.6f * Mathf.Clamp01((2.2f - h.magnitude) / 0.9f));
                     }
                     else aside = 0;
                     bool blocked = h.magnitude < 0.5f && Vector3.Dot(h, d) > 0;
