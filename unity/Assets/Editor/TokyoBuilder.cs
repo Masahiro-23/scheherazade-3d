@@ -232,7 +232,7 @@ namespace Scheherazade.EditorTools
             Someone("Femme1", "Cliente de la supérette", V(9.2f, 7.7f), 20, false); Someone("Homme2", "Client de la supérette", V(10, 8), -60, false);
 
             Someone("Homme3", "Passant devant la supérette", V(6.5f, 13.2f), 70, false); Someone("Femme2", "Passante devant le café", V(-6.5f, 26.5f), 120, false);
-            Someone("Homme1", "Passant en face", V(5.9f, 10.5f), 180, false, V(5.9f, 10.5f), V(5.9f, 20), V(5.9f, 7.8f)); Someone("Femme1", "Passante au feu", V(5.1f, 8.1f), -120, false);
+            Someone("Homme1", "Passant en face", V(5.9f, 10.5f), 180, false, V(5.9f, 10.5f), V(5.9f, 20), V(5.9f, 7.8f)); Someone("Femme1", "Passante au feu", V(6.7f, 9.9f), -120, false);
 
             void Talker(string who, string label, Vector3 at, float yaw, ConversationRequest request, float reach)
             {

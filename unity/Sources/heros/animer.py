@@ -52,7 +52,7 @@ o.vertex_groups.clear(); gs = [o.vertex_groups.new(name=n) for n in names]
 for j, g in enumerate(gs):
     for i in np.where(W[:, j] > 1e-3)[0]: g.add([int(i)], float(W[i, j]), 'REPLACE')
 import bmesh
-aw = W[:, AR].sum(1); bm = bmesh.new(); bm.from_mesh(me); bm.faces.index_update(); cut = [f for f in bm.faces if max(aw[v.index] for v in f.verts)-min(aw[v.index] for v in f.verts) > .8 and max(v.co.z for v in f.verts) < 1.08]; print('faces soudées bras-torse retirées', len(cut)); bmesh.ops.delete(bm, geom=cut, context='FACES_ONLY'); 
+aw = W[:, AR].sum(1); bm = bmesh.new(); bm.from_mesh(me); bm.faces.index_update(); cut = [f for f in bm.faces if max(aw[v.index] for v in f.verts)-min(aw[v.index] for v in f.verts) > .55 and max(v.co.z for v in f.verts) < 1.13]; print('faces soudées bras-torse retirées', len(cut)); bmesh.ops.delete(bm, geom=cut, context='FACES_ONLY'); 
 seen = set(); drop = []
 for f in bm.faces:                                             # éclats laissés par la découpe
     if f.index in seen: continue
