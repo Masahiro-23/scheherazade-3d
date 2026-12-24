@@ -58,6 +58,13 @@ namespace Scheherazade
                 }
             }
             pace = Mathf.MoveTowards(pace, want, 3 * dt); mover.position += mover.forward * (pace * dt);
+            // Trop près : il fait un pas de côté pour laisser passer le héros, même s'il était arrêté.
+            Vector3 gap = mover.position - hero.position; float tall = Mathf.Abs(gap.y); gap.y = 0; float room = gap.magnitude;
+            if (route.Length > 1 && tall < 1 && room > 0.05f && room < 1)
+            {
+                Vector3 to = mover.position + gap / room * (Mathf.Min(1.4f, (1 - room) * 4) * dt);
+                if (lights != null || OnPavement(to)) mover.position = to;
+            }
             // Trottoir ou chaussée : il garde les pieds à la hauteur du sol.
             if (pace > 0.01f && Physics.Raycast(mover.position + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 1.2f, ground, QueryTriggerInteraction.Ignore))
             { Vector3 p = mover.position; p.y = Mathf.Lerp(p.y, hit.point.y, 1 - Mathf.Exp(-dt * 12)); mover.position = p; }

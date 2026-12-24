@@ -25,10 +25,11 @@ for n, (raw, sh, v, r) in VIEWS.items():
     if n == 'left': k *= ~((P[:, 2] > .78) & (P[:, 2] < 1.47) & (P[:, 0] < .27))      # de ce côté, ni sacoche ni sangle
     if n == 'right': k *= ~((P[:, 2] > .78) & (P[:, 2] < 1.47) & (P[:, 1] < -.03))
     cream, blue = (base[:, 0] > base[:, 2]+8) & (base.mean(1) > 120), (col[:, 2] > col[:, 0]+15); arm = (np.abs(P[:, 0]) > .215) & (P[:, 2] < 1.22)
-    k = k*np.where(arm & cream & blue, 0, 1)*np.where(arm & ~cream & (base[:, 2] > base[:, 0]+15) & ~blue & (col.mean(1) > 150), 0, 1)      # le bleu ne déborde pas sur les manches
+    k = k*np.where(arm & cream & blue, 0, 1)*np.where(arm & ~cream & (base[:, 2] > base[:, 0]+15) & ~blue & (col.mean(1) > 150), 0, 1)*np.where(arm & cream & (P[:, 2] > .86) & (col[:, 0] > col[:, 2]+30) & (col.mean(1) < 150), 0, 1)      # ni le bleu ni la sacoche ne débordent sur les manches
     acc += col*k[:, None]; wt += k; print(n, 'vus', (k > .02).mean().round(3), 'décalage moyen', np.abs(fl[raw[..., 3] > 128]).mean().round(1))
 # replis cachés que le modèle a laissés noirs : on y met la couleur du vêtement voisin, un peu assombrie
 hid = (base.max(1) < 34) & (wt < .05) & (P[:, 2] > .62)
 for k in range(3): base[hid, k] = np.where(P[hid, 2] > 1.09, (34, 48, 104)[k], np.where(np.abs(P[hid, 0]) > .2, (176, 160, 136)[k], (30, 40, 86)[k]))
+low = (base.max(1) < 40) & (wt < .05) & (P[:, 2] > .3) & (P[:, 2] <= .62); base[low] = (46, 48, 60)      # haut du pantalon, caché sous la tunique au repos
 f = .03; col = (acc+base*f)/(wt+f)[:, None]
 im = np.zeros(ok.shape+(3,), np.float32); im[ok] = col; i = distance_transform_edt(~ok, return_distances=False, return_indices=True); im = im[tuple(i)]; cv2.imwrite(out, np.clip(im[::-1, :, ::-1], 0, 255).astype(np.uint8))

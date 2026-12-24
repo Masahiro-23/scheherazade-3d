@@ -80,7 +80,7 @@ namespace Scheherazade
                 Vector3 want = leg.foot.position;
                 float floor = transform.position.y;
                 // Le sol sous la cheville et sous la pointe : dans un escalier, la botte se pose sur la marche la plus haute des deux.
-                Vector3 at = leg.hold.Where(want); float under = Mathf.Max(Under(at, floor), Under(at + transform.forward * 0.12f, floor)); if (under > -99) floor = under;
+                Vector3 at = leg.hold.Where(want); float under = Mathf.Max(Under(at, floor), Under(at + transform.forward * 0.18f, floor)); if (under > -99) floor = under;
                 if (air > 0.01f) { leg.hold.Reset(); leg.wasLocked = false; continue; }      // en l'air, les pieds sont libres
                 leg.target = leg.hold.Solve(want, gait.Planted(s), floor + ankleHeight, dt);
                 // En l'air, le pied passe au-dessus du nez de marche au lieu de le traverser.

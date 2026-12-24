@@ -35,7 +35,7 @@ for s, k in (('Left', 1), ('Right', -1)):
 W += T*(1-arm_)[:, None]
 # jambes et tunique
 leg = ((z < .60) | (dark & (z < .9))) & ~isarm & ~brown; tunic = (z < 1.04) & ~leg & ~isarm & ~brown; lr = 1/(1+np.exp(-np.clip(x, -.3, .3)/np.where(leg, .012, .05)))
-for q, amount in ((leg, 1-st(z, .84, .98)), (tunic, (1-st(z, .64, 1.02))*.86)):
+for q, amount in ((leg, 1-st(z, .84, .98)), (tunic, (1-st(z, .72, 1.01))*.95)):
     for s, k in (('Left', lr), ('Right', 1-lr)):
         kn = (1-st(z, .42, .54))*q*np.where(tunic, 0, 1); an = 1-st(z, .10, .16); to = 1-st(y, -.13, -.07); a_ = amount*k*q; W[q] *= 1
         for n, v in (('UpLeg', 1-kn), ('Leg', kn*(1-an)), ('Foot', kn*an*(1-to)), ('ToeBase', kn*an*to)): W[q, ix[s+n]] = (a_*v)[q]
