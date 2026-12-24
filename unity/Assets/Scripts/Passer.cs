@@ -52,7 +52,7 @@ namespace Scheherazade
                         d = d.normalized + right * (aside * 1.6f * Mathf.Clamp01((2.2f - h.magnitude) / 0.9f));
                     }
                     else aside = 0;
-                    bool blocked = h.magnitude < 0.5f && Vector3.Dot(h, d) > 0;
+                    bool blocked = h.magnitude < 0.8f && Vector3.Dot(h, d) > 0;
                     mover.rotation = Quaternion.RotateTowards(mover.rotation, Quaternion.LookRotation(d), 200 * dt);
                     if (!blocked) want = speed * Mathf.Clamp01(Vector3.Dot(mover.forward, d.normalized));
                 }
